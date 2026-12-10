@@ -9,6 +9,9 @@ export const SPEC_VERSION = '0.1';
 
 const SCHEMA_FILES = [
   'core.schema.json',
+  'formats/backstage.schema.json',
+  'formats/calm.schema.json',
+  'formats/structurizr.schema.json',
   'modules/business.schema.json',
   'modules/architecture.schema.json',
   'modules/deployment.schema.json',

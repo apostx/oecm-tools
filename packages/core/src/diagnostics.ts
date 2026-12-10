@@ -28,6 +28,8 @@ export const DIAGNOSTIC_SEVERITY = {
   'wrong-reference-type': 'error',
   'ambiguous-reference': 'warning',
   'containment-cycle': 'error',
+  'export-missing-member': 'error',
+  'export-invalid-name': 'error',
 } as const satisfies Record<string, Severity>;
 
 export type DiagnosticCode = keyof typeof DIAGNOSTIC_SEVERITY;

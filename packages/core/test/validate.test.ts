@@ -40,7 +40,7 @@ domains:
     lifecycle: 3
     tags: [a, a]
     links: [{ title: Docs }, { url: not a uri }]
-    formats: { backstage: {} }
+    formats: { unknown: {} }
 groups:
   team: { email: nobody, picture: picture.png }
 relationships:

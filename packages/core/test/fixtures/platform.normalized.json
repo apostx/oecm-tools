@@ -91,6 +91,11 @@
     "payments": {
       "links": [
         {
+          "formats": {
+            "backstage": {
+              "icon": "docs"
+            }
+          },
           "title": "Payments handbook",
           "type": "documentation",
           "url": "https://docs.example.com/payments"
@@ -119,6 +124,7 @@
   "groups": {
     "orders/team": {
       "email": "orders@example.com",
+      "kind": "team",
       "name": "Orders team",
       "parent": "platform"
     },
@@ -234,6 +240,7 @@
     "payment-provider": {
       "external": true,
       "name": "Payment provider",
+      "owner": "platform",
       "summary": "Takes card payments for the shop."
     },
     "shop": {

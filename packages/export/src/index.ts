@@ -1,0 +1,30 @@
+// Exporters: each turns a valid model into the files of one format.
+
+import type { Diagnostic, ModelResult } from '@oecm/core';
+import { backstage } from './backstage.ts';
+
+export interface ExportFile {
+  /** Path of the file, relative to the output directory. */
+  path: string;
+  content: string;
+}
+
+export interface ExportResult {
+  files: ExportFile[];
+  /** Problems that keep the output from being complete or valid in the format. */
+  diagnostics: Diagnostic[];
+}
+
+export interface Exporter {
+  /** The format identifier, as in spec/formats. */
+  id: string;
+  name: string;
+  /** The versions of the format the output conforms to. */
+  target: string;
+  /** Exports a valid model: one whose normalized form is set. */
+  export(model: ModelResult): ExportResult;
+}
+
+export const EXPORTERS: Readonly<Record<string, Exporter>> = { backstage };
+
+export { backstage };

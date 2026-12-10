@@ -1,0 +1,172 @@
+apiVersion: backstage.io/v1alpha1
+kind: Domain
+metadata:
+  name: commerce
+  title: Commerce
+  description: Selling to customers.
+spec:
+  owner: group:default/platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Domain
+metadata:
+  name: payments
+  title: Payments
+  description: Selling to customers.
+  links:
+    - url: https://docs.example.com/payments
+      title: Payments handbook
+      icon: docs
+      type: documentation
+spec:
+  owner: user:default/ada
+  subdomainOf: domain:default/commerce
+---
+apiVersion: backstage.io/v1alpha1
+kind: Domain
+metadata:
+  name: ordering
+  namespace: orders
+  title: Ordering
+  description: Taking and tracking orders.
+  tags:
+    - core
+    - customer-facing
+spec:
+  owner: group:orders/team
+  subdomainOf: domain:default/commerce
+---
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: payment-provider
+  title: Payment provider
+  description: Takes card payments for the shop.
+spec:
+  owner: group:default/platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: shop
+  title: Example shop
+  description: Where customers buy from Example Corp.
+spec:
+  owner: group:default/platform
+  domain: domain:default/commerce
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: order-validation
+  namespace: orders
+  title: Order validation
+spec:
+  type: module
+  lifecycle: production
+  owner: group:orders/team
+  system: system:default/shop
+  subcomponentOf: component:orders/orders-api
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: orders-api
+  namespace: orders
+  title: Orders API
+  description: Takes and tracks orders.
+  annotations:
+    backstage.io/source-location: url:https://git.example.com/shop/orders/tree/main/services/api/
+spec:
+  type: service
+  lifecycle: production
+  owner: group:orders/team
+  system: system:default/shop
+  dependsOn:
+    - component:orders/orders-db
+    - resource:default/prod-cluster
+    - system:default/payment-provider
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: orders-db
+  namespace: orders
+  title: Orders database
+spec:
+  type: database
+  lifecycle: production
+  owner: group:orders/team
+  system: system:default/shop
+  dependsOn:
+    - resource:default/prod-database
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: prod-cluster
+  title: Production cluster
+spec:
+  type: kubernetes-cluster
+  owner: group:default/platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: prod-database
+  title: Production database server
+spec:
+  type: database-server
+  owner: group:default/platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Resource
+metadata:
+  name: prod-gateway
+  title: API gateway
+spec:
+  type: load-balancer
+  owner: group:default/platform
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: platform
+  title: Platform group
+spec:
+  type: department
+  profile:
+    displayName: Platform group
+  children:
+    - group:orders/team
+  members:
+    - user:default/ada
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: team
+  namespace: orders
+  title: Orders team
+spec:
+  type: team
+  profile:
+    displayName: Orders team
+    email: orders@example.com
+  parent: group:default/platform
+  children: []
+  members:
+    - user:default/ada
+---
+apiVersion: backstage.io/v1alpha1
+kind: User
+metadata:
+  name: ada
+  title: Ada Example
+spec:
+  profile:
+    displayName: Ada Example
+    email: ada@example.com
+  memberOf:
+    - group:default/platform
+    - group:orders/team

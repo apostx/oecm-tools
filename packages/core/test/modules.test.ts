@@ -138,3 +138,42 @@ resources:
     ]);
   });
 });
+
+describe('format blocks', () => {
+  it('accept the data of each format', async () => {
+    const result = await check({
+      'oecm.yaml': model(`groups:
+  team:
+    links: [{ url: 'https://example.com/', formats: { backstage: { icon: chat } } }]
+    formats:
+      backstage:
+        labels: { example.com/tier: gold, empty: '' }
+        annotations: { backstage.io/techdocs-ref: 'dir:.' }
+`),
+    });
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('report data that the format refuses', async () => {
+    const result = await check({
+      'oecm.yaml': model(`groups:
+  team:
+    links: [{ url: 'https://example.com/', formats: { backstage: { icon: '' }, calm: {} } }]
+    formats:
+      backstage:
+        labels: { 'bad key': x, tier: 'not valid' }
+        owner: team
+`),
+    });
+    expect(messages(result)).toEqual([
+      'invalid-value: "icon" must not be empty',
+      'unknown-member: "calm" is not a member of "formats"',
+      'invalid-value: the member name "bad key" does not have the expected form. A label or ' +
+        "annotation key: a name of at most 63 letters, digits, '-', '_' and '.', optionally after " +
+        "a DNS subdomain and '/', such as example.com/team-size.",
+      'invalid-value: "tier" does not have the expected form. Letters and digits in groups ' +
+        "separated by '-', '_' or '.', at most 63 characters; or empty.",
+      'unknown-member: "owner" is not a member of "backstage"',
+    ]);
+  });
+});

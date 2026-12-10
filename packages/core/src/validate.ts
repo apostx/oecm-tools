@@ -730,7 +730,13 @@ function message(error: ErrorObject): string {
       if (params['pattern'] === REFERENCE_SOURCE) {
         return 'must be a reference: "local-id", "namespace/local-id" or "/local-id"';
       }
-      return `must match the pattern ${String(params['pattern'])}`;
+      {
+        const description = (error.parentSchema as { description?: unknown } | undefined)
+          ?.description;
+        return typeof description === 'string'
+          ? `does not have the expected form. ${description}`
+          : `must match the pattern ${String(params['pattern'])}`;
+      }
     case 'const':
       return `must be ${JSON.stringify(params['allowedValue'])}`;
     case 'enum':

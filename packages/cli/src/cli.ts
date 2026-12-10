@@ -1,8 +1,8 @@
-// The oecm command: validate, resolve, bundle and lock models.
+// The oecm command: validate, resolve, bundle, lock and export models.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import { dirname, extname, join, relative, resolve as resolvePath } from 'node:path';
+import { dirname, extname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
@@ -26,6 +26,7 @@ import {
   type ModelResult,
   type OutputFormat,
 } from '@oecm/core';
+import { EXPORTERS } from '@oecm/export';
 
 export interface Io {
   stdout(text: string): void;
@@ -46,10 +47,13 @@ Commands:
   resolve <file>        Write the normalized form of a model
   bundle <file>         Write a model as one document, with every include replaced
   lock <file>           Pin the remote content a model includes in the lock file
+  export <file>         Write a model in an export format
 
 Options:
-  --format <format>     validate: text (default) or json; resolve, bundle: json or yaml
-  -o, --output <file>   resolve, bundle: write to a file instead of the standard output
+  --format <format>     validate: text (default) or json; resolve, bundle: json or yaml;
+                        export: ${Object.keys(EXPORTERS).join(', ')}
+  -o, --output <path>   resolve, bundle: write to a file instead of the standard output;
+                        export: write the files into a directory
   --canonical           resolve: write the JSON Canonicalization Scheme (RFC 8785) form
   --strict              validate: fail on warnings too
   --partial             validate: references to entities that other models define are warnings
@@ -80,6 +84,7 @@ const COMMAND_OPTIONS: Record<string, readonly OptionName[]> = {
   resolve: ['format', 'output', 'canonical', 'lockfile', 'offline'],
   bundle: ['format', 'output', 'lockfile', 'offline'],
   lock: ['lockfile', 'offline', 'update'],
+  export: ['format', 'output', 'lockfile', 'offline'],
 };
 
 class UsageError extends Error {}
@@ -122,6 +127,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         return await resolve(files[0]!, values, io);
       case 'bundle':
         return await bundle(files[0]!, values, io);
+      case 'export':
+        return await exportModel(files[0]!, values, io);
       default:
         return await lock(files[0]!, values, io);
     }
@@ -267,6 +274,47 @@ async function lock(file: string, values: Values, io: Io): Promise<number> {
     }\n`,
   );
   return result.valid ? EXIT_OK : EXIT_INVALID;
+}
+
+async function exportModel(file: string, values: Values, io: Io): Promise<number> {
+  const formats = Object.keys(EXPORTERS).join(', ');
+  if (values.format === undefined) throw new UsageError(`export needs --format: ${formats}`);
+  const exporter = EXPORTERS[values.format];
+  if (!exporter) {
+    throw new UsageError(
+      `there is no export format "${values.format}"; the formats are ${formats}`,
+    );
+  }
+  const result = await loadModel(entryUri(file, io), loadOptions(values, io));
+  reportProblems(result.diagnostics, io);
+  if (!result.valid || !result.normalized) return EXIT_INVALID;
+  const exported = exporter.export(result);
+  reportProblems(exported.diagnostics, io);
+  if (exported.diagnostics.some((diagnostic) => diagnostic.severity === 'error')) {
+    return EXIT_INVALID;
+  }
+  if (values.output === undefined) {
+    if (exported.files.length !== 1) {
+      throw new UsageError(
+        `${exporter.name} gives ${plural(exported.files.length, 'file')} for this model; give a directory with -o`,
+      );
+    }
+    io.stdout(exported.files[0]!.content);
+    return EXIT_OK;
+  }
+  const directory = resolvePath(io.cwd, values.output);
+  for (const exportedFile of exported.files) {
+    const path = resolvePath(directory, exportedFile.path);
+    const inside = relative(directory, path);
+    if (inside === '' || inside.startsWith('..') || isAbsolute(inside)) {
+      throw new Error(
+        `the exporter gave a path outside the output directory: ${exportedFile.path}`,
+      );
+    }
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, exportedFile.content);
+  }
+  return EXIT_OK;
 }
 
 function outputFormat(values: Values, fallback: OutputFormat): OutputFormat {

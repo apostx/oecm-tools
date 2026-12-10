@@ -180,6 +180,51 @@ describe('oecm lock', () => {
   });
 });
 
+describe('oecm export', () => {
+  const catalog = join(
+    repository,
+    'packages/export/test/fixtures/platform/backstage/catalog-info.yaml',
+  );
+
+  it('writes a single file to the standard output', async () => {
+    expect(await oecm('export', example, '--format', 'backstage')).toBe(EXIT_OK);
+    expect(out).toBe(await readFile(catalog, 'utf8'));
+    expect(err).toBe('');
+  });
+
+  it('writes the files into a directory', async () => {
+    expect(await oecm('export', example, '--format', 'backstage', '-o', 'out')).toBe(EXIT_OK);
+    expect(await readFile(join(cwd, 'out/catalog-info.yaml'), 'utf8')).toBe(
+      await readFile(catalog, 'utf8'),
+    );
+  });
+
+  it('reports what the format needs and writes nothing', async () => {
+    await write({ 'oecm.yaml': "oecm: '0.1'\nsystems:\n  shop: {}\n" });
+    expect(await oecm('export', 'oecm.yaml', '--format', 'backstage', '-o', 'out')).toBe(
+      EXIT_INVALID,
+    );
+    expect(err).toBe(
+      'oecm.yaml:3:3: error export-missing-member: Backstage needs an owner for this entity\n',
+    );
+    await expect(readFile(join(cwd, 'out/catalog-info.yaml'))).rejects.toThrow();
+  });
+
+  it('exports valid models only', async () => {
+    await write({ 'oecm.yaml': "oecm: '0.1'\nsystems:\n  shop: { owner: nobody }\n" });
+    expect(await oecm('export', 'oecm.yaml', '--format', 'backstage')).toBe(EXIT_INVALID);
+    expect(err).toMatch(/^oecm\.yaml:3:18: error unknown-reference: /);
+    expect(out).toBe('');
+  });
+
+  it('needs a known format', async () => {
+    expect(await oecm('export', example)).toBe(EXIT_USAGE);
+    expect(err).toContain('oecm: export needs --format: backstage');
+    expect(await oecm('export', example, '--format', 'visio')).toBe(EXIT_USAGE);
+    expect(err).toContain('oecm: there is no export format "visio"; the formats are backstage');
+  });
+});
+
 describe('usage', () => {
   it('shows help and the version', async () => {
     expect(await oecm('--help')).toBe(EXIT_OK);

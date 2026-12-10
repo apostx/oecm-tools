@@ -13,6 +13,7 @@ models:
     groups:
       team:
         name: Orders team
+        kind: team
         parent: /platform
         email: orders@example.com
     domains:
@@ -128,6 +129,8 @@ domains:
       - url: https://docs.example.com/payments
         title: Payments handbook
         type: documentation
+        formats:
+          backstage: { icon: docs }
     properties:
       cost-center: 4711
       regulated: true
@@ -143,6 +146,7 @@ systems:
     name: Payment provider
     summary: Takes card payments for the shop.
     external: true
+    owner: platform
 environments:
   production: { name: Production, kind: production }
   staging: { name: Staging, kind: staging }

@@ -16,7 +16,10 @@ const wrongLock = {
   resources: { [remote]: { integrity: integrityOf(new TextEncoder().encode('other')) } },
 };
 
-const cases: Record<DiagnosticCode, Parameters<typeof check>> = {
+type ModelCode = Exclude<DiagnosticCode, `export-${string}`>;
+
+// Exporters report the export-* codes; their tests cover them.
+const cases: Record<ModelCode, Parameters<typeof check>> = {
   'parse-error': [{ 'oecm.yaml': 'oecm: [\n' }],
   'duplicate-key': [{ 'oecm.yaml': model('name: a\nname: b\n') }],
   'unsupported-yaml': [{ 'oecm.yaml': model('name: &a A\n') }],
@@ -73,7 +76,11 @@ const cases: Record<DiagnosticCode, Parameters<typeof check>> = {
 
 describe('diagnostic codes', () => {
   it('has a case for every code', () => {
-    expect(Object.keys(cases).sort()).toEqual(Object.keys(DIAGNOSTIC_SEVERITY).sort());
+    expect(Object.keys(cases).sort()).toEqual(
+      Object.keys(DIAGNOSTIC_SEVERITY)
+        .filter((code) => !code.startsWith('export-'))
+        .sort(),
+    );
   });
 
   for (const [code, [files, options]] of Object.entries(cases)) {

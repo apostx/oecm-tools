@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@oecm/core": "^0.0.0",
+    "@oecm/export": "^0.0.0",
     "yaml": "^2.9.1"
   }
 }

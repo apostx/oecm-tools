@@ -1,0 +1,106 @@
+// Read access to the normalized form of a valid model, for exporters.
+
+import {
+  createDiagnostic,
+  formatPointer,
+  parsePointer,
+  type Diagnostic,
+  type DiagnosticCode,
+  type ModelResult,
+} from '@oecm/core';
+
+export type Json = Record<string, unknown>;
+
+export function text(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined;
+}
+
+export function texts(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === 'string')
+    : [];
+}
+
+export function record(value: unknown): Json | undefined {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Json)
+    : undefined;
+}
+
+export function list(value: unknown): Json[] {
+  return Array.isArray(value) ? value.map(record).filter((item) => item !== undefined) : [];
+}
+
+export function compare(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** The namespace and local identifier of a qualified identifier. */
+export function splitId(id: string): { namespace?: string; localId: string } {
+  const slash = id.indexOf('/');
+  return slash < 0
+    ? { localId: id }
+    : { namespace: id.slice(0, slash), localId: id.slice(slash + 1) };
+}
+
+export class View {
+  readonly normalized: Json;
+  readonly diagnostics: Diagnostic[] = [];
+  readonly #result: ModelResult;
+
+  constructor(result: ModelResult) {
+    if (!result.normalized) throw new Error('only valid models can be exported');
+    this.normalized = result.normalized;
+    this.#result = result;
+  }
+
+  /** The entities of a collection, ordered by qualified identifier. */
+  all(collection: string): Array<[string, Json]> {
+    const entities = record(this.normalized[collection]) ?? {};
+    return Object.entries(entities)
+      .flatMap(([id, value]) => {
+        const entity = record(value);
+        return entity ? [[id, entity] as [string, Json]] : [];
+      })
+      .sort(([a], [b]) => compare(a, b));
+  }
+
+  /** The qualified identifiers of all entities, sorted. */
+  ids(): string[] {
+    return [...this.#result.entities.keys()].sort(compare);
+  }
+
+  get(id: string): Json | undefined {
+    const entity = this.#result.entities.get(id);
+    return entity ? record(record(this.normalized[entity.collection])?.[id]) : undefined;
+  }
+
+  /** The entity type of an entity, such as "component". */
+  type(id: string): string | undefined {
+    return this.#result.entities.get(id)?.type;
+  }
+
+  /** The name of an entity, falling back to its local identifier. */
+  name(id: string): string {
+    return text(this.get(id)?.['name']) ?? splitId(id).localId;
+  }
+
+  /** A diagnostic about an entity, or one of its members, located where the entity is written. */
+  report(code: DiagnosticCode, message: string, id: string, member?: string): void {
+    const entity = this.#result.entities.get(id);
+    const tokens = entity ? parsePointer(entity.path) : [];
+    const memberTokens =
+      member !== undefined && entity && Object.hasOwn(record(entity.value) ?? {}, member)
+        ? [...tokens, member]
+        : tokens;
+    const location = this.#result.sourceMap.locate(
+      this.#result.resolved,
+      memberTokens,
+      'key',
+      this.#result.rootUri,
+    );
+    this.diagnostics.push(
+      createDiagnostic(code, message, location, { path: formatPointer(memberTokens) }),
+    );
+  }
+}
