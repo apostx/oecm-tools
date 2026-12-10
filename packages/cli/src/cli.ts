@@ -1,0 +1,321 @@
+// The oecm command: validate, resolve, bundle and lock models.
+
+import { mkdir, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { dirname, extname, join, relative, resolve as resolvePath } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import {
+  bundleModel,
+  canonicalize,
+  DefaultLoader,
+  emptyLockfile,
+  LOCKFILE_NAME,
+  LockfileError,
+  loadModel,
+  readLockfile,
+  resolveRoot,
+  serialize,
+  SPEC_VERSION,
+  toUri,
+  validateResolved,
+  writeLockfile,
+  type Diagnostic,
+  type LoadOptions,
+  type Location,
+  type ModelResult,
+  type OutputFormat,
+} from '@oecm/core';
+
+export interface Io {
+  stdout(text: string): void;
+  stderr(text: string): void;
+  cwd: string;
+  /** Fetches remote content; the global fetch by default. */
+  fetch?: typeof globalThis.fetch;
+}
+
+export const EXIT_OK = 0;
+export const EXIT_INVALID = 1;
+export const EXIT_USAGE = 2;
+
+const HELP = `Usage: oecm <command> [options]
+
+Commands:
+  validate <file...>    Check models and report their problems
+  resolve <file>        Write the normalized form of a model
+  bundle <file>         Write a model as one document, with every include replaced
+  lock <file>           Pin the remote content a model includes in the lock file
+
+Options:
+  --format <format>     validate: text (default) or json; resolve, bundle: json or yaml
+  -o, --output <file>   resolve, bundle: write to a file instead of the standard output
+  --canonical           resolve: write the JSON Canonicalization Scheme (RFC 8785) form
+  --strict              validate: fail on warnings too
+  --partial             validate: references to entities that other models define are warnings
+  --lockfile <file>     the lock file (default: oecm.lock.json next to the model)
+  --offline             read remote content only from the cache
+  --update              lock: fetch and pin all remote content again
+  -h, --help            show this help
+  -v, --version         show the version
+`;
+
+const OPTIONS = {
+  format: { type: 'string' },
+  output: { type: 'string', short: 'o' },
+  canonical: { type: 'boolean' },
+  strict: { type: 'boolean' },
+  partial: { type: 'boolean' },
+  lockfile: { type: 'string' },
+  offline: { type: 'boolean' },
+  update: { type: 'boolean' },
+  help: { type: 'boolean', short: 'h' },
+  version: { type: 'boolean', short: 'v' },
+} as const;
+
+type OptionName = keyof typeof OPTIONS;
+
+const COMMAND_OPTIONS: Record<string, readonly OptionName[]> = {
+  validate: ['format', 'strict', 'partial', 'lockfile', 'offline'],
+  resolve: ['format', 'output', 'canonical', 'lockfile', 'offline'],
+  bundle: ['format', 'output', 'lockfile', 'offline'],
+  lock: ['lockfile', 'offline', 'update'],
+};
+
+class UsageError extends Error {}
+
+type Values = {
+  [K in OptionName]?: (typeof OPTIONS)[K]['type'] extends 'string' ? string : boolean;
+};
+
+/** Runs the command line `argv` (without the node and script arguments); returns the exit code. */
+export async function run(argv: readonly string[], io: Io): Promise<number> {
+  try {
+    const { values, positionals } = parseArgs({
+      args: [...argv],
+      options: OPTIONS,
+      allowPositionals: true,
+      strict: true,
+    }) as { values: Values; positionals: string[] };
+    if (values.version) {
+      io.stdout(`oecm ${version()} (specification ${SPEC_VERSION})\n`);
+      return EXIT_OK;
+    }
+    const [command, ...files] = positionals;
+    if (values.help || command === undefined || command === 'help') {
+      io.stdout(HELP);
+      return command === undefined && !values.help ? EXIT_USAGE : EXIT_OK;
+    }
+    const allowed = COMMAND_OPTIONS[command];
+    if (!allowed) throw new UsageError(`unknown command "${command}"`);
+    for (const name of Object.keys(values) as OptionName[]) {
+      if (!allowed.includes(name)) throw new UsageError(`${command} does not take --${name}`);
+    }
+    if (files.length === 0) throw new UsageError(`${command} needs a model file`);
+    if (command !== 'validate' && files.length > 1) {
+      throw new UsageError(`${command} takes one model file`);
+    }
+    switch (command) {
+      case 'validate':
+        return await validate(files, values, io);
+      case 'resolve':
+        return await resolve(files[0]!, values, io);
+      case 'bundle':
+        return await bundle(files[0]!, values, io);
+      default:
+        return await lock(files[0]!, values, io);
+    }
+  } catch (error) {
+    if (error instanceof UsageError || isParseArgsError(error)) {
+      io.stderr(`oecm: ${(error as Error).message}\nRun "oecm --help" for usage.\n`);
+      return EXIT_USAGE;
+    }
+    if (error instanceof LockfileError) {
+      io.stderr(`oecm: ${error.message}\n`);
+      return EXIT_INVALID;
+    }
+    throw error;
+  }
+}
+
+function isParseArgsError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === 'string' && code.startsWith('ERR_PARSE_ARGS_');
+}
+
+function version(): string {
+  const require = createRequire(import.meta.url);
+  return (require('../package.json') as { version: string }).version;
+}
+
+function loadOptions(values: Values, io: Io): LoadOptions {
+  const options: LoadOptions = {};
+  if (values.lockfile !== undefined) options.lockfile = resolvePath(io.cwd, values.lockfile);
+  if (values.offline) options.offline = true;
+  if (values.partial) options.partial = true;
+  if (io.fetch) options.fetch = io.fetch;
+  return options;
+}
+
+function entryUri(file: string, io: Io): string {
+  return toUri(file, io.cwd);
+}
+
+async function validate(files: readonly string[], values: Values, io: Io): Promise<number> {
+  const format = values.format ?? 'text';
+  if (format !== 'text' && format !== 'json') {
+    throw new UsageError(`validate writes text or json, not "${format}"`);
+  }
+  const results: Array<{ file: string; result: ModelResult }> = [];
+  for (const file of files) {
+    results.push({ file, result: await loadModel(entryUri(file, io), loadOptions(values, io)) });
+  }
+  const failed = (result: ModelResult): boolean =>
+    !result.valid || (values.strict === true && result.diagnostics.length > 0);
+  if (format === 'json') {
+    const report = {
+      valid: results.every(({ result }) => !failed(result)),
+      results: results.map(({ file, result }) => ({
+        file,
+        valid: !failed(result),
+        entities: result.entities.size,
+        documents: result.documents,
+        diagnostics: result.diagnostics,
+      })),
+    };
+    io.stdout(`${JSON.stringify(report, null, 2)}\n`);
+  } else {
+    for (const { file, result } of results) {
+      for (const diagnostic of result.diagnostics)
+        io.stdout(`${formatDiagnostic(diagnostic, io.cwd)}\n`);
+      io.stdout(`${file}: ${summary(result)}\n`);
+    }
+  }
+  return results.some(({ result }) => failed(result)) ? EXIT_INVALID : EXIT_OK;
+}
+
+function summary(result: ModelResult): string {
+  const errors = result.diagnostics.filter((diagnostic) => diagnostic.severity === 'error').length;
+  const warnings = result.diagnostics.length - errors;
+  if (errors === 0 && warnings === 0) {
+    return `valid, ${plural(result.entities.size, 'entity', 'entities')} in ${plural(result.documents.length, 'document')}`;
+  }
+  const counts = [
+    ...(errors > 0 ? [plural(errors, 'error')] : []),
+    ...(warnings > 0 ? [plural(warnings, 'warning')] : []),
+  ];
+  return errors > 0 ? `invalid, ${counts.join(', ')}` : `valid, ${counts.join(', ')}`;
+}
+
+function plural(count: number, singular: string, pluralForm = `${singular}s`): string {
+  return `${count} ${count === 1 ? singular : pluralForm}`;
+}
+
+async function resolve(file: string, values: Values, io: Io): Promise<number> {
+  if (values.canonical && values.format !== undefined && values.format !== 'json') {
+    throw new UsageError('--canonical writes JSON');
+  }
+  const format = outputFormat(values, 'json');
+  const result = await loadModel(entryUri(file, io), loadOptions(values, io));
+  reportProblems(result.diagnostics, io);
+  if (!result.normalized) return EXIT_INVALID;
+  const text = values.canonical
+    ? canonicalize(result.normalized)
+    : serialize(result.normalized, format);
+  await output(text, values, io);
+  return EXIT_OK;
+}
+
+async function bundle(file: string, values: Values, io: Io): Promise<number> {
+  const format = outputFormat(values, /\.json$/i.test(file) ? 'json' : 'yaml');
+  const result = await loadModel(entryUri(file, io), loadOptions(values, io));
+  reportProblems(result.diagnostics, io);
+  if (!result.valid || !result.normalized) return EXIT_INVALID;
+  await output(
+    serialize(bundleModel(result.resolved as Record<string, unknown>), format),
+    values,
+    io,
+  );
+  return EXIT_OK;
+}
+
+async function lock(file: string, values: Values, io: Io): Promise<number> {
+  const uri = entryUri(file, io);
+  const base = uri.startsWith('file:') ? dirname(fileURLToPath(uri)) : io.cwd;
+  const lockfilePath = values.lockfile
+    ? resolvePath(io.cwd, values.lockfile)
+    : join(base, LOCKFILE_NAME);
+  const existing = await readLockfile(lockfilePath);
+  const lockfile = values.update ? emptyLockfile() : structuredClone(existing);
+  const loader = new DefaultLoader({
+    lockfile,
+    cacheDirectory: join(base, '.oecm', 'cache'),
+    pinNew: true,
+    ...(values.offline ? { offline: true } : {}),
+    ...(io.fetch ? { fetch: io.fetch } : {}),
+  });
+  const result = validateResolved(await resolveRoot(uri, { loader }));
+  for (const diagnostic of result.diagnostics)
+    io.stdout(`${formatDiagnostic(diagnostic, io.cwd)}\n`);
+  const resources = { ...(values.update ? existing.resources : {}), ...loader.lockfile.resources };
+  const changed = JSON.stringify(resources) !== JSON.stringify(existing.resources);
+  if (changed) await writeLockfile(lockfilePath, { lockfileVersion: 1, resources });
+  const pinned = loader.pinned.size;
+  io.stdout(
+    `${displayPath(lockfilePath, io.cwd)}: ${
+      pinned === 0 ? 'nothing new to pin' : `pinned ${plural(pinned, 'resource')}`
+    }\n`,
+  );
+  return result.valid ? EXIT_OK : EXIT_INVALID;
+}
+
+function outputFormat(values: Values, fallback: OutputFormat): OutputFormat {
+  const format =
+    values.format ??
+    (values.output && /\.ya?ml$/i.test(values.output)
+      ? 'yaml'
+      : values.output && extname(values.output).toLowerCase() === '.json'
+        ? 'json'
+        : fallback);
+  if (format !== 'json' && format !== 'yaml') {
+    throw new UsageError(`the output format is json or yaml, not "${format}"`);
+  }
+  return format;
+}
+
+async function output(text: string, values: Values, io: Io): Promise<void> {
+  if (values.output === undefined) {
+    io.stdout(text.endsWith('\n') ? text : `${text}\n`);
+    return;
+  }
+  const path = resolvePath(io.cwd, values.output);
+  await mkdir(dirname(path), { recursive: true });
+  await writeFile(path, text);
+}
+
+function reportProblems(diagnostics: readonly Diagnostic[], io: Io): void {
+  for (const diagnostic of diagnostics) io.stderr(`${formatDiagnostic(diagnostic, io.cwd)}\n`);
+}
+
+/** "file:line:column: severity code: message", with related locations as notes. */
+export function formatDiagnostic(diagnostic: Diagnostic, cwd: string): string {
+  const lines = [
+    `${formatLocation(diagnostic.location, cwd)}: ${diagnostic.severity} ${diagnostic.code}: ${diagnostic.message}`,
+  ];
+  for (const related of diagnostic.related ?? []) {
+    lines.push(`  ${formatLocation(related.location, cwd)}: note: ${related.message}`);
+  }
+  return lines.join('\n');
+}
+
+function formatLocation(location: Location | undefined, cwd: string): string {
+  if (!location || location.uri === '') return '<model>';
+  const file = location.uri.startsWith('file:')
+    ? displayPath(fileURLToPath(location.uri), cwd)
+    : location.uri;
+  return location.line === undefined ? file : `${file}:${location.line}:${location.column ?? 1}`;
+}
+
+function displayPath(path: string, cwd: string): string {
+  return relative(cwd, path) || '.';
+}

@@ -1,0 +1,293 @@
+import { describe, expect, it } from 'vitest';
+import { check, codes, model, where } from './helpers.ts';
+
+describe('versions', () => {
+  it('requires the version in the root model', async () => {
+    expect(where(await check({ 'oecm.yaml': 'name: X\n' }))).toEqual([
+      'oecm.yaml:1:1 missing-version',
+    ]);
+  });
+
+  it('refuses other versions and unquoted ones', async () => {
+    expect(codes(await check({ 'oecm.yaml': "oecm: '0.2'\n" }))).toEqual(['unsupported-version']);
+    expect(codes(await check({ 'oecm.yaml': 'oecm: 0.1\n' }))).toEqual(['invalid-type']);
+  });
+
+  it('requires nested models to state the same version, if any', async () => {
+    const result = await check({
+      'oecm.yaml': model(
+        "models:\n  - { oecm: '0.2' }\n  - { oecm: 0.1 }\n  - { oecm: '0.1' }\n  - {}\n",
+      ),
+    });
+    expect(where(result)).toEqual([
+      'oecm.yaml:3:13 version-mismatch',
+      'oecm.yaml:4:13 invalid-type',
+    ]);
+  });
+
+  it('requires the root to be an object', async () => {
+    expect(codes(await check({ 'oecm.yaml': '- a\n' }))).toEqual(['invalid-type']);
+  });
+});
+
+describe('schema', () => {
+  it('reports unknown and missing members, types and values', async () => {
+    const result = await check({
+      'oecm.yaml': model(`colour: blue
+domains:
+  payments:
+    name: ''
+    lifecycle: 3
+    tags: [a, a]
+    links: [{ title: Docs }, { url: not a uri }]
+    formats: { backstage: {} }
+groups:
+  team: { email: nobody, picture: picture.png }
+relationships:
+  r: { type: Depends On, source: payments }
+`),
+    });
+    expect(where(result)).toEqual([
+      'oecm.yaml:2:1 unknown-member',
+      'oecm.yaml:5:11 invalid-value',
+      'oecm.yaml:6:16 invalid-type',
+      'oecm.yaml:7:11 invalid-value',
+      'oecm.yaml:8:13 missing-member',
+      'oecm.yaml:8:37 invalid-value',
+      'oecm.yaml:9:16 unknown-member',
+      'oecm.yaml:11:18 invalid-value',
+      'oecm.yaml:11:35 invalid-value',
+      'oecm.yaml:13:3 missing-member',
+      'oecm.yaml:13:14 invalid-value',
+    ]);
+  });
+
+  it('names what is wrong', async () => {
+    const result = await check({
+      'oecm.yaml': model(`domains:
+  payments: { name: Payments, bogus: 1, owner: Not A Reference }
+people:
+  ada: { memberOf: [team, 1] }
+`),
+    });
+    expect(result.diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
+      '"bogus" is not a member of domain "payments"',
+      '"owner" must be a reference: "local-id", "namespace/local-id" or "/local-id"',
+      '"team" names no entity (there is no "team")',
+      '"memberOf[1]" must be a string',
+    ]);
+  });
+
+  it('reports invalid identifiers', async () => {
+    const result = await check({
+      'oecm.yaml': model(`domains:
+  Payments: { name: Payments }
+  card_payments: { name: Card payments }
+  -leading: { name: Leading }
+  a: { properties: { '': 1 } }
+`),
+    });
+    expect(where(result)).toEqual([
+      'oecm.yaml:3:3 invalid-identifier',
+      'oecm.yaml:5:3 invalid-identifier',
+      'oecm.yaml:6:22 invalid-value',
+    ]);
+  });
+
+  it('does not repeat an error as unknown members', async () => {
+    const result = await check({
+      'oecm.yaml': model(
+        'domains:\n  payments: { name: 1, summary: S, owner: x, lifecycle: active }\n',
+      ),
+    });
+    expect(codes(result)).toEqual(['invalid-type', 'unknown-reference']);
+  });
+
+  it('accepts extensions on models, entities and inner objects', async () => {
+    const result = await check({
+      'oecm.yaml': model(`x-example-model: { any: [thing] }
+domains:
+  payments:
+    name: Payments
+    x-example-score: 3
+    links: [{ url: 'https://docs.example.com/', x-example-kind: wiki }]
+`),
+    });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.normalized).toMatchObject({
+      'x-example-model': { any: ['thing'] },
+      domains: {
+        payments: {
+          'x-example-score': 3,
+          links: [{ url: 'https://docs.example.com/', 'x-example-kind': 'wiki' }],
+        },
+      },
+    });
+  });
+});
+
+describe('identifiers and references', () => {
+  const twoNamespaces = {
+    'oecm.yaml': model(`groups:
+  platform: { name: Platform }
+  team: { name: Root team }
+domains:
+  payments: { name: Payments, owner: platform }
+models:
+  - ./orders.yaml
+  - { namespace: billing, domains: { invoicing: { name: Invoicing, parent: /payments } } }
+`),
+    'orders.yaml': model(`namespace: orders
+groups:
+  team: { name: Orders team, parent: /platform }
+domains:
+  ordering: { name: Ordering, owner: team, parent: payments }
+  checkout: { name: Checkout, owner: /team, parent: billing/invoicing }
+models:
+  - { domains: { carts: { name: Carts, parent: ordering, owner: orders/team } } }
+`),
+  };
+
+  it('resolves references in the namespace of their model', async () => {
+    const result = await check(twoNamespaces);
+    expect(where(result)).toEqual(['orders.yaml:6:38 ambiguous-reference']);
+    expect([...result.entities.keys()]).toEqual([
+      'platform',
+      'team',
+      'payments',
+      'orders/team',
+      'orders/ordering',
+      'orders/checkout',
+      'orders/carts',
+      'billing/invoicing',
+    ]);
+    expect(result.normalized?.['domains']).toEqual({
+      payments: { name: 'Payments', owner: 'platform' },
+      'orders/ordering': { name: 'Ordering', owner: 'orders/team', parent: 'payments' },
+      'orders/checkout': { name: 'Checkout', owner: 'team', parent: 'billing/invoicing' },
+      'orders/carts': { name: 'Carts', parent: 'orders/ordering', owner: 'orders/team' },
+      'billing/invoicing': { name: 'Invoicing', parent: 'payments' },
+    });
+    expect(
+      result.references.find((reference) => reference.path === '/models/0/domains/ordering/owner'),
+    ).toEqual({
+      path: '/models/0/domains/ordering/owner',
+      value: 'team',
+      target: 'orders/team',
+      owner: 'orders/ordering',
+      containment: false,
+    });
+  });
+
+  it('reports references to missing entities and to entities of other types', async () => {
+    const result = await check({
+      'oecm.yaml': model(`namespace: shop
+groups:
+  team: { name: Team }
+domains:
+  a: { owner: nobody }
+  b: { owner: a }
+  c: { parent: team }
+  d: { parent: other/d }
+relationships:
+  r: { type: related-to, source: team, target: a }
+`),
+    });
+    expect(
+      result.diagnostics.map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`),
+    ).toEqual([
+      'unknown-reference: "nobody" names no entity (there is no "shop/nobody" or "nobody")',
+      'wrong-reference-type: "a" names a domain; "owner" must name a group or a person',
+      'wrong-reference-type: "team" names a group; "parent" must name a domain',
+      'unknown-reference: "other/d" names no entity (there is no "other/d")',
+    ]);
+    expect(result.normalized).toBeUndefined();
+  });
+
+  it('reports identifiers defined twice', async () => {
+    const result = await check({
+      'oecm.yaml': model(`domains:
+  shared: { name: Domain }
+groups:
+  shared: { name: Group }
+models:
+  - ./a.yaml
+  - { namespace: other, domains: { shared: { name: Fine } } }
+`),
+      'a.yaml': 'domains:\n  shared: { name: Again }\n',
+    });
+    expect(where(result)).toEqual(['a.yaml:2:3 duplicate-id', 'oecm.yaml:5:3 duplicate-id']);
+    expect(result.diagnostics[0]?.related?.[0]?.location).toMatchObject({ line: 3, column: 3 });
+  });
+
+  it('reports containment cycles', async () => {
+    const result = await check({
+      'oecm.yaml': model(`domains:
+  a: { parent: b }
+  b: { parent: c }
+  c: { parent: a }
+  d: { parent: a }
+groups:
+  self: { parent: self }
+`),
+    });
+    expect(
+      result.diagnostics.map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`),
+    ).toEqual([
+      'containment-cycle: "a" ends up inside itself: "a" → "b" → "c" → "a"',
+      'containment-cycle: "self" ends up inside itself: "self" → "self"',
+    ]);
+  });
+
+  it('allows cycles of other relationships', async () => {
+    const result = await check({
+      'oecm.yaml': model(`domains: { a: {}, b: {} }
+relationships:
+  ab: { type: depends-on, source: a, target: b }
+  ba: { type: depends-on, source: b, target: a }
+`),
+    });
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('reports references to entities defined elsewhere as warnings in partial checks', async () => {
+    const files = {
+      'oecm.yaml': model('namespace: orders\ndomains:\n  a: { owner: /platform }\n'),
+    };
+    const partial = await check(files, { partial: true });
+    expect(partial.valid).toBe(true);
+    expect(partial.diagnostics.map((diagnostic) => diagnostic.severity)).toEqual(['warning']);
+    expect(partial.normalized).toBeUndefined();
+    expect((await check(files)).valid).toBe(false);
+  });
+});
+
+describe('aggregated models', () => {
+  it('aggregates a model reached twice once', async () => {
+    const result = await check({
+      'oecm.yaml': model('models: [./a.yaml, ./b.yaml]\n'),
+      'a.yaml': 'models: [./shared.yaml]\n',
+      'b.yaml': 'models: [./shared.yaml]\n',
+      'shared.yaml': 'domains: { shared: { name: Shared } }\n',
+    });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.models.map((info) => info.path)).toEqual([
+      '',
+      '/models/0',
+      '/models/0/models/0',
+      '/models/1',
+    ]);
+  });
+
+  it('reports a model aggregated under different namespaces', async () => {
+    const result = await check({
+      'oecm.yaml': model('models: [./a.yaml, ./shared.yaml]\n'),
+      'a.yaml': 'namespace: a\nmodels: [./shared.yaml]\n',
+      'shared.yaml': 'domains: { shared: { name: Shared, bogus: 1 } }\n',
+    });
+    expect(where(result)).toEqual([
+      'oecm.yaml:2:20 model-namespace-conflict',
+      'shared.yaml:1:36 unknown-member',
+    ]);
+  });
+});

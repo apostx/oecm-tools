@@ -1,0 +1,69 @@
+{
+  "description": "The platform of Example Corp.\n\nIt covers payments and ordering.\n",
+  "domains": {
+    "commerce": {
+      "name": "Commerce",
+      "owner": "platform",
+      "summary": "Selling to customers."
+    },
+    "orders/ordering": {
+      "lifecycle": "active",
+      "name": "Ordering",
+      "owner": "orders/team",
+      "parent": "commerce",
+      "summary": "Taking and tracking orders.",
+      "tags": [
+        "core",
+        "customer-facing"
+      ]
+    },
+    "payments": {
+      "links": [
+        {
+          "title": "Payments handbook",
+          "type": "documentation",
+          "url": "https://docs.example.com/payments"
+        }
+      ],
+      "name": "Payments",
+      "owner": "ada",
+      "parent": "commerce",
+      "properties": {
+        "cost-center": 4711,
+        "regulated": true
+      },
+      "summary": "Selling to customers."
+    }
+  },
+  "groups": {
+    "orders/team": {
+      "email": "orders@example.com",
+      "name": "Orders team",
+      "parent": "platform"
+    },
+    "platform": {
+      "kind": "department",
+      "name": "Platform group"
+    }
+  },
+  "name": "Example platform",
+  "oecm": "0.1",
+  "people": {
+    "ada": {
+      "email": "ada@example.com",
+      "memberOf": [
+        "platform",
+        "orders/team"
+      ],
+      "name": "Ada Example"
+    }
+  },
+  "relationships": {
+    "orders/ordering-depends-on-payments": {
+      "source": "orders/ordering",
+      "target": "payments",
+      "type": "depends-on"
+    }
+  },
+  "x-example-review": "2026-01"
+}

@@ -1,0 +1,56 @@
+# examples/platform as one document: the same model, so the same normalized form.
+oecm: '0.1'
+name: Example platform
+description: |
+  The platform of Example Corp.
+
+  It covers payments and ordering.
+x-example-review: 2026-01
+models:
+  - oecm: '0.1'
+    namespace: orders
+    name: Orders service
+    groups:
+      team:
+        name: Orders team
+        parent: /platform
+        email: orders@example.com
+    domains:
+      ordering:
+        name: Ordering
+        summary: Taking and tracking orders.
+        owner: team
+        parent: /commerce
+        tags: [core, customer-facing]
+        lifecycle: active
+    relationships:
+      ordering-depends-on-payments:
+        type: depends-on
+        source: ordering
+        target: /payments
+groups:
+  platform:
+    name: Platform group
+    kind: department
+people:
+  ada:
+    name: Ada Example
+    email: ada@example.com
+    memberOf: [platform, orders/team]
+domains:
+  commerce:
+    name: Commerce
+    summary: Selling to customers.
+    owner: platform
+  payments:
+    name: Payments
+    summary: Selling to customers.
+    owner: ada
+    parent: commerce
+    links:
+      - url: https://docs.example.com/payments
+        title: Payments handbook
+        type: documentation
+    properties:
+      cost-center: 4711
+      regulated: true
