@@ -353,6 +353,8 @@ class ModelValidator {
   #reportSchemaError(error: ErrorObject): void {
     const base = parsePointer(error.instancePath);
     if (error.keyword === 'propertyNames') return; // reported through the failing name
+    // Errors of the branches of "oneOf" and "anyOf" are summed up by the error of the keyword.
+    if (/\/(oneOf|anyOf)\/\d+\//.test(error.schemaPath)) return;
     if (isModelPath(base) === 'version') return; // reported by the version checks
     if (this.#isRepeated(base)) return;
     if (error.propertyName !== undefined) {
@@ -388,6 +390,23 @@ class ModelValidator {
         );
         return;
       }
+      case 'oneOf':
+      case 'not': {
+        if (this.#isFailed(base)) return;
+        const members = alternativeMembers(error);
+        if (!members) break;
+        const quoted = members.map((member) => `"${member}"`);
+        const none = error.keyword === 'oneOf' && error.params['passingSchemas'] === null;
+        this.#report(
+          none ? 'missing-member' : 'invalid-value',
+          none
+            ? `${this.#subject(base, true)} needs one of the members ${quoted.join(' or ')}`
+            : `${this.#subject(base, true)} cannot have both ${quoted.join(' and ')}`,
+          base,
+          'key',
+        );
+        return;
+      }
       case 'additionalProperties':
       case 'unevaluatedProperties': {
         const member = String(
@@ -418,11 +437,9 @@ class ModelValidator {
         );
         return;
       }
-      default: {
-        if (this.#isFailed(base)) return;
-        this.#report('invalid-value', `${this.#subject(base)} ${message(error)}`, base);
-      }
     }
+    if (this.#isFailed(base)) return;
+    this.#report('invalid-value', `${this.#subject(base)} ${message(error)}`, base);
   }
 
   #indexEntities(): void {
@@ -685,6 +702,23 @@ function typeName(type: unknown): string {
 
 const LOCAL_ID_SOURCE = LOCAL_ID.source;
 const REFERENCE_SOURCE = REFERENCE.source.replace(/\\\//g, '/');
+
+/**
+ * The members of "oneOf" branches or of a "not" that only require members: the members of which
+ * exactly one, or not all, may be present.
+ */
+function alternativeMembers(error: ErrorObject): string[] | undefined {
+  const schema: unknown = error.schema;
+  const branches = error.keyword === 'oneOf' ? schema : [schema];
+  if (!Array.isArray(branches)) return undefined;
+  const members: string[] = [];
+  for (const branch of branches) {
+    const required = (branch as { required?: unknown } | null)?.required;
+    if (!Array.isArray(required) || Object.keys(branch as object).length !== 1) return undefined;
+    members.push(...required.map(String));
+  }
+  return members;
+}
 
 function message(error: ErrorObject): string {
   const params = error.params as Record<string, unknown>;

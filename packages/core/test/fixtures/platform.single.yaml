@@ -28,6 +28,83 @@ models:
         type: depends-on
         source: ordering
         target: /payments
+    repositories:
+      orders-repo:
+        name: orders
+        url: https://git.example.com/shop/orders
+        kind: git
+        defaultBranch: main
+        owner: team
+    components:
+      orders-api:
+        name: Orders API
+        summary: Takes and tracks orders.
+        kind: service
+        system: /shop
+        owner: team
+        technologies: [TypeScript, Node.js]
+        source: { repository: orders-repo, path: services/api }
+      order-validation:
+        name: Order validation
+        kind: module
+        parent: orders-api
+      orders-db:
+        name: Orders database
+        kind: database
+        system: /shop
+        owner: team
+        technologies: [PostgreSQL]
+    interfaces:
+      orders-http:
+        name: Orders HTTP API
+        provider: orders-api
+        protocol: https
+        version: v1
+        owner: team
+    interactions:
+      customer-places-orders:
+        summary: Places and tracks orders
+        source: /customer
+        target: orders-http
+        style: synchronous
+        protocol: https
+      orders-api-stores-orders:
+        summary: Reads and writes orders
+        source: orders-api
+        target: orders-db
+        style: synchronous
+        technologies: [SQL]
+      orders-api-charges-payments:
+        summary: Charges payments
+        source: orders-api
+        target: /payment-provider
+        style: synchronous
+        protocol: https
+    deployments:
+      orders-api-production:
+        component: orders-api
+        environment: /production
+        resources: [/prod-cluster]
+        version: 1.4.2
+        instances: 3
+        endpoints:
+          - { url: https://api.example.com/orders, interface: orders-http }
+        healthChecks:
+          - { name: Liveness, url: https://api.example.com/orders/health, interval: 60, timeout: 1000 }
+      orders-db-production:
+        component: orders-db
+        environment: /production
+        resources: [/prod-database]
+        version: '16.4'
+    logSources:
+      orders-api-logs:
+        name: Orders API logs
+        subject: orders-api-production
+        kind: application
+        format: json
+        location: production/orders-api
+        links:
+          - { url: https://logs.example.com/app/orders-api, title: Log search }
 groups:
   platform:
     name: Platform group
@@ -54,3 +131,36 @@ domains:
     properties:
       cost-center: 4711
       regulated: true
+actors:
+  customer: { name: Customer, kind: person, external: true }
+systems:
+  shop:
+    name: Example shop
+    summary: Where customers buy from Example Corp.
+    domain: commerce
+    owner: platform
+  payment-provider:
+    name: Payment provider
+    summary: Takes card payments for the shop.
+    external: true
+environments:
+  production: { name: Production, kind: production }
+  staging: { name: Staging, kind: staging }
+resources:
+  prod-cluster:
+    name: Production cluster
+    kind: kubernetes-cluster
+    environment: production
+    technologies: [Kubernetes]
+    owner: platform
+  prod-database:
+    name: Production database server
+    kind: database-server
+    environment: production
+    technologies: [PostgreSQL 16]
+    owner: platform
+  prod-gateway:
+    name: API gateway
+    kind: load-balancer
+    environment: production
+    owner: platform

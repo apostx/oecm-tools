@@ -1,4 +1,75 @@
 {
+  "actors": {
+    "customer": {
+      "external": true,
+      "kind": "person",
+      "name": "Customer"
+    }
+  },
+  "components": {
+    "orders/order-validation": {
+      "kind": "module",
+      "name": "Order validation",
+      "parent": "orders/orders-api"
+    },
+    "orders/orders-api": {
+      "kind": "service",
+      "name": "Orders API",
+      "owner": "orders/team",
+      "source": {
+        "path": "services/api",
+        "repository": "orders/orders-repo"
+      },
+      "summary": "Takes and tracks orders.",
+      "system": "shop",
+      "technologies": [
+        "TypeScript",
+        "Node.js"
+      ]
+    },
+    "orders/orders-db": {
+      "kind": "database",
+      "name": "Orders database",
+      "owner": "orders/team",
+      "system": "shop",
+      "technologies": [
+        "PostgreSQL"
+      ]
+    }
+  },
+  "deployments": {
+    "orders/orders-api-production": {
+      "component": "orders/orders-api",
+      "endpoints": [
+        {
+          "interface": "orders/orders-http",
+          "url": "https://api.example.com/orders"
+        }
+      ],
+      "environment": "production",
+      "healthChecks": [
+        {
+          "interval": 60,
+          "name": "Liveness",
+          "timeout": 1000,
+          "url": "https://api.example.com/orders/health"
+        }
+      ],
+      "instances": 3,
+      "resources": [
+        "prod-cluster"
+      ],
+      "version": "1.4.2"
+    },
+    "orders/orders-db-production": {
+      "component": "orders/orders-db",
+      "environment": "production",
+      "resources": [
+        "prod-database"
+      ],
+      "version": "16.4"
+    }
+  },
   "description": "The platform of Example Corp.\n\nIt covers payments and ordering.\n",
   "domains": {
     "commerce": {
@@ -35,6 +106,16 @@
       "summary": "Selling to customers."
     }
   },
+  "environments": {
+    "production": {
+      "kind": "production",
+      "name": "Production"
+    },
+    "staging": {
+      "kind": "staging",
+      "name": "Staging"
+    }
+  },
   "groups": {
     "orders/team": {
       "email": "orders@example.com",
@@ -44,6 +125,55 @@
     "platform": {
       "kind": "department",
       "name": "Platform group"
+    }
+  },
+  "interactions": {
+    "orders/customer-places-orders": {
+      "protocol": "https",
+      "source": "customer",
+      "style": "synchronous",
+      "summary": "Places and tracks orders",
+      "target": "orders/orders-http"
+    },
+    "orders/orders-api-charges-payments": {
+      "protocol": "https",
+      "source": "orders/orders-api",
+      "style": "synchronous",
+      "summary": "Charges payments",
+      "target": "payment-provider"
+    },
+    "orders/orders-api-stores-orders": {
+      "source": "orders/orders-api",
+      "style": "synchronous",
+      "summary": "Reads and writes orders",
+      "target": "orders/orders-db",
+      "technologies": [
+        "SQL"
+      ]
+    }
+  },
+  "interfaces": {
+    "orders/orders-http": {
+      "name": "Orders HTTP API",
+      "owner": "orders/team",
+      "protocol": "https",
+      "provider": "orders/orders-api",
+      "version": "v1"
+    }
+  },
+  "logSources": {
+    "orders/orders-api-logs": {
+      "format": "json",
+      "kind": "application",
+      "links": [
+        {
+          "title": "Log search",
+          "url": "https://logs.example.com/app/orders-api"
+        }
+      ],
+      "location": "production/orders-api",
+      "name": "Orders API logs",
+      "subject": "orders/orders-api-production"
     }
   },
   "name": "Example platform",
@@ -63,6 +193,54 @@
       "source": "orders/ordering",
       "target": "payments",
       "type": "depends-on"
+    }
+  },
+  "repositories": {
+    "orders/orders-repo": {
+      "defaultBranch": "main",
+      "kind": "git",
+      "name": "orders",
+      "owner": "orders/team",
+      "url": "https://git.example.com/shop/orders"
+    }
+  },
+  "resources": {
+    "prod-cluster": {
+      "environment": "production",
+      "kind": "kubernetes-cluster",
+      "name": "Production cluster",
+      "owner": "platform",
+      "technologies": [
+        "Kubernetes"
+      ]
+    },
+    "prod-database": {
+      "environment": "production",
+      "kind": "database-server",
+      "name": "Production database server",
+      "owner": "platform",
+      "technologies": [
+        "PostgreSQL 16"
+      ]
+    },
+    "prod-gateway": {
+      "environment": "production",
+      "kind": "load-balancer",
+      "name": "API gateway",
+      "owner": "platform"
+    }
+  },
+  "systems": {
+    "payment-provider": {
+      "external": true,
+      "name": "Payment provider",
+      "summary": "Takes card payments for the shop."
+    },
+    "shop": {
+      "domain": "commerce",
+      "name": "Example shop",
+      "owner": "platform",
+      "summary": "Where customers buy from Example Corp."
     }
   },
   "x-example-review": "2026-01"

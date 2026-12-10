@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import { check, model } from './helpers.ts';
+
+const valid = model(`groups: { team: { name: Team } }
+actors:
+  customer: { name: Customer, kind: person, external: true }
+systems:
+  shop: { name: Shop, owner: team, kind: product }
+  shop-backoffice: { name: Back office, parent: shop }
+  psp: { name: Payment provider, external: true }
+components:
+  api: { name: API, system: shop, kind: service, technologies: [TypeScript], source: { repository: code, path: api } }
+  validation: { name: Validation, parent: api, kind: module }
+  db: { name: Database, system: shop, kind: database }
+interfaces:
+  api-http: { provider: api, protocol: https, version: v1 }
+interactions:
+  browse: { source: customer, target: api-http, style: synchronous, protocol: https }
+  store: { source: api, target: db, technologies: [SQL] }
+  pay: { source: api, target: psp, style: asynchronous }
+environments:
+  production: { name: Production, kind: production }
+resources:
+  cluster: { kind: kubernetes-cluster, environment: production, instances: 2 }
+  namespace: { kind: namespace, parent: cluster, system: shop }
+deployments:
+  api-production:
+    component: api
+    environment: production
+    resources: [namespace]
+    version: 1.2.3
+    instances: 3
+    endpoints: [{ url: 'https://api.example.com/', interface: api-http }]
+    healthChecks: [{ name: Health, url: 'https://api.example.com/health', interval: 30, timeout: 500 }]
+  shop-production: { system: shop, environment: production }
+logSources:
+  api-logs: { subject: api-production, kind: application, format: json, location: logs/api }
+repositories:
+  code: { url: 'https://git.example.com/shop/code', kind: git, defaultBranch: main, owner: team }
+`);
+
+function messages(result: { diagnostics: Array<{ code: string; message: string }> }): string[] {
+  return result.diagnostics.map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`);
+}
+
+describe('architecture, deployment, operations and source modules', () => {
+  it('accept a model that uses every collection', async () => {
+    const result = await check({ 'oecm.yaml': valid });
+    expect(result.diagnostics).toEqual([]);
+    expect(new Set([...result.entities.values()].map((entity) => entity.type))).toEqual(
+      new Set([
+        'group',
+        'actor',
+        'system',
+        'component',
+        'interface',
+        'interaction',
+        'environment',
+        'resource',
+        'deployment',
+        'log-source',
+        'repository',
+      ]),
+    );
+  });
+
+  it('report members that exclude each other or are missing', async () => {
+    const result = await check({
+      'oecm.yaml': model(`systems: { s: {} }
+components:
+  a: { system: s }
+  b: { system: s, parent: a }
+interfaces:
+  i: { protocol: https }
+interactions:
+  x: { source: a }
+environments: { e: {} }
+resources:
+  r: { environment: e }
+  q: { environment: e, parent: r }
+deployments:
+  d: {}
+  both: { component: a, system: s }
+repositories:
+  code: { kind: git }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'invalid-value: component "b" cannot have both "system" and "parent"',
+      'missing-member: interface "i" needs the member "provider"',
+      'missing-member: interaction "x" needs the member "target"',
+      'invalid-value: resource "q" cannot have both "environment" and "parent"',
+      'missing-member: deployment "d" needs one of the members "component" or "system"',
+      'invalid-value: deployment "both" cannot have both "component" and "system"',
+      'missing-member: repository "code" needs the member "url"',
+    ]);
+  });
+
+  it('check the types of references', async () => {
+    const result = await check({
+      'oecm.yaml': model(`systems: { s: {} }
+components:
+  a: { system: s, source: { repository: s } }
+interactions:
+  x: { source: a, target: s, style: sometimes }
+environments: { e: {} }
+deployments:
+  d: { component: s, endpoints: [{ url: 'https://example.com/', interface: a }] }
+logSources:
+  l: { subject: e }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'wrong-reference-type: "s" names a system; "repository" must name a repository',
+      'invalid-value: "style" must be one of "synchronous", "asynchronous"',
+      'wrong-reference-type: "s" names a system; "component" must name a component',
+      'wrong-reference-type: "a" names a component; "interface" must name an interface',
+      'wrong-reference-type: "e" names an environment; "subject" must name a system or a component or a deployment or a resource',
+    ]);
+  });
+
+  it('report containment cycles of components, systems and resources', async () => {
+    const result = await check({
+      'oecm.yaml': model(`systems:
+  s: { parent: t }
+  t: { parent: s }
+components:
+  a: { parent: b }
+  b: { parent: a }
+resources:
+  r: { parent: r }
+`),
+    });
+    expect(result.diagnostics.map((diagnostic) => diagnostic.code)).toEqual([
+      'containment-cycle',
+      'containment-cycle',
+      'containment-cycle',
+    ]);
+  });
+});

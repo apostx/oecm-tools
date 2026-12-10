@@ -7,7 +7,15 @@ import addFormatsModule from 'ajv-formats';
 
 export const SPEC_VERSION = '0.1';
 
-const SCHEMA_FILES = ['core.schema.json', 'modules/business.schema.json', 'model.schema.json'];
+const SCHEMA_FILES = [
+  'core.schema.json',
+  'modules/business.schema.json',
+  'modules/architecture.schema.json',
+  'modules/deployment.schema.json',
+  'modules/operations.schema.json',
+  'modules/source.schema.json',
+  'model.schema.json',
+];
 
 /** A collection met during validation: the entity type and the map of entities. */
 export interface CollectionAnnotation {

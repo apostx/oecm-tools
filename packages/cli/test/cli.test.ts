@@ -49,7 +49,7 @@ afterEach(async () => {
 describe('oecm validate', () => {
   it('reports a valid model', async () => {
     expect(await oecm('validate', example)).toBe(EXIT_OK);
-    expect(out).toMatch(/oecm\.yaml: valid, 7 entities in 9 documents\n$/);
+    expect(out).toMatch(/oecm\.yaml: valid, 26 entities in 10 documents\n$/);
   });
 
   it('reports problems as file:line:column and fails', async () => {
@@ -86,7 +86,7 @@ describe('oecm validate', () => {
     expect(await oecm('validate', orders)).toBe(EXIT_INVALID);
     out = '';
     expect(await oecm('validate', '--partial', orders)).toBe(EXIT_OK);
-    expect(out).toMatch(/valid, 3 warnings\n$/);
+    expect(out).toMatch(/valid, 11 warnings\n$/);
   });
 
   it('writes JSON', async () => {
@@ -122,7 +122,7 @@ describe('oecm resolve', () => {
     const canonical = out.trimEnd();
     expect(canonicalize(JSON.parse(canonical))).toBe(canonical);
     expect(await oecm('resolve', example, '-o', 'out/model.yaml')).toBe(EXIT_OK);
-    expect(await readFile(join(cwd, 'out/model.yaml'), 'utf8')).toMatch(/^description: \|/);
+    expect(await readFile(join(cwd, 'out/model.yaml'), 'utf8')).toMatch(/^description: \|/m);
   });
 
   it('fails on an invalid model', async () => {
