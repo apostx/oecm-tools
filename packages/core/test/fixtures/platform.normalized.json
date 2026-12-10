@@ -234,6 +234,15 @@
       "kind": "load-balancer",
       "name": "API gateway",
       "owner": "platform"
+    },
+    "staging-cluster": {
+      "environment": "staging",
+      "kind": "kubernetes-cluster",
+      "name": "Staging cluster",
+      "owner": "platform",
+      "technologies": [
+        "Kubernetes"
+      ]
     }
   },
   "systems": {

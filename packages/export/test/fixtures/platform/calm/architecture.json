@@ -1,0 +1,298 @@
+{
+  "$schema": "https://calm.finos.org/release/1.3/meta/calm.json",
+  "nodes": [
+    {
+      "unique-id": "customer",
+      "node-type": "actor",
+      "name": "Customer",
+      "description": "Customer",
+      "metadata": {
+        "external": true,
+        "kind": "person"
+      }
+    },
+    {
+      "unique-id": "payment-provider",
+      "node-type": "system",
+      "name": "Payment provider",
+      "description": "Takes card payments for the shop.",
+      "metadata": {
+        "external": true,
+        "owner": "platform"
+      }
+    },
+    {
+      "unique-id": "shop",
+      "node-type": "system",
+      "name": "Example shop",
+      "description": "Where customers buy from Example Corp.",
+      "metadata": {
+        "domain": "commerce",
+        "owner": "platform"
+      }
+    },
+    {
+      "unique-id": "orders/order-validation",
+      "node-type": "module",
+      "name": "Order validation",
+      "description": "Order validation"
+    },
+    {
+      "unique-id": "orders/orders-api",
+      "node-type": "service",
+      "name": "Orders API",
+      "description": "Takes and tracks orders.",
+      "interfaces": [
+        {
+          "unique-id": "orders/orders-http",
+          "name": "Orders HTTP API",
+          "protocol": "https",
+          "version": "v1",
+          "metadata": {
+            "owner": "orders/team"
+          }
+        }
+      ],
+      "metadata": {
+        "owner": "orders/team",
+        "source": {
+          "path": "services/api",
+          "repository": "orders/orders-repo"
+        },
+        "technologies": [
+          "TypeScript",
+          "Node.js"
+        ]
+      }
+    },
+    {
+      "unique-id": "orders/orders-db",
+      "node-type": "database",
+      "name": "Orders database",
+      "description": "Orders database",
+      "metadata": {
+        "owner": "orders/team",
+        "technologies": [
+          "PostgreSQL"
+        ]
+      }
+    },
+    {
+      "unique-id": "production",
+      "node-type": "environment",
+      "name": "Production",
+      "description": "Production",
+      "metadata": {
+        "kind": "production"
+      }
+    },
+    {
+      "unique-id": "staging",
+      "node-type": "environment",
+      "name": "Staging",
+      "description": "Staging",
+      "metadata": {
+        "kind": "staging"
+      }
+    },
+    {
+      "unique-id": "prod-cluster",
+      "node-type": "kubernetes-cluster",
+      "name": "Production cluster",
+      "description": "Production cluster",
+      "metadata": {
+        "owner": "platform",
+        "technologies": [
+          "Kubernetes"
+        ]
+      }
+    },
+    {
+      "unique-id": "prod-database",
+      "node-type": "database-server",
+      "name": "Production database server",
+      "description": "Production database server",
+      "metadata": {
+        "owner": "platform",
+        "technologies": [
+          "PostgreSQL 16"
+        ]
+      }
+    },
+    {
+      "unique-id": "prod-gateway",
+      "node-type": "load-balancer",
+      "name": "API gateway",
+      "description": "API gateway",
+      "metadata": {
+        "owner": "platform"
+      }
+    },
+    {
+      "unique-id": "staging-cluster",
+      "node-type": "kubernetes-cluster",
+      "name": "Staging cluster",
+      "description": "Staging cluster",
+      "metadata": {
+        "owner": "platform",
+        "technologies": [
+          "Kubernetes"
+        ]
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "orders/customer-places-orders",
+      "description": "Places and tracks orders",
+      "relationship-type": {
+        "interacts": {
+          "actor": "customer",
+          "nodes": [
+            "orders/orders-api"
+          ]
+        }
+      },
+      "protocol": "HTTPS",
+      "metadata": {
+        "style": "synchronous",
+        "target": "orders/orders-http"
+      }
+    },
+    {
+      "unique-id": "orders/orders-api-charges-payments",
+      "description": "Charges payments",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "orders/orders-api"
+          },
+          "destination": {
+            "node": "payment-provider"
+          }
+        }
+      },
+      "protocol": "HTTPS",
+      "metadata": {
+        "style": "synchronous"
+      }
+    },
+    {
+      "unique-id": "orders/orders-api-stores-orders",
+      "description": "Reads and writes orders",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "orders/orders-api"
+          },
+          "destination": {
+            "node": "orders/orders-db"
+          }
+        }
+      },
+      "metadata": {
+        "style": "synchronous",
+        "technologies": [
+          "SQL"
+        ]
+      }
+    },
+    {
+      "unique-id": "orders/orders-api:composed-of",
+      "relationship-type": {
+        "composed-of": {
+          "container": "orders/orders-api",
+          "nodes": [
+            "orders/order-validation"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "shop:composed-of",
+      "relationship-type": {
+        "composed-of": {
+          "container": "shop",
+          "nodes": [
+            "orders/orders-api",
+            "orders/orders-db"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "production:deployed-in",
+      "relationship-type": {
+        "deployed-in": {
+          "container": "production",
+          "nodes": [
+            "prod-cluster",
+            "prod-database",
+            "prod-gateway"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "staging:deployed-in",
+      "relationship-type": {
+        "deployed-in": {
+          "container": "staging",
+          "nodes": [
+            "staging-cluster"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "orders/orders-api-production",
+      "relationship-type": {
+        "deployed-in": {
+          "container": "prod-cluster",
+          "nodes": [
+            "orders/orders-api"
+          ]
+        }
+      },
+      "metadata": {
+        "endpoints": [
+          {
+            "interface": "orders/orders-http",
+            "url": "https://api.example.com/orders"
+          }
+        ],
+        "environment": "production",
+        "healthChecks": [
+          {
+            "interval": 60,
+            "name": "Liveness",
+            "timeout": 1000,
+            "url": "https://api.example.com/orders/health"
+          }
+        ],
+        "instances": 3,
+        "version": "1.4.2"
+      }
+    },
+    {
+      "unique-id": "orders/orders-db-production",
+      "relationship-type": {
+        "deployed-in": {
+          "container": "prod-database",
+          "nodes": [
+            "orders/orders-db"
+          ]
+        }
+      },
+      "metadata": {
+        "environment": "production",
+        "version": "16.4"
+      }
+    }
+  ],
+  "metadata": {
+    "description": "The platform of Example Corp.\n\nIt covers payments and ordering.\n",
+    "name": "Example platform",
+    "x-example-review": "2026-01"
+  }
+}

@@ -59,6 +59,7 @@ describe('Backstage exporter', () => {
       'Resource',
       'Resource',
       'Resource',
+      'Resource',
       'Group',
       'Group',
       'User',
@@ -137,6 +138,16 @@ models:
       links: [{ url: 'https://example.com/chat', title: 'Chat', icon: 'chat' }],
     });
     await expect(policy.enforce(team!)).resolves.toBeDefined();
+  });
+
+  it('reports format block members that Backstage has no place for', async () => {
+    const model = await modelOf(`formats: { backstage: { labels: { a: b } } }
+actors: { customer: { formats: { backstage: { annotations: { a: b } } } } }
+`);
+    expect(messages(backstage.export(model))).toEqual([
+      'export-ignored-member: Backstage has no place for "labels" of the model; it is left out',
+      'export-ignored-member: Backstage has no place for "annotations" of an actor; it is left out',
+    ]);
   });
 
   it('reports namespaces that become the same in Backstage', async () => {

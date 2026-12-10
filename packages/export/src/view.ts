@@ -85,22 +85,64 @@ export class View {
     return text(this.get(id)?.['name']) ?? splitId(id).localId;
   }
 
+  /** The format block of an entity, or of the root model when `id` is undefined. */
+  block(id: string | undefined, format: string): Json {
+    const owner = id === undefined ? this.normalized : this.get(id);
+    return record(record(owner?.['formats'])?.[format]) ?? {};
+  }
+
+  /**
+   * Reports the members of format blocks that the format has no place for: `applies` gives the
+   * members that apply to an entity type, or to the root model for `undefined`.
+   */
+  checkBlocks(
+    format: string,
+    name: string,
+    applies: (type: string | undefined) => readonly string[],
+  ): void {
+    for (const id of [undefined, ...this.ids()]) {
+      const type = id === undefined ? undefined : this.type(id);
+      const allowed = applies(type);
+      for (const member of Object.keys(this.block(id, format))) {
+        if (allowed.includes(member)) continue;
+        const what = type === undefined ? 'the model' : article(type);
+        this.#reportAt(
+          'export-ignored-member',
+          `${name} has no place for "${member}" of ${what}; it is left out`,
+          [...this.#path(id), 'formats', format, member],
+        );
+      }
+    }
+  }
+
   /** A diagnostic about an entity, or one of its members, located where the entity is written. */
   report(code: DiagnosticCode, message: string, id: string, member?: string): void {
-    const entity = this.#result.entities.get(id);
-    const tokens = entity ? parsePointer(entity.path) : [];
+    const tokens = this.#path(id);
+    const value = record(this.#result.entities.get(id)?.value);
     const memberTokens =
-      member !== undefined && entity && Object.hasOwn(record(entity.value) ?? {}, member)
-        ? [...tokens, member]
-        : tokens;
+      member !== undefined && value && Object.hasOwn(value, member) ? [...tokens, member] : tokens;
+    this.#reportAt(code, message, memberTokens);
+  }
+
+  /** The path of an entity in the resolved model; the root model for `undefined`. */
+  #path(id: string | undefined): string[] {
+    const entity = id === undefined ? undefined : this.#result.entities.get(id);
+    return entity ? parsePointer(entity.path) : [];
+  }
+
+  #reportAt(code: DiagnosticCode, message: string, tokens: string[]): void {
     const location = this.#result.sourceMap.locate(
       this.#result.resolved,
-      memberTokens,
+      tokens,
       'key',
       this.#result.rootUri,
     );
     this.diagnostics.push(
-      createDiagnostic(code, message, location, { path: formatPointer(memberTokens) }),
+      createDiagnostic(code, message, location, { path: formatPointer(tokens) }),
     );
   }
+}
+
+function article(noun: string): string {
+  return /^[aeiou]/.test(noun) ? `an ${noun}` : `a ${noun}`;
 }

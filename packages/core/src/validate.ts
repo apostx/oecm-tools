@@ -379,12 +379,17 @@ class ModelValidator {
       return;
     }
     switch (error.keyword) {
-      case 'required': {
+      case 'required':
+      case 'dependentRequired': {
         if (this.#isFailed(base)) return;
         const member = String(error.params['missingProperty']);
+        const reason =
+          error.keyword === 'dependentRequired'
+            ? ` when it has "${String(error.params['property'])}"`
+            : '';
         this.#report(
           'missing-member',
-          `${this.#subject(base, true)} needs the member "${member}"`,
+          `${this.#subject(base, true)} needs the member "${member}"${reason}`,
           base,
           'key',
         );

@@ -30,6 +30,7 @@ export const DIAGNOSTIC_SEVERITY = {
   'containment-cycle': 'error',
   'export-missing-member': 'error',
   'export-invalid-name': 'error',
+  'export-ignored-member': 'warning',
 } as const satisfies Record<string, Severity>;
 
 export type DiagnosticCode = keyof typeof DIAGNOSTIC_SEVERITY;

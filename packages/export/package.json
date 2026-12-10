@@ -13,6 +13,7 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
-    "@backstage/catalog-model": "^1.10.3"
+    "@backstage/catalog-model": "^1.10.3",
+    "@finos/calm-schema": "1.3.0"
   }
 }

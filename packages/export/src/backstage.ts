@@ -51,6 +51,9 @@ export const backstage: Exporter = {
   target: 'backstage.io/v1alpha1, @backstage/catalog-model 1.10',
   export(result) {
     const view = new View(result);
+    view.checkBlocks('backstage', 'Backstage', (type) =>
+      type !== undefined && KINDS[type] ? ['annotations', 'labels'] : [],
+    );
     const entities = new BackstageWriter(view).write();
     const content = entities.map((entity) => stringify(entity, { lineWidth: 0 })).join('---\n');
     return { files: [{ path: 'catalog-info.yaml', content }], diagnostics: view.diagnostics };

@@ -177,3 +177,45 @@ describe('format blocks', () => {
     ]);
   });
 });
+
+describe('the calm format block', () => {
+  it('accepts blocks on the model, entities and interfaces', async () => {
+    const result = await check({
+      'oecm.yaml': model(`links: [{ url: 'https://docs.example.com/adr/1', type: adr }]
+formats:
+  calm:
+    controls:
+      security:
+        description: Reviewed
+        requirements: [{ requirement-url: 'https://example.com/r.json', config: { a: 1 } }]
+components:
+  api: { kind: service, formats: { calm: { nodeType: service, metadata: { tier: 1 } } } }
+interfaces:
+  api-http:
+    provider: api
+    formats: { calm: { definitionUrl: 'https://example.com/i.json', config: { url: x } } }
+`),
+    });
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('reports members that need each other', async () => {
+    const result = await check({
+      'oecm.yaml': model(`components:
+  api:
+    formats:
+      calm:
+        definitionUrl: 'https://example.com/i.json'
+        controls:
+          'no spaces': { description: x, requirements: [] }
+          audit: { description: x, requirements: [{ requirement-url: 'https://example.com/r.json' }] }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'missing-member: "calm" needs the member "config" when it has "definitionUrl"',
+      'invalid-value: the member name "no spaces" does not have the expected form. A control ' +
+        "identifier: letters, digits and '-'.",
+      'missing-member: "requirements[0]" needs one of the members "config-url" or "config"',
+    ]);
+  });
+});

@@ -1,0 +1,300 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { Ajv2020 } from 'ajv/dist/2020.js';
+import { describe, expect, it } from 'vitest';
+import { calm } from '../src/index.ts';
+import { expectGolden, loadExample, messages, modelOf } from './helpers.ts';
+
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+// The schemas of CALM 1.3, from the @finos/calm-schema package.
+const require = createRequire(import.meta.url);
+const schemas = require.resolve('@finos/calm-schema/schema/core.json').replace(/core\.json$/, '');
+const ajv = new Ajv2020({ strict: false, allErrors: true });
+for (const file of ['core', 'interface', 'control', 'flow', 'units']) {
+  ajv.addSchema(JSON.parse(readFileSync(`${schemas}${file}.json`, 'utf8')) as object);
+}
+const validateCore = ajv.getSchema('https://calm.finos.org/release/1.3/meta/core.json')!;
+
+/**
+ * Checks an architecture with the CALM 1.3 schema, and the rules of the CALM validator about
+ * references: unique identifiers, relationships that name existing nodes and interfaces, and
+ * nodes that some relationship names.
+ */
+function check(architecture: Json): string[] {
+  const problems: string[] = [];
+  if (!validateCore(architecture)) {
+    for (const error of validateCore.errors ?? []) {
+      problems.push(`${error.instancePath} ${error.message ?? ''}`);
+    }
+  }
+  const ids = new Set<string>();
+  const unique = (id: string): void => {
+    if (ids.has(id)) problems.push(`"${id}" is not unique`);
+    ids.add(id);
+  };
+  const interfaces = new Map<string, Set<string>>();
+  for (const node of architecture['nodes'] as Json[]) {
+    unique(node['unique-id']);
+    const own = (node['interfaces'] ?? []).map((item: Json) => item['unique-id'] as string);
+    own.forEach(unique);
+    interfaces.set(node['unique-id'], new Set(own));
+  }
+  const referenced = new Set<string>();
+  const node = (id: string): void => {
+    referenced.add(id);
+    if (!interfaces.has(id)) problems.push(`"${id}" names no node`);
+  };
+  const end = (value: Json): void => {
+    node(value['node']);
+    for (const id of value['interfaces'] ?? []) {
+      if (!interfaces.get(value['node'])?.has(id)) problems.push(`"${id}" names no interface`);
+    }
+  };
+  for (const relationship of architecture['relationships'] as Json[]) {
+    unique(relationship['unique-id']);
+    const type = relationship['relationship-type'];
+    if (type['interacts'])
+      [type['interacts']['actor'], ...type['interacts']['nodes']].forEach(node);
+    if (type['connects'])
+      [type['connects']['source'], type['connects']['destination']].forEach(end);
+    for (const kind of ['deployed-in', 'composed-of']) {
+      if (type[kind]) [type[kind]['container'], ...type[kind]['nodes']].forEach(node);
+    }
+  }
+  for (const id of interfaces.keys()) {
+    if (!referenced.has(id)) problems.push(`no relationship names the node "${id}"`);
+  }
+  return problems;
+}
+
+function architectureOf(content: string): Json {
+  return JSON.parse(content) as Json;
+}
+
+const bank = `name: Bank
+links:
+  - { url: 'https://docs.example.com/adr/0001', title: Use CALM, type: adr }
+  - { url: 'https://docs.example.com/bank', title: Handbook }
+formats:
+  calm:
+    metadata: { owner: architecture-board }
+    controls:
+      security:
+        description: Reviewed by security
+        requirements:
+          - requirement-url: 'https://controls.example.com/security.json'
+            config-url: 'https://controls.example.com/bank-security.json'
+groups: { team: { kind: team } }
+actors:
+  clerk: { name: Clerk, kind: role }
+systems:
+  bank:
+    name: Bank
+    owner: team
+    formats:
+      calm:
+        nodeType: ecosystem
+        detailedArchitecture: 'https://arch.example.com/bank.json'
+        requiredPattern: 'https://arch.example.com/bank-pattern.json'
+  core: { name: Core banking, summary: Keeps the accounts., description: Long text., parent: bank }
+components:
+  web: { name: Web, kind: website, system: core }
+  ledger:
+    name: Ledger
+    kind: service
+    system: core
+    formats:
+      calm:
+        metadata: { tier: 1 }
+        controls:
+          audit:
+            description: Every change is audited
+            requirements: [{ requirement-url: 'https://controls.example.com/audit.json', config: { days: 90 } }]
+interfaces:
+  ledger-api: { name: Ledger API, provider: ledger, protocol: grpc, version: v2 }
+  ledger-events:
+    provider: ledger
+    formats:
+      calm:
+        definitionUrl: 'https://interfaces.example.com/topic.json'
+        config: { topic: ledger-events }
+interactions:
+  clerk-uses-web: { source: clerk, target: web, protocol: https }
+  web-calls-ledger: { name: Books payments, source: web, target: ledger-api, protocol: grpc, style: synchronous }
+  core-notifies-clerk: { source: core, target: clerk, protocol: AMQP }
+relationships:
+  web-needs-ledger: { type: depends-on, source: web, target: ledger }
+  core-replaces-bank: { type: replaces, source: core, target: bank }
+environments:
+  prod: { name: Production }
+resources:
+  cluster: { kind: kubernetes-cluster, environment: prod }
+  ns-a: { kind: namespace, parent: cluster }
+  ns-b: { kind: namespace, parent: cluster }
+deployments:
+  ledger-prod: { component: ledger, resources: [ns-a, ns-b], instances: 2 }
+  web-prod: { component: web, environment: prod, version: 1.0.0 }
+  core-anywhere: { system: core }
+`;
+
+describe('CALM exporter', () => {
+  it('exports the example as expected', async () => {
+    const result = calm.export(await loadExample());
+    expect(result.diagnostics).toEqual([]);
+    await expectGolden('platform/calm', result);
+  });
+
+  it('writes architectures that CALM accepts', async () => {
+    for (const model of [await loadExample(), await modelOf(bank)]) {
+      const result = calm.export(model);
+      expect(result.diagnostics).toEqual([]);
+      expect(check(architectureOf(result.files[0]!.content))).toEqual([]);
+    }
+  });
+
+  it('writes the same bytes for the same model', async () => {
+    const model = await loadExample();
+    expect(calm.export(model).files).toEqual(calm.export(model).files);
+  });
+
+  it('maps every construct', async () => {
+    const architecture = architectureOf(calm.export(await modelOf(bank)).files[0]!.content);
+    const nodes = Object.fromEntries(
+      (architecture['nodes'] as Json[]).map((node) => [node['unique-id'], node]),
+    );
+    const relationships = Object.fromEntries(
+      (architecture['relationships'] as Json[]).map((item) => [item['unique-id'], item]),
+    );
+    expect(Object.keys(nodes)).toEqual([
+      'clerk',
+      'bank',
+      'core',
+      'ledger',
+      'web',
+      'prod',
+      'cluster',
+      'ns-a',
+      'ns-b',
+    ]);
+    expect(architecture['metadata']).toEqual({
+      links: [{ url: 'https://docs.example.com/bank', title: 'Handbook' }],
+      name: 'Bank',
+      owner: 'architecture-board',
+    });
+    expect(architecture['adrs']).toEqual(['https://docs.example.com/adr/0001']);
+    expect(Object.keys(architecture['controls'] as Json)).toEqual(['security']);
+    expect(nodes['clerk']).toMatchObject({ 'node-type': 'actor', metadata: { kind: 'role' } });
+    expect(nodes['bank']).toMatchObject({
+      'node-type': 'ecosystem',
+      details: {
+        'detailed-architecture': 'https://arch.example.com/bank.json',
+        'required-pattern': 'https://arch.example.com/bank-pattern.json',
+      },
+      metadata: { owner: 'team' },
+    });
+    expect(nodes['core']).toEqual({
+      'unique-id': 'core',
+      'node-type': 'system',
+      name: 'Core banking',
+      description: 'Keeps the accounts.',
+      metadata: { description: 'Long text.' },
+    });
+    expect(nodes['web']).toMatchObject({ 'node-type': 'webclient', metadata: { kind: 'website' } });
+    expect(nodes['ledger']).toMatchObject({
+      'node-type': 'service',
+      interfaces: [
+        {
+          'unique-id': 'ledger-api',
+          name: 'Ledger API',
+          protocol: 'grpc',
+          version: 'v2',
+        },
+        {
+          'unique-id': 'ledger-events',
+          'definition-url': 'https://interfaces.example.com/topic.json',
+          config: { topic: 'ledger-events' },
+        },
+      ],
+      controls: { audit: { description: 'Every change is audited' } },
+      metadata: { tier: 1 },
+    });
+    expect(nodes['prod']).toMatchObject({ 'node-type': 'environment' });
+    expect(nodes['ns-a']).toMatchObject({ 'node-type': 'namespace' });
+    expect(Object.keys(relationships)).toEqual([
+      'clerk-uses-web',
+      'core-notifies-clerk',
+      'web-calls-ledger',
+      'web-needs-ledger',
+      'bank:composed-of',
+      'core:composed-of',
+      'cluster:deployed-in',
+      'prod:deployed-in',
+      'ledger-prod:ns-a',
+      'ledger-prod:ns-b',
+      'web-prod',
+    ]);
+    expect(relationships['clerk-uses-web']).toMatchObject({
+      'relationship-type': { interacts: { actor: 'clerk', nodes: ['web'] } },
+      protocol: 'HTTPS',
+    });
+    expect(relationships['core-notifies-clerk']).toMatchObject({
+      'relationship-type': {
+        connects: { source: { node: 'core' }, destination: { node: 'clerk' } },
+      },
+      protocol: 'AMQP',
+    });
+    expect(relationships['web-calls-ledger']).toEqual({
+      'unique-id': 'web-calls-ledger',
+      description: 'Books payments',
+      'relationship-type': {
+        connects: {
+          source: { node: 'web' },
+          destination: { node: 'ledger', interfaces: ['ledger-api'] },
+        },
+      },
+      metadata: { protocol: 'grpc', style: 'synchronous' },
+    });
+    expect(relationships['web-needs-ledger']).toMatchObject({
+      'relationship-type': {
+        connects: { source: { node: 'web' }, destination: { node: 'ledger' } },
+      },
+      metadata: { type: 'depends-on' },
+    });
+    expect(relationships['bank:composed-of']).toEqual({
+      'unique-id': 'bank:composed-of',
+      'relationship-type': { 'composed-of': { container: 'bank', nodes: ['core'] } },
+    });
+    expect(relationships['cluster:deployed-in']).toMatchObject({
+      'relationship-type': { 'deployed-in': { container: 'cluster', nodes: ['ns-a', 'ns-b'] } },
+    });
+    expect(relationships['ledger-prod:ns-b']).toMatchObject({
+      'relationship-type': { 'deployed-in': { container: 'ns-b', nodes: ['ledger'] } },
+      metadata: { instances: 2 },
+    });
+    expect(relationships['web-prod']).toMatchObject({
+      'relationship-type': { 'deployed-in': { container: 'prod', nodes: ['web'] } },
+      metadata: { version: '1.0.0' },
+    });
+  });
+
+  it('reports what CALM needs and what it has no place for', async () => {
+    const model = await modelOf(`formats: { calm: { nodeType: system } }
+domains: { sales: { formats: { calm: { metadata: { a: 1 } } } } }
+components: { api: { name: API } }
+interfaces:
+  api-http:
+    provider: api
+    formats: { calm: { definitionUrl: 'https://example.com/i.json', config: {}, metadata: { a: 1 } } }
+interactions:
+  x: { source: api, target: api, formats: { calm: { nodeType: service } } }
+`);
+    expect(messages(calm.export(model))).toEqual([
+      'export-ignored-member: CALM has no place for "nodeType" of the model; it is left out',
+      'export-ignored-member: CALM has no place for "metadata" of a domain; it is left out',
+      'export-ignored-member: CALM has no place for "nodeType" of an interaction; it is left out',
+      'export-missing-member: CALM needs a node type: set "kind"',
+      'export-ignored-member: CALM has no place for "metadata" of an interface with "definitionUrl"; it is left out',
+    ]);
+  });
+});

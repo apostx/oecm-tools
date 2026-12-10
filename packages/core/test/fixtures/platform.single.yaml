@@ -168,3 +168,9 @@ resources:
     kind: load-balancer
     environment: production
     owner: platform
+  staging-cluster:
+    name: Staging cluster
+    kind: kubernetes-cluster
+    environment: staging
+    technologies: [Kubernetes]
+    owner: platform
