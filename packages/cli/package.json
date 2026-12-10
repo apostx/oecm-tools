@@ -1,0 +1,15 @@
+{
+  "name": "@oecm/cli",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Command-line tool for OECM models: validate, resolve, bundle and export.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "oecm": "./src/main.ts"
+  },
+  "dependencies": {
+    "@oecm/core": "^0.0.0",
+    "yaml": "^2.9.1"
+  }
+}
