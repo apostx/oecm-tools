@@ -4,3 +4,4 @@ dist/
 *.log
 .DS_Store
 .oecm/cache/
+packages/export/test/parsers/*/target/

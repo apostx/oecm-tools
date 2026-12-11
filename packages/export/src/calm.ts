@@ -272,6 +272,10 @@ class CalmWriter {
       containers.push(environment);
       used.add('environment');
     }
+    if (containers.length === 0) {
+      const message = 'CALM places deployments in nodes: set "resources" or "environment"';
+      this.#view.report('export-left-out', message, id, 'resources');
+    }
     return containers.map((container) =>
       this.#relationship(
         containers.length === 1 ? id : `${id}:${container}`,

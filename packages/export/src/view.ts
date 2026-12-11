@@ -75,6 +75,21 @@ export class View {
     return entity ? record(record(this.normalized[entity.collection])?.[id]) : undefined;
   }
 
+  /**
+   * Where a code location can be browsed: the repository's URL, or the directory at the revision
+   * (else the default branch) and path, in the /tree/ form of the common Git hosts.
+   */
+  sourceUrl(source: unknown): string | undefined {
+    const location = record(source);
+    const repository = location ? this.get(String(location['repository'])) : undefined;
+    const url = text(repository?.['url'])?.replace(/\/+$/, '');
+    if (!location || url === undefined) return undefined;
+    const path = text(location['path'])?.replace(/^\/+|\/+$/g, '');
+    if (path === undefined) return `${url}/`;
+    const revision = text(location['revision']) ?? text(repository?.['defaultBranch']) ?? 'HEAD';
+    return `${url}/tree/${revision}/${path}/`;
+  }
+
   /** The entity type of an entity, such as "component". */
   type(id: string): string | undefined {
     return this.#result.entities.get(id)?.type;

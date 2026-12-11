@@ -1,0 +1,275 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { loadModel, type ModelResult } from '@oecm/core';
+import { describe, expect, it } from 'vitest';
+import { structurizr, type ExportResult } from '../src/index.ts';
+import { expectGolden, loadExample, messages, modelOf, repository } from './helpers.ts';
+
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** A model with every construct of the export, and the cases it leaves out. */
+async function loadConstructs(): Promise<ModelResult> {
+  const result = await loadModel(
+    join(repository, 'packages/export/test/fixtures/structurizr/oecm.yaml'),
+  );
+  expect(result.diagnostics).toEqual([]);
+  return result;
+}
+
+function dsl(result: ExportResult): string {
+  expect(result.files.map((file) => file.path)).toEqual(['workspace.dsl']);
+  return result.files[0]!.content;
+}
+
+describe('Structurizr export', () => {
+  it('exports the example as expected', async () => {
+    const result = structurizr.export(await loadExample());
+    expect(messages(result)).toEqual([]);
+    await expectGolden('platform/structurizr', result);
+  });
+
+  it('exports every construct, and reports what Structurizr cannot hold', async () => {
+    const result = structurizr.export(await loadConstructs());
+    await expectGolden('structurizr', result);
+    expect(messages(result)).toEqual([
+      'export-left-out: Structurizr has no place for a component outside a system: set "system", or "parent" for an inner component',
+      'export-left-out: Structurizr places deployment nodes in deployment environments: set "environment"',
+      'export-left-out: Structurizr has no relationships between an element and an element inside it',
+      'export-left-out: Structurizr allows one relationship with the same description between two elements',
+      'export-left-out: Structurizr deploys containers only: components with a "system"',
+      'export-left-out: Structurizr places instances in deployment nodes: set "resources"',
+      'export-ignored-member: Structurizr has no place for "infrastructureNode" of a resource that is not inside another one, or that holds resources or deployments; it is left out',
+      'export-left-out: Structurizr has no relationships between an element and an element inside it',
+    ]);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.path)).toEqual([
+      '/components/loose',
+      '/resources/orphan',
+      '/interactions/core-to-web',
+      '/interactions/web-calls-ledger-again',
+      '/deployments/posting-prod/component',
+      '/deployments/web-prod',
+      '/resources/vm/formats',
+      '/relationships/ns-in-cluster',
+    ]);
+  });
+
+  it('writes the same bytes for the same model', async () => {
+    expect(dsl(structurizr.export(await loadExample()))).toBe(
+      dsl(structurizr.export(await loadExample())),
+    );
+    expect(dsl(structurizr.export(await loadConstructs()))).toBe(
+      dsl(structurizr.export(await loadConstructs())),
+    );
+  });
+
+  it('escapes quotes and line breaks, and keeps a closing backslash off the quote', async () => {
+    const model = await modelOf(`name: 'Say "hi"'
+systems:
+  s: { name: 'C:\\', summary: "One\\r\\nTwo" }
+`);
+    const lines = dsl(structurizr.export(model)).split('\n');
+    expect(lines[0]).toBe('workspace "Say \\"hi\\"" {');
+    expect(lines).toContain('        s = softwareSystem "C:\\ " {');
+    expect(lines).toContain('            description "One\\nTwo"');
+  });
+
+  it('reports names that Structurizr refuses, and format block members it has no place for', async () => {
+    const model =
+      await modelOf(`formats: { structurizr: { perspectives: [{ name: A, description: B }] } }
+domains:
+  top: { name: Top }
+  sub:
+    name: A/B
+    parent: top
+    formats: { structurizr: { perspectives: [{ name: A, description: B }] } }
+systems:
+  a.b: { domain: sub, tags: ['x,y'] }
+  a_b: { formats: { structurizr: { infrastructureNode: true } } }
+`);
+    expect(messages(structurizr.export(model))).toEqual([
+      'export-ignored-member: Structurizr has no place for "perspectives" of the model; it is left out',
+      'export-ignored-member: Structurizr has no place for "infrastructureNode" of a system; it is left out',
+      'export-ignored-member: Structurizr has no place for "perspectives" of a domain; it is left out',
+      'export-invalid-name: the identifier "a_b" becomes the Structurizr identifier "a_b", which "a.b" also becomes',
+      'export-invalid-name: the domain name "A/B" cannot be a Structurizr group name, as "/" separates nested groups',
+      'export-invalid-name: the tag "x,y" cannot be a Structurizr tag, as "," separates tags',
+    ]);
+  });
+
+  it('writes groups without a separator when domains do not nest', async () => {
+    const model = await modelOf(`domains: { sales: { name: Sales/EU } }
+systems: { shop: { domain: sales } }
+`);
+    const content = dsl(structurizr.export(model));
+    expect(content).not.toContain('structurizr.groupSeparator');
+    expect(content).toContain('        group "Sales/EU" {');
+  });
+});
+
+// The official parser runs when OECM_STRUCTURIZR_CLASSPATH names its classes: see CONTRIBUTING.md.
+const classpath = process.env['OECM_STRUCTURIZR_CLASSPATH'];
+
+/** The workspace that the official parser reads from the DSL, as JSON. */
+function parse(content: string): Json {
+  const file = join(mkdtempSync(join(tmpdir(), 'oecm-structurizr-')), 'workspace.dsl');
+  writeFileSync(file, content);
+  const parser = join(repository, 'packages/export/test/parsers/structurizr/ParseDsl.java');
+  const output = execFileSync('java', ['-cp', classpath ?? '', parser, file], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  return JSON.parse(output) as Json;
+}
+
+const CHILDREN: Record<string, string> = {
+  containers: 'container',
+  components: 'component',
+  children: 'deploymentNode',
+  infrastructureNodes: 'infrastructureNode',
+  containerInstances: 'containerInstance',
+  softwareSystemInstances: 'softwareSystemInstance',
+};
+
+/** The elements and written relationships of a parsed workspace, by their DSL identifiers. */
+function contents(workspace: Json) {
+  const elements = new Map<string, Json>();
+  const identifiers = new Map<string, string>();
+  const relationships = new Map<string, Json>();
+  const instances: Json[] = [];
+  const visit = (element: Json, kind: string, parent?: string): void => {
+    const identifier = element['properties']?.['structurizr.dsl.identifier'] as string | undefined;
+    if (kind.endsWith('Instance')) instances.push({ ...element, kind, parent });
+    else if (identifier !== undefined) {
+      elements.set(identifier, { ...element, kind });
+      identifiers.set(element['id'], identifier);
+    }
+    for (const relationship of element['relationships'] ?? []) {
+      // Implied and replicated relationships link to the written one.
+      if (relationship['linkedRelationshipId'] !== undefined) continue;
+      relationships.set(relationship['properties']['structurizr.dsl.identifier'], relationship);
+    }
+    for (const [member, child] of Object.entries(CHILDREN)) {
+      for (const value of element[member] ?? []) visit(value, child, identifier);
+    }
+  };
+  for (const person of workspace['model']['people'] ?? []) visit(person, 'person');
+  for (const system of workspace['model']['softwareSystems'] ?? []) visit(system, 'softwareSystem');
+  for (const node of workspace['model']['deploymentNodes'] ?? []) visit(node, 'deploymentNode');
+  return { elements, identifiers, relationships, instances };
+}
+
+const KINDS: Record<string, string[]> = {
+  actor: ['person'],
+  system: ['softwareSystem'],
+  component: ['container', 'component'],
+  resource: ['deploymentNode', 'infrastructureNode'],
+};
+
+/**
+ * Reads the parsed workspace back: every actor, system, component, resource, interaction,
+ * relationship and deployment that the export does not report as left out is there, with its
+ * name, description and ends. `count` is how many were found, so that the check cannot pass
+ * empty.
+ */
+function expectReadBack(
+  model: ModelResult,
+  result: ExportResult,
+  workspace: Json,
+  count: number,
+): void {
+  const { elements, identifiers, relationships, instances } = contents(workspace);
+  const leftOut = result.diagnostics
+    .filter((diagnostic) => diagnostic.code === 'export-left-out')
+    .map((diagnostic) => diagnostic.path ?? '');
+  const identifier = (id: string): string => id.replace('/', '__').replace(/\./g, '_');
+  // Entities of the normalized form, whose references are qualified identifiers.
+  const valueOf = (id: string): Json => {
+    const collection = model.entities.get(id)?.collection ?? '';
+    return (model.normalized as Json)[collection][id] as Json;
+  };
+  const endOf = (ref: string): string =>
+    model.entities.get(ref)?.type === 'interface' ? String(valueOf(ref)['provider']) : ref;
+  let checked = 0;
+  for (const [id, entity] of model.entities) {
+    if (leftOut.some((path) => path === entity.path || path.startsWith(`${entity.path}/`))) {
+      continue;
+    }
+    const value = valueOf(id);
+    const name = (value['name'] as string | undefined) ?? id.split('/').pop();
+    const description = (value['summary'] ?? value['description']) as string | undefined;
+    const kinds = KINDS[entity.type];
+    if (kinds !== undefined) {
+      const element = elements.get(identifier(id));
+      expect(element, id).toBeDefined();
+      expect(kinds, id).toContain(element!['kind']);
+      expect([name, `${name} (${id})`], id).toContain(element!['name']);
+      expect(element!['description'], id).toBe(description?.trimEnd());
+      checked += 1;
+    } else if (entity.type === 'interaction' || entity.type === 'relationship') {
+      const source = identifier(endOf(String(value['source'])));
+      const target = identifier(endOf(String(value['target'])));
+      const ends = [elements.get(source), elements.get(target)];
+      const deployment = ends.map(
+        (end) => end !== undefined && KINDS['resource']!.includes(end['kind']),
+      );
+      // Structurizr has no relationships between deployment nodes and the static model.
+      if (ends.includes(undefined) || deployment[0] !== deployment[1]) continue;
+      const relationship = relationships.get(identifier(id));
+      expect(relationship, id).toBeDefined();
+      expect(identifiers.get(relationship!['sourceId']), id).toBe(source);
+      expect(identifiers.get(relationship!['destinationId']), id).toBe(target);
+      const type = value['type'] as string | undefined;
+      expect(relationship!['description'], id).toBe(
+        value['name'] ?? description ?? type?.replace(/-/g, ' '),
+      );
+      checked += 1;
+    } else if (entity.type === 'deployment') {
+      const element = identifier(String(value['component'] ?? value['system']));
+      for (const resource of (value['resources'] ?? []) as string[]) {
+        if (!elements.has(identifier(resource))) continue;
+        const instance = instances.find(
+          (candidate) =>
+            candidate['parent'] === identifier(resource) &&
+            identifiers.get(candidate['containerId'] ?? candidate['softwareSystemId']) === element,
+        );
+        expect(instance, `${id} on ${resource}`).toBeDefined();
+        expect(instance!['healthChecks']?.length ?? 0, id).toBe(value['healthChecks']?.length ?? 0);
+        checked += 1;
+      }
+    }
+  }
+  expect(checked).toBe(count);
+}
+
+describe.skipIf(classpath === undefined)('Structurizr export, read by the official parser', () => {
+  it('writes the example as a valid workspace that holds the model', async () => {
+    const model = await loadExample();
+    const result = structurizr.export(model);
+    expectReadBack(model, result, parse(dsl(result)), 15);
+  });
+
+  it('writes every construct as a valid workspace that holds the model', async () => {
+    const model = await loadConstructs();
+    const result = structurizr.export(model);
+    const workspace = parse(dsl(result));
+    expectReadBack(model, result, workspace, 24);
+    // Values as the parser reads them, after quoting.
+    expect(workspace['name']).toBe('Bank "core"');
+    const { elements, instances } = contents(workspace);
+    expect(elements.get('core')!['properties']['description']).toBe('Long\ntext.');
+    expect(elements.get('bank')!['group']).toBe('Banking/Retail');
+    expect(elements.get('cards-system')!['group']).toBe('Banking/Retail/Cards');
+    expect(elements.get('clerk')!['perspectives']).toEqual([
+      { name: 'Security', description: 'Uses SSO' },
+    ]);
+    expect(String(elements.get('cluster')!['instances'])).toBe('3');
+    expect(elements.get('lb')!['properties']['instances']).toBe('2');
+    expect(instances.map((instance) => instance['healthChecks'])).toEqual([
+      [{ name: 'Health', url: 'https://ledger.example.com/health', interval: 30, timeout: 5000 }],
+      [{ name: 'Ping', url: 'https://cards.example.com/ping', interval: 60, timeout: 2000 }],
+    ]);
+  });
+});

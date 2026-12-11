@@ -146,11 +146,15 @@ describe('CALM exporter', () => {
   });
 
   it('writes architectures that CALM accepts', async () => {
-    for (const model of [await loadExample(), await modelOf(bank)]) {
-      const result = calm.export(model);
-      expect(result.diagnostics).toEqual([]);
-      expect(check(architectureOf(result.files[0]!.content))).toEqual([]);
-    }
+    const example = calm.export(await loadExample());
+    expect(example.diagnostics).toEqual([]);
+    expect(check(architectureOf(example.files[0]!.content))).toEqual([]);
+    const constructs = calm.export(await modelOf(bank));
+    // The deployment "core-anywhere" has no place in CALM.
+    expect(messages(constructs)).toEqual([
+      'export-left-out: CALM places deployments in nodes: set "resources" or "environment"',
+    ]);
+    expect(check(architectureOf(constructs.files[0]!.content))).toEqual([]);
   });
 
   it('writes the same bytes for the same model', async () => {
@@ -288,13 +292,18 @@ interfaces:
     formats: { calm: { definitionUrl: 'https://example.com/i.json', config: {}, metadata: { a: 1 } } }
 interactions:
   x: { source: api, target: api, formats: { calm: { nodeType: service } } }
+deployments:
+  nowhere: { component: api }
 `);
-    expect(messages(calm.export(model))).toEqual([
+    const result = calm.export(model);
+    expect(messages(result)).toEqual([
       'export-ignored-member: CALM has no place for "nodeType" of the model; it is left out',
       'export-ignored-member: CALM has no place for "metadata" of a domain; it is left out',
       'export-ignored-member: CALM has no place for "nodeType" of an interaction; it is left out',
       'export-missing-member: CALM needs a node type: set "kind"',
       'export-ignored-member: CALM has no place for "metadata" of an interface with "definitionUrl"; it is left out',
+      'export-left-out: CALM places deployments in nodes: set "resources" or "environment"',
     ]);
+    expect(result.diagnostics.at(-1)?.path).toBe('/deployments/nowhere');
   });
 });

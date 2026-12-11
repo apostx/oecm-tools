@@ -3,6 +3,7 @@
 import type { Diagnostic, ModelResult } from '@oecm/core';
 import { backstage } from './backstage.ts';
 import { calm } from './calm.ts';
+import { structurizr } from './structurizr.ts';
 
 export interface ExportFile {
   /** Path of the file, relative to the output directory. */
@@ -26,6 +27,10 @@ export interface Exporter {
   export(model: ModelResult): ExportResult;
 }
 
-export const EXPORTERS: Readonly<Record<string, Exporter>> = { backstage, calm };
+export const EXPORTERS: Readonly<Record<string, Exporter>> = {
+  backstage,
+  calm,
+  structurizr,
+};
 
-export { backstage, calm };
+export { backstage, calm, structurizr };

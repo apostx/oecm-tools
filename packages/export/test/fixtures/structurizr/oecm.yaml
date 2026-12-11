@@ -1,0 +1,106 @@
+# Every construct of the Structurizr export, and the cases it leaves out. Synthetic data.
+oecm: '0.1'
+name: Bank "core"
+description: A made-up bank for the export tests.
+domains:
+  banking: { name: Banking }
+  retail: { name: Retail, parent: banking }
+  cards: { name: Cards, parent: retail }
+groups:
+  team: { kind: team }
+repositories:
+  web-repo: { url: 'https://git.example.com/bank/web', defaultBranch: main }
+actors:
+  clerk:
+    name: Clerk
+    kind: role
+    formats: { structurizr: { perspectives: [{ name: Security, description: Uses SSO }] } }
+  auditor: { name: Clerk, kind: role, external: true }
+systems:
+  bank:
+    name: Bank
+    domain: retail
+    owner: team
+    kind: platform
+    lifecycle: active
+    links:
+      - { url: 'https://docs.example.com/bank' }
+      - { url: 'https://docs.example.com/bank/runbook', type: runbook }
+  core: { name: Core banking, parent: bank, summary: Keeps the accounts., description: "Long\ntext." }
+  cards-system: { name: Cards, domain: cards, external: true }
+  other: { name: Bank }
+components:
+  web:
+    name: Web
+    kind: website
+    system: core
+    technologies: [React, TypeScript]
+    source: { repository: web-repo, path: apps/web }
+  ledger:
+    name: Ledger
+    kind: service
+    system: core
+    links: [{ url: 'https://docs.example.com/ledger', type: docs }]
+    properties: { tier: 1, critical: true }
+  posting: { name: Posting, kind: module, parent: ledger }
+  rules: { name: Rules, kind: module, parent: posting, tags: [pure, tested] }
+  loose: { name: Loose }
+interfaces:
+  ledger-api: { provider: ledger, protocol: grpc }
+interactions:
+  clerk-uses-web: { name: Uses, source: clerk, target: web, protocol: https, style: synchronous }
+  web-calls-ledger:
+    name: Books payments
+    source: web
+    target: ledger-api
+    protocol: grpc
+    technologies: [protobuf]
+    style: asynchronous
+    tags: [critical]
+  web-calls-ledger-again: { name: Books payments, source: web, target: ledger, protocol: grpc }
+  core-to-web: { name: Serves, source: core, target: web }
+  bank-to-cards:
+    name: Issues cards
+    source: bank
+    target: cards-system
+    formats: { structurizr: { perspectives: [{ name: Security, description: mTLS, value: high }] } }
+relationships:
+  web-needs-ledger: { type: depends-on, source: web, target: ledger }
+  core-replaces-other: { type: replaces, source: core, target: other }
+  api-needs-other: { type: depends-on, source: ledger-api, target: other }
+  lb-routes-to-ns: { type: routes-to, source: lb, target: ns, summary: Routes requests }
+  vm-needs-cluster: { type: depends-on, source: vm, target: cluster }
+  ns-in-cluster: { type: related-to, source: ns, target: cluster }
+  cluster-runs-core: { type: related-to, source: cluster, target: core }
+environments:
+  prod: { name: Production }
+  prod2: { name: Production }
+  dev: { name: Development }
+resources:
+  cluster: { kind: kubernetes-cluster, environment: prod, instances: 3, technologies: [Kubernetes] }
+  ns: { kind: namespace, parent: cluster, summary: The bank's namespace. }
+  lb:
+    kind: load-balancer
+    parent: cluster
+    technologies: [Envoy]
+    instances: 2
+    formats: { structurizr: { infrastructureNode: true, perspectives: [{ name: Operations, description: Managed }] } }
+  vm: { kind: virtual-machine, environment: prod2, formats: { structurizr: { infrastructureNode: true } } }
+  orphan: { kind: virtual-machine }
+deployments:
+  ledger-prod:
+    component: ledger
+    resources: [ns]
+    version: 2.0.0
+    instances: 2
+    endpoints: [{ url: 'https://ledger.example.com', interface: ledger-api }]
+    healthChecks:
+      - { name: Health, url: 'https://ledger.example.com/health', interval: 30, timeout: 5000 }
+    formats: { structurizr: { perspectives: [{ name: Operations, description: Paged }] } }
+  cards-prod:
+    system: cards-system
+    resources: [vm]
+    summary: Cards as a whole.
+    healthChecks: [{ name: Ping, url: 'https://cards.example.com/ping', timeout: 2000 }]
+  posting-prod: { component: posting, resources: [ns] }
+  web-prod: { component: web, environment: prod }

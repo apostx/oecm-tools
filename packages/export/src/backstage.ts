@@ -170,15 +170,8 @@ class BackstageWriter {
   }
 
   #annotations(entity: Json): Json {
-    const source = record(entity['source']);
-    const repository = source ? this.#view.get(String(source['repository'])) : undefined;
-    const url = text(repository?.['url']);
-    if (!source || !url) return {};
-    const path = text(source['path']);
-    const revision = text(source['revision']) ?? text(repository?.['defaultBranch']) ?? 'HEAD';
-    const location =
-      path === undefined ? `${url}/` : `${url.replace(/\/$/, '')}/tree/${revision}/${path}/`;
-    return { 'backstage.io/source-location': `url:${location}` };
+    const location = this.#view.sourceUrl(entity['source']);
+    return location === undefined ? {} : { 'backstage.io/source-location': `url:${location}` };
   }
 
   /** Labels or annotations, sorted by key, without the ones Backstage refuses. */

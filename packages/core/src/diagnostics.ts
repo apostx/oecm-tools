@@ -31,6 +31,7 @@ export const DIAGNOSTIC_SEVERITY = {
   'export-missing-member': 'error',
   'export-invalid-name': 'error',
   'export-ignored-member': 'warning',
+  'export-left-out': 'warning',
 } as const satisfies Record<string, Severity>;
 
 export type DiagnosticCode = keyof typeof DIAGNOSTIC_SEVERITY;
