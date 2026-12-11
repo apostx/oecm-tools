@@ -1,0 +1,209 @@
+# Every construct of the DBML export, and the cases it leaves out.
+oecm: '0.1'
+name: DBML constructs
+groups:
+  data-team: { name: Data team }
+systems:
+  shop: { name: Shop }
+components:
+  api: { name: API, system: shop }
+domains:
+  sales:
+    name: Sales
+    description: 'What customers buy: "orders" and their lines.'
+    kind: subdomain
+    owner: data-team
+    tags: [core]
+    properties: { sla-hours: 24 }
+  stock:
+    summary: Goods in the warehouse.
+relationships:
+  api-writes-orders: { type: writes, source: api, target: orders }
+dataStores:
+  shop-db:
+    name: Shop database
+    summary: The main store.
+    description: |-
+      The database of the shop.
+      It holds 'orders' and C:\data paths.
+    kind: relational
+    engine: PostgreSQL 16
+    provider: api
+    owner: data-team
+    lifecycle: active
+    tags: [orders, pii]
+    aliases: [shopdb]
+    links:
+      - { url: 'https://db.example.com/shop', title: Console }
+    properties:
+      region: eu-west-1
+      replicas: 2
+      encrypted: true
+      padded: ' spaced '
+      quoted: "'single'"
+      empty: ''
+    x-example: { reviewed: true }
+    enums:
+      - name: order_status
+        schema: shop
+        values:
+          - { name: pending, description: Not paid yet. }
+          - { name: in progress }
+          - { name: done }
+      - name: currency
+        values: [{ name: EUR }, { name: USD }]
+  archive:
+    engine: MySQL 8
+    enums:
+      - name: reason
+        values: [{ name: expired }]
+  empty-store: {}
+tables:
+  orders:
+    store: shop-db
+    schema: shop
+    name: orders
+    domain: sales
+    description: One row for each order.
+    summary: Orders
+    kind: table
+    owner: data-team
+    lifecycle: active
+    tags: [core, finance]
+    aliases: [purchases]
+    links: [{ url: 'https://docs.example.com/orders' }]
+    properties: { data-class: internal, 1st-party: true, rows: 120000 }
+    x-review: { by: data-team }
+    columns:
+      - { name: id, type: bigint, autoIncrement: true, nullable: false }
+      - name: status
+        type: shop.order_status
+        nullable: false
+        default: pending
+        description: "Where the order is; see 'status'."
+      - name: total
+        type: numeric(10,2)
+        default: 0
+        checks:
+          - { expression: total >= 0 }
+          - { expression: total < 1000000 }
+          - { name: whole_cents, expression: total * 100 = floor(total * 100) }
+      - { name: paid, type: boolean, default: false, unique: false }
+      - { name: remark, type: text, nullable: true, default: null }
+      - { name: created_at, type: timestamptz, defaultExpression: now() }
+      - { name: amount, type: double precision }
+      - { name: price, type: 'numeric(10, 2)' }
+      - { name: labels, type: 'text[]' }
+      - name: code
+        type: varchar(20)
+        unique: true
+        properties: { pii: false, masking: none }
+        x-source: erp
+    primaryKey: { columns: [id] }
+    indexes:
+      - name: orders_status_idx
+        columns: [status, { column: created_at, order: desc }]
+        type: btree
+        description: For the list of orders.
+      - { columns: [{ expression: lower(code) }], unique: true }
+      - { columns: [{ expression: total * 2, order: asc }, paid], type: my method }
+    checks:
+      - { name: paid_total, expression: not paid or total > 0 }
+      - { expression: created_at <= now() }
+    records:
+      example: true
+      rows:
+        - { id: 1, status: pending, total: 9.5, paid: false, created_at: { expression: now() }, code: "it's" }
+        - { id: 2, status: done, total: -0.5, remark: "two\nlines \\ and a backslash", code: A1 }
+        - { status: in progress, paid: true }
+  order-lines:
+    store: shop-db
+    schema: shop
+    name: order lines
+    domain: sales
+    columns:
+      - { name: order_id, type: bigint }
+      - { name: line, type: int }
+      - { name: indexes, type: int, description: A column named like a keyword. }
+    primaryKey: { columns: [order_id, line] }
+    relations:
+      - name: lines_order_fk
+        description: The order of the line.
+        columns: [order_id]
+        table: orders
+        targetColumns: [id]
+        onDelete: cascade
+        onUpdate: no-action
+        properties: { enforced: true, owner-team: data }
+      - { columns: [order_id], table: orders }
+  invoices:
+    store: shop-db
+    domain: sales
+    columns:
+      - { name: id, type: uuid }
+      - { name: order_id, type: bigint }
+      - { name: label_id, type: int }
+    primaryKey: { columns: [id], name: invoices_pkey, type: hash, description: The invoice number. }
+    relations:
+      - { columns: [order_id], table: orders, cardinality: one-to-one, optional: target, onDelete: restrict, onUpdate: set-null }
+      - { columns: [label_id], table: labels, cardinality: many-to-many, optional: both, onDelete: set-default }
+  labels:
+    store: shop-db
+    name: note
+    columns: [{ name: label, type: text }]
+    primaryKey: { columns: [label] }
+    records:
+      rows: [{ label: urgent }, {}]
+  stock-items:
+    store: shop-db
+    schema: shop
+    domain: stock
+    columns:
+      - { name: id, type: int }
+      - { name: parent_id, type: int }
+    primaryKey: { columns: [id] }
+    relations:
+      - { name: parent, columns: [parent_id], table: stock-items, optional: source }
+  daily-sales:
+    store: shop-db
+    schema: shop
+    name: daily_sales
+    kind: view
+    columns:
+      - { name: day, type: date }
+      - { name: order_count, type: int }
+      - { name: revenue, type: numeric }
+      - { name: avg_total, type: numeric }
+    lineage:
+      - name: daily_rollup
+        description: Counted each night.
+        properties: { schedule: nightly }
+        from:
+          - { table: orders }
+          - { table: order-lines, sourceColumns: [order_id, line], columns: [order_count] }
+      - from:
+          - { table: orders, sourceColumns: [total], columns: [revenue, avg_total] }
+          - { table: orders }
+          - { table: archived-orders }
+  empty:
+    store: shop-db
+    description: A table without columns.
+  archived-orders:
+    store: archive
+    name: archived_orders
+    domain: sales
+    columns:
+      - { name: id, type: bigint }
+      - { name: why, type: reason }
+    relations:
+      - { columns: [id], table: orders }
+models:
+  - namespace: legacy
+    dataStores:
+      old-db:
+        name: Old database
+    tables:
+      customers:
+        store: old-db
+        domain: /stock
+        columns: [{ name: id, type: int }]

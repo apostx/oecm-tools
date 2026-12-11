@@ -1,0 +1,134 @@
+---
+aliases: shopdb
+empty: ""
+encrypted: true
+kind: relational
+lifecycle: active
+links: [{"title":"Console","url":"https://db.example.com/shop"}]
+owner: data-team
+padded: " spaced "
+provider: api
+quoted: "'single'"
+region: eu-west-1
+replicas: 2
+summary: The main store.
+tags: orders, pii
+x-example: {"reviewed":true}
+---
+
+Project "Shop database" {
+  database_type: 'PostgreSQL 16'
+  Note: 'The database of the shop.\nIt holds \'orders\' and C:\\data paths.'
+}
+
+enum shop.order_status {
+  pending [note: 'Not paid yet.']
+  "in progress"
+  done
+}
+
+enum currency {
+  EUR
+  USD
+}
+
+Table shop.daily_sales [kind: 'view'] {
+  day date
+  order_count int
+  revenue numeric
+  avg_total numeric
+}
+
+Table invoices {
+  id uuid
+  order_id bigint
+  label_id int
+
+  indexes {
+    (id) [pk, name: 'invoices_pkey', type: hash, note: 'The invoice number.']
+  }
+}
+
+Table "note" {
+  label text [pk]
+
+  records (label) {
+    'urgent'
+    null
+  }
+}
+
+Table shop."order lines" {
+  order_id bigint
+  line int
+  "indexes" int [note: 'A column named like a keyword.']
+
+  indexes {
+    (order_id, line) [pk]
+  }
+}
+
+Table shop.orders [note: 'One row for each order.', _1st_party: true, aliases: 'purchases', data_class: 'internal', kind: 'table', lifecycle: 'active', links: '[{"url":"https://docs.example.com/orders"}]', owner: 'data-team', rows: 120000, summary: 'Orders', tags: 'core, finance', x_review: '{"by":"data-team"}'] {
+  id bigint [pk, increment, not null]
+  status shop.order_status [not null, default: 'pending', note: 'Where the order is; see \'status\'.']
+  total numeric(10,2) [default: 0, check: `total >= 0`, check: `total < 1000000`]
+  paid boolean [default: false]
+  remark text [null, default: null]
+  created_at timestamptz [default: `now()`]
+  amount "double precision"
+  price "numeric(10, 2)"
+  labels text[]
+  code varchar(20) [unique, masking: 'none', pii: false, x_source: 'erp']
+
+  indexes {
+    (status, created_at [desc]) [name: 'orders_status_idx', type: btree, note: 'For the list of orders.']
+    (`lower(code)`) [unique]
+    (`total * 2` [asc], paid) [type: "my method"]
+  }
+
+  checks {
+    `total * 100 = floor(total * 100)` [name: 'whole_cents']
+    `not paid or total > 0` [name: 'paid_total']
+    `created_at <= now()`
+  }
+
+  records (id, status, total, paid, remark, created_at, code) [example] {
+    1, 'pending', 9.5, false, , `now()`, 'it\'s'
+    2, 'done', -0.5, , 'two\nlines \\ and a backslash', , 'A1'
+    , 'in progress', , true, , ,
+  }
+}
+
+Table shop."stock-items" {
+  id int [pk]
+  parent_id int
+}
+
+Ref: shop.orders.id ?- invoices.order_id [delete: restrict, update: set null]
+Ref: invoices.label_id ?<>? "note".label [delete: set default]
+Ref lines_order_fk: shop."order lines".order_id > shop.orders.id [delete: cascade, update: no action, note: 'The order of the line.', enforced: true, owner_team: 'data']
+Ref parent: shop."stock-items".parent_id ?> shop."stock-items".id
+
+TableGroup Sales [note: 'What customers buy: "orders" and their lines.', kind: 'subdomain', owner: 'data-team', sla_hours: 24, tags: 'core'] {
+  invoices
+  shop."order lines"
+  shop.orders
+}
+
+TableGroup stock [note: 'Goods in the warehouse.'] {
+  shop."stock-items"
+}
+
+Dep daily_rollup [note: 'Counted each night.', schedule: 'nightly'] {
+  shop.orders -> shop.daily_sales
+}
+
+Dep daily_rollup [note: 'Counted each night.', schedule: 'nightly'] {
+  shop."order lines".order_id -> shop.daily_sales.order_count
+  shop."order lines".line -> shop.daily_sales.order_count
+}
+
+Dep {
+  shop.orders.total -> shop.daily_sales.revenue
+  shop.orders.total -> shop.daily_sales.avg_total
+}

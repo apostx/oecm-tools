@@ -1,0 +1,46 @@
+---
+kind: relational
+owner: orders/team
+provider: orders/orders-db
+---
+
+Project "Orders data" {
+  database_type: 'PostgreSQL 16'
+  Note: 'Orders and the items in them.'
+}
+
+enum order_status {
+  pending [note: 'Placed, not paid yet.']
+  paid
+  shipped
+}
+
+Table order_items {
+  order_id bigint
+  line integer
+  sku text [not null]
+  quantity integer [not null, check: `quantity > 0`]
+
+  indexes {
+    (order_id, line) [pk]
+  }
+}
+
+Table orders [note: 'One row for each order.'] {
+  id bigint [pk, increment]
+  customer_ref uuid [not null, note: 'The customer in the shop.']
+  status order_status [not null, default: 'pending']
+  total numeric(12,2) [not null, check: `total >= 0`]
+  placed_at timestamptz [not null, default: `now()`]
+
+  indexes {
+    (customer_ref, placed_at [desc]) [name: 'orders_customer_idx']
+  }
+}
+
+Ref order_items_order_fk: order_items.order_id > orders.id [delete: cascade]
+
+TableGroup Ordering [note: 'Taking and tracking orders.', lifecycle: 'active', owner: 'orders/team', parent: 'commerce', tags: 'core, customer-facing'] {
+  order_items
+  orders
+}

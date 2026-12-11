@@ -1,0 +1,10 @@
+Project "Old database" {
+}
+
+Table customers {
+  id int
+}
+
+TableGroup stock [note: 'Goods in the warehouse.'] {
+  customers
+}

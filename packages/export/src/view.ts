@@ -139,6 +139,29 @@ export class View {
     this.#reportAt(code, message, memberTokens);
   }
 
+  /**
+   * A diagnostic about a value inside an entity, located at the deepest step of `inner` that the
+   * entity has, such as ["columns", 2, "name"].
+   */
+  reportIn(
+    code: DiagnosticCode,
+    message: string,
+    id: string,
+    inner: ReadonlyArray<string | number>,
+  ): void {
+    const tokens = this.#path(id);
+    let value: unknown = this.#result.entities.get(id)?.value;
+    for (const token of inner) {
+      const child = Array.isArray(value)
+        ? (value[Number(token)] as unknown)
+        : record(value)?.[String(token)];
+      if (child === undefined) break;
+      tokens.push(String(token));
+      value = child;
+    }
+    this.#reportAt(code, message, tokens);
+  }
+
   /** The path of an entity in the resolved model; the root model for `undefined`. */
   #path(id: string | undefined): string[] {
     const entity = id === undefined ? undefined : this.#result.entities.get(id);
