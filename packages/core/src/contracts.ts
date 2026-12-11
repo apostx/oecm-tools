@@ -165,7 +165,35 @@ function walk(value: unknown, tokens: string[], visit: (expression: Located) => 
     if (!Array.isArray(items)) continue;
     items.forEach((item, index) => walk(item, [...tokens, member, String(index)], visit));
   }
+  const formats = value['formats'];
+  const block = isPlainObject(formats) ? formats['json-schema'] : undefined;
+  if (!isPlainObject(block)) return;
+  const at = [...tokens, 'formats', 'json-schema'];
+  for (const member of JSON_SCHEMA_SUBSCHEMAS) walk(block[member], [...at, member], visit);
+  for (const member of ['allOf', 'anyOf']) {
+    const items = block[member];
+    if (!Array.isArray(items)) continue;
+    items.forEach((item, index) => walk(item, [...at, member, String(index)], visit));
+  }
+  for (const member of ['patternProperties', 'dependentSchemas']) {
+    const map = block[member];
+    if (!isPlainObject(map)) continue;
+    for (const [key, item] of Object.entries(map)) walk(item, [...at, member, key], visit);
+  }
 }
+
+/** Members of the JSON Schema block whose value can be one type expression. */
+const JSON_SCHEMA_SUBSCHEMAS = [
+  'not',
+  'if',
+  'then',
+  'else',
+  'contains',
+  'propertyNames',
+  'contentSchema',
+  'unevaluatedItems',
+  'unevaluatedProperties',
+];
 
 /** A field of an object, and the type it comes from when it is inherited. */
 interface FieldEntry extends Located {

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Money",
+  "description": "An amount of money in a currency.",
+  "type": "object",
+  "properties": {
+    "amount": {
+      "type": "string",
+      "format": "decimal"
+    },
+    "currency": {
+      "type": "string",
+      "pattern": "^[A-Z]{3}$",
+      "examples": [
+        "EUR"
+      ]
+    }
+  },
+  "required": [
+    "amount",
+    "currency"
+  ]
+}

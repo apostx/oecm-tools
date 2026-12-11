@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrderItem",
+  "description": "A product in an order, and how many of it.",
+  "type": "object",
+  "properties": {
+    "sku": {
+      "type": "string",
+      "pattern": "^[A-Z0-9-]+$"
+    },
+    "quantity": {
+      "type": "integer",
+      "format": "int32",
+      "minimum": 1
+    },
+    "price": {
+      "readOnly": true,
+      "$ref": "#/$defs/Money"
+    }
+  },
+  "required": [
+    "sku",
+    "quantity",
+    "price"
+  ],
+  "$defs": {
+    "Money": {
+      "title": "Money",
+      "description": "An amount of money in a currency.",
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "string",
+          "format": "decimal"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "examples": [
+            "EUR"
+          ]
+        }
+      },
+      "required": [
+        "amount",
+        "currency"
+      ]
+    }
+  }
+}

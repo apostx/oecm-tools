@@ -4,6 +4,7 @@ import type { Diagnostic, ModelResult } from '@oecm/core';
 import { backstage } from './backstage.ts';
 import { calm } from './calm.ts';
 import { dbml } from './dbml.ts';
+import { jsonSchema } from './json-schema.ts';
 import { structurizr } from './structurizr.ts';
 
 export interface ExportFile {
@@ -32,7 +33,8 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   backstage,
   calm,
   dbml,
+  'json-schema': jsonSchema,
   structurizr,
 };
 
-export { backstage, calm, dbml, structurizr };
+export { backstage, calm, dbml, jsonSchema, structurizr };

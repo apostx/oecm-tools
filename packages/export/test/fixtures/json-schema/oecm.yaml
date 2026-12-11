@@ -1,0 +1,255 @@
+# Every construct of the JSON Schema export, and the cases it reports.
+oecm: '0.1'
+name: JSON Schema constructs
+formats:
+  json-schema: { comment: The model has no schema. }
+components:
+  api:
+    name: API
+    formats:
+      json-schema: { minProperties: 1 }
+types:
+  scalars:
+    title: All scalars
+    summary: One field of each scalar.
+    description: The constraints that apply to each.
+    examples: [{ flag: true }]
+    default: {}
+    x-origin: { by: tests }
+    fields:
+      - { name: flag, scalar: boolean, required: true }
+      - name: text
+        scalar: string
+        title: Text
+        description: Some text.
+        minLength: 1
+        maxLength: 10
+        pattern: '^[a-z]+$'
+        default: abc
+        examples: [abc, xyz]
+        nullable: true
+        deprecated: Use "email" instead.
+      - { name: email, scalar: string, format: email, readOnly: true }
+      - { name: secret, scalar: string, writeOnly: true, deprecated: false }
+      - { name: blob, scalar: bytes, minLength: 1, maxLength: 64 }
+      - { name: count, scalar: integer, minimum: 0, maximum: 100 }
+      - { name: tiny, scalar: int8 }
+      - { name: small, scalar: int16 }
+      - { name: medium, scalar: int32, exclusiveMinimum: -1, exclusiveMaximum: 1000 }
+      - { name: large, scalar: int64 }
+      - { name: byte, scalar: uint8 }
+      - { name: word, scalar: uint16 }
+      - { name: dword, scalar: uint32 }
+      - { name: qword, scalar: uint64, multipleOf: 2 }
+      - { name: ratio, scalar: number, minimum: 0.5 }
+      - { name: single, scalar: float32 }
+      - { name: double, scalar: float64 }
+      - { name: amount, scalar: decimal, precision: 10, scale: 2, minimum: 0 }
+      - { name: day, scalar: date }
+      - { name: clock, scalar: time }
+      - { name: instant, scalar: date-time }
+      - { name: span, scalar: duration }
+      - { name: key, scalar: uuid }
+      - { name: nothing, scalar: 'null', nullable: true }
+      - name: any
+        description: Any value.
+        x-note: free
+        formats:
+          json-schema: { comment: A field with a block. }
+  node:
+    description: A tree of values.
+    fields:
+      - { name: value, required: true }
+      - name: children
+        list: { type: node }
+        minItems: 0
+        maxItems: 8
+        uniqueItems: true
+  base:
+    fields: [{ name: id, scalar: uuid, required: true }]
+  more:
+    fields: [{ name: note, scalar: string }]
+  closed-base:
+    fields: [{ name: code, scalar: string, required: true }]
+    additionalFields: false
+  sealed:
+    fields: [{ name: kind, scalar: string }]
+    formats:
+      json-schema: { unevaluatedProperties: false }
+  derived:
+    extends: [base, more]
+    fields: [{ name: name, scalar: string, required: true }]
+    additionalFields: false
+  flat:
+    extends: [derived, closed-base]
+    fields: [{ name: extra, scalar: boolean }]
+    additionalFields: { scalar: string }
+  from-sealed:
+    extends: [sealed]
+    fields: []
+  open-object:
+    fields: []
+    additionalFields: true
+  pet:
+    name: Animal
+    discriminator: kind
+    nullable: true
+    union:
+      - { type: cat }
+      - name: dog
+        description: A dog.
+        x-sound: woof
+        fields:
+          - { name: kind, scalar: string, required: true }
+          - { name: barks, scalar: boolean }
+      - name: bird
+        fields:
+          - { name: kind, const: bird }
+  cat:
+    fields:
+      - { name: kind, scalar: string, required: true }
+      - { name: lives, scalar: int8 }
+  shape:
+    union:
+      - { name: label, scalar: string }
+      - { type: point }
+      - name: polygon
+        list: { type: point }
+        formats:
+          json-schema: { comment: A variant with a block. }
+    formats:
+      json-schema: { union: anyOf }
+  point:
+    tuple: [{ scalar: float64 }, { scalar: float64 }]
+    minItems: 2
+  path:
+    tuple: [{ scalar: string }]
+    rest: { type: point }
+  free-tuple:
+    tuple: [{ scalar: string }]
+    rest: true
+    nullable: true
+  status:
+    enum: [{ name: active }, { name: inactive, value: inactive }]
+    nullable: true
+  level:
+    enum:
+      - { name: LOW, value: 1, description: Low. }
+      - { name: HIGH, value: 2, deprecated: true, x-color: red }
+  mixed:
+    enum: [{ name: a }, { name: one, value: 1 }]
+  answer:
+    const: 42
+    nullable: true
+  anything:
+    description: Any value at all.
+  maps:
+    fields:
+      - name: labels
+        map: { scalar: string }
+        keys: { scalar: string, pattern: '^[a-z]+$' }
+      - { name: counts, map: { scalar: int64 }, keys: { scalar: uint32 } }
+      - { name: offsets, map: { scalar: int64 }, keys: { scalar: int32 } }
+      - { name: flags, map: { scalar: boolean }, keys: { scalar: boolean } }
+      - { name: by-status, map: { scalar: int32 }, keys: { type: status } }
+      - { name: free, map: {} }
+      - { name: odd, map: { scalar: string }, keys: { list: { scalar: string } } }
+  alias:
+    type: money
+    nullable: true
+  money:
+    fields:
+      - { name: amount, scalar: decimal, required: true }
+      - { name: currency, scalar: string, required: true }
+  invoice:
+    fields:
+      - { name: local, type: money }
+      - { name: billed, type: billing/money }
+      - { name: alias, type: alias }
+  legacy-type:
+    title: Old type
+    summary: Kept for old clients.
+    lifecycle: deprecated
+    scalar: string
+  objects:
+    description: Keywords of objects that the shared type system does not have.
+    fields:
+      - { name: kind, scalar: string }
+      - { name: size, scalar: int32 }
+    formats:
+      json-schema:
+        id: https://schemas.example.com/objects.json
+        vocabulary:
+          https://json-schema.org/draft/2020-12/vocab/core: true
+          https://json-schema.org/draft/2020-12/vocab/applicator: true
+        comment: Objects with a kind.
+        anchor: objects
+        not: { fields: [], formats: { json-schema: { maxProperties: 0 } } }
+        if: { fields: [{ name: kind, const: big, required: true }] }
+        then: { fields: [{ name: size, scalar: int32, minimum: 100 }] }
+        else: { fields: [{ name: size, scalar: int32, maximum: 99 }] }
+        allOf: [{ fields: [], formats: { json-schema: { minProperties: 1 } } }]
+        anyOf: [{ fields: [{ name: kind, required: true }] }, { fields: [{ name: size, required: true }] }]
+        patternProperties:
+          '^x-': { scalar: string }
+        propertyNames: { scalar: string, maxLength: 20 }
+        dependentRequired: { size: [kind] }
+        dependentSchemas:
+          kind: { fields: [{ name: size, required: true }] }
+        unevaluatedProperties: { scalar: string }
+        minProperties: 1
+        maxProperties: 10
+  lists:
+    list: { scalar: int32 }
+    formats:
+      json-schema:
+        contains: { scalar: int32, minimum: 10 }
+        minContains: 1
+        maxContains: 3
+        unevaluatedItems: false
+  blob:
+    scalar: bytes
+    formats:
+      json-schema:
+        contentEncoding: base64url
+        contentMediaType: application/json
+        contentSchema: { type: money }
+  tree:
+    fields:
+      - name: children
+        list: {}
+        formats:
+          json-schema: { dynamicRef: '#tree' }
+    formats:
+      json-schema: { dynamicAnchor: tree }
+  clashes:
+    fields:
+      - name: names
+        map: { scalar: string }
+        keys: { scalar: string, minLength: 1 }
+        formats:
+          json-schema: { propertyNames: { scalar: string, maxLength: 5 } }
+      - name: maybe
+        type: money
+        nullable: true
+        formats:
+          json-schema: { anyOf: [{ fields: [{ name: currency, const: EUR }] }, { scalar: 'null' }] }
+      - { name: tagged, type: tagged }
+      - { name: other-tagged, type: other-tagged }
+  tagged:
+    extends: [base]
+    fields: []
+    additionalFields: false
+    formats:
+      json-schema: { anchor: tag, unevaluatedProperties: { scalar: string }, union: anyOf }
+  other-tagged:
+    fields: []
+    formats:
+      json-schema: { anchor: tag }
+models:
+  - namespace: billing
+    types:
+      money:
+        package: acme.billing.v1
+        fields:
+          - { name: cents, scalar: int64, required: true }

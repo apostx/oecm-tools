@@ -673,7 +673,7 @@ channels:
     ]);
   });
 
-  it('reports constraints of other kinds, bad extends and callbacks', async () => {
+  it('reports constraints of other kinds, also in JSON Schema blocks, bad extends and callbacks', async () => {
     const result = await check({
       'oecm.yaml': model(`components: { api: {} }
 interfaces: { i: { provider: api } }
@@ -685,6 +685,12 @@ types:
   any: { maxItems: 1 }
   ref: { type: word, discriminator: x }
   bad: { extends: [word], fields: [] }
+  blocked:
+    formats:
+      json-schema:
+        not: { scalar: int32, pattern: x }
+        allOf: [{ list: {}, keys: { scalar: string } }]
+        patternProperties: { '^a': { scalar: boolean, minimum: 1 } }
 operations:
   hook: { interface: i, bindings: { http: { method: post, path: /x, callback: hook } } }
   sent: { interface: i, action: send, bindings: { http: { method: post, callback: sent } } }
@@ -700,6 +706,9 @@ operations:
       'invalid-value: "maxItems" applies only to lists and tuples, not to an expression without a kind',
       'invalid-value: "discriminator" applies only to unions, not to a reference to a type',
       'invalid-value: type "word" is not an object type: "extends" names types whose kind is "fields"',
+      'invalid-value: "pattern" applies only to the string scalar, not to the int32 scalar',
+      'invalid-value: "keys" applies only to maps, not to a list',
+      'invalid-value: "minimum" applies only to numeric scalars, not to the boolean scalar',
       'invalid-value: only a sent request is a callback: the operation needs "action: send"',
       'invalid-value: operation "sent" is not a received request with an HTTP binding',
     ]);

@@ -1,0 +1,85 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Maps",
+  "type": "object",
+  "properties": {
+    "labels": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^[a-z]+$"
+      }
+    },
+    "counts": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^(0|[1-9][0-9]*)$"
+      }
+    },
+    "offsets": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "propertyNames": {
+        "type": "string",
+        "pattern": "^(0|-?[1-9][0-9]*)$"
+      }
+    },
+    "flags": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "boolean"
+      },
+      "propertyNames": {
+        "enum": [
+          "false",
+          "true"
+        ]
+      }
+    },
+    "by-status": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Status"
+      }
+    },
+    "free": {
+      "type": "object",
+      "additionalProperties": {}
+    },
+    "odd": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    }
+  },
+  "$defs": {
+    "Status": {
+      "title": "Status",
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "active",
+        "inactive",
+        null
+      ]
+    }
+  }
+}

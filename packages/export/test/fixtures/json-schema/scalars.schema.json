@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "All scalars",
+  "description": "One field of each scalar.\n\nThe constraints that apply to each.",
+  "type": "object",
+  "properties": {
+    "flag": {
+      "type": "boolean"
+    },
+    "text": {
+      "title": "Text",
+      "description": "Some text.",
+      "deprecated": true,
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1,
+      "maxLength": 10,
+      "pattern": "^[a-z]+$",
+      "default": "abc",
+      "examples": [
+        "abc",
+        "xyz"
+      ]
+    },
+    "email": {
+      "readOnly": true,
+      "type": "string",
+      "format": "email"
+    },
+    "secret": {
+      "deprecated": false,
+      "writeOnly": true,
+      "type": "string"
+    },
+    "blob": {
+      "type": "string",
+      "contentEncoding": "base64"
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 100
+    },
+    "tiny": {
+      "type": "integer",
+      "format": "int8"
+    },
+    "small": {
+      "type": "integer",
+      "format": "int16"
+    },
+    "medium": {
+      "type": "integer",
+      "format": "int32",
+      "exclusiveMinimum": -1,
+      "exclusiveMaximum": 1000
+    },
+    "large": {
+      "type": "integer",
+      "format": "int64"
+    },
+    "byte": {
+      "type": "integer",
+      "format": "uint8"
+    },
+    "word": {
+      "type": "integer",
+      "format": "uint16"
+    },
+    "dword": {
+      "type": "integer",
+      "format": "uint32"
+    },
+    "qword": {
+      "type": "integer",
+      "format": "uint64",
+      "multipleOf": 2
+    },
+    "ratio": {
+      "type": "number",
+      "minimum": 0.5
+    },
+    "single": {
+      "type": "number",
+      "format": "float"
+    },
+    "double": {
+      "type": "number",
+      "format": "double"
+    },
+    "amount": {
+      "type": "string",
+      "format": "decimal"
+    },
+    "day": {
+      "type": "string",
+      "format": "date"
+    },
+    "clock": {
+      "type": "string",
+      "format": "time"
+    },
+    "instant": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "span": {
+      "type": "string",
+      "format": "duration"
+    },
+    "key": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "nothing": {
+      "type": "null"
+    },
+    "any": {
+      "$comment": "A field with a block.",
+      "description": "Any value.",
+      "x-note": "free"
+    }
+  },
+  "required": [
+    "flag"
+  ],
+  "default": {},
+  "examples": [
+    {
+      "flag": true
+    }
+  ],
+  "x-origin": {
+    "by": "tests"
+  }
+}

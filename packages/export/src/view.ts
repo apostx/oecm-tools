@@ -1,6 +1,8 @@
 // Read access to the normalized form of a valid model, for exporters.
 
 import {
+  contractName,
+  contractPackage,
   createDiagnostic,
   formatPointer,
   parsePointer,
@@ -98,6 +100,20 @@ export class View {
   /** The name of an entity, falling back to its local identifier. */
   name(id: string): string {
     return text(this.get(id)?.['name']) ?? splitId(id).localId;
+  }
+
+  /** The contract name of a type, message or operation: its name, else one derived from its id. */
+  contractName(id: string): string {
+    return contractName({
+      type: this.type(id) ?? '',
+      localId: splitId(id).localId,
+      value: this.get(id),
+    });
+  }
+
+  /** The package of a type or interface: its package, else its namespace. */
+  contractPackage(id: string): string | undefined {
+    return contractPackage({ namespace: splitId(id).namespace, value: this.get(id) });
   }
 
   /** The format block of an entity, or of the root model when `id` is undefined. */

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$dynamicAnchor": "tree",
+  "title": "Tree",
+  "type": "object",
+  "properties": {
+    "children": {
+      "$dynamicRef": "#tree",
+      "type": "array",
+      "items": {}
+    }
+  }
+}

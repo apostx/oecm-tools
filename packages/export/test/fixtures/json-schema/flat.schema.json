@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Flat",
+  "type": "object",
+  "properties": {
+    "id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "note": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string"
+    },
+    "code": {
+      "type": "string"
+    },
+    "extra": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "id",
+    "name",
+    "code"
+  ],
+  "additionalProperties": {
+    "type": "string"
+  }
+}
