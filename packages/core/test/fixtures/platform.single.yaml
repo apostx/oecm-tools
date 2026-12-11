@@ -79,6 +79,130 @@ models:
         primaryKey: { columns: [order_id, line] }
         relations:
           - { name: order_items_order_fk, columns: [order_id], table: orders, onDelete: cascade }
+    types:
+      order:
+        summary: An order of a customer.
+        owner: team
+        domain: ordering
+        fields:
+          - { name: id, scalar: uuid, required: true, readOnly: true }
+          - { name: status, type: order-status, required: true }
+          - name: items
+            list: { type: order-item }
+            required: true
+            minItems: 1
+          - { name: total, type: money, required: true, readOnly: true }
+          - { name: placedAt, scalar: date-time, required: true, readOnly: true }
+      order-item:
+        summary: A product in an order, and how many of it.
+        fields:
+          - { name: sku, scalar: string, required: true, pattern: '^[A-Z0-9-]+$' }
+          - { name: quantity, scalar: int32, required: true, minimum: 1 }
+          - { name: price, type: money, required: true, readOnly: true }
+      order-status:
+        summary: Where an order is.
+        enum:
+          - { name: placed, description: 'Placed, not paid yet.' }
+          - { name: paid }
+          - { name: shipped }
+          - { name: cancelled }
+      money:
+        summary: An amount of money in a currency.
+        fields:
+          - { name: amount, scalar: decimal, required: true, precision: 12, scale: 2 }
+          - { name: currency, scalar: string, required: true, pattern: '^[A-Z]{3}$', examples: [EUR] }
+      problem:
+        summary: An error, as RFC 9457 describes it.
+        fields:
+          - { name: type, scalar: string, format: uri }
+          - { name: title, scalar: string, required: true }
+          - { name: status, scalar: int32 }
+          - { name: detail, scalar: string }
+    operations:
+      list-orders:
+        interface: orders-http
+        summary: Lists orders, the newest first.
+        tags: [orders]
+        input:
+          fields:
+            - { name: status, type: order-status, description: Only orders with this status. }
+            - { name: limit, scalar: int32, minimum: 1, maximum: 100, default: 20 }
+        output: { list: { type: order } }
+        bindings:
+          http:
+            method: get
+            path: /orders
+            parameters: { status: { in: query }, limit: { in: query } }
+      get-order:
+        interface: orders-http
+        summary: Gets an order.
+        tags: [orders]
+        input:
+          fields: [{ name: id, scalar: uuid, required: true }]
+        output: { type: order }
+        errors:
+          - { name: not-found, type: problem, description: No order has the id. }
+        bindings:
+          http:
+            method: get
+            path: /orders/{id}
+            responses:
+              - { status: 200 }
+              - { status: 404, outcomes: [not-found], mediaTypes: [application/problem+json] }
+      place-order:
+        interface: orders-http
+        summary: Places an order.
+        tags: [orders]
+        input:
+          fields:
+            - name: items
+              list: { type: order-item }
+              required: true
+              minItems: 1
+        output: { type: order }
+        errors:
+          - { name: invalid, type: problem, description: The order cannot be placed as given. }
+        security: [[{ scheme: oauth, scopes: [orders.write] }]]
+        bindings:
+          http:
+            method: post
+            path: /orders
+            responses:
+              - { status: 201 }
+              - { status: 422, outcomes: [invalid], mediaTypes: [application/problem+json] }
+      publish-order-events:
+        interface: orders-events
+        action: send
+        summary: Publishes what happens to orders.
+        channel: order-events
+    messages:
+      order-placed:
+        summary: An order was placed.
+        payload: { type: order }
+        key: { scalar: uuid, description: The id of the order. }
+        contentType: application/json
+      order-shipped:
+        summary: An order was shipped.
+        payload:
+          fields:
+            - { name: orderId, scalar: uuid, required: true }
+            - { name: shippedAt, scalar: date-time, required: true }
+        key: { scalar: uuid, description: The id of the order. }
+        contentType: application/json
+    channels:
+      order-events:
+        summary: What happens to orders.
+        address: orders.events
+        owner: team
+        messages: [order-placed, order-shipped]
+    securitySchemes:
+      oauth:
+        name: OAuth 2.0
+        kind: oauth2
+        flows:
+          clientCredentials:
+            tokenUrl: https://auth.example.com/oauth/token
+            scopes: { orders.read: Read orders, orders.write: Place orders }
     repositories:
       orders-repo:
         name: orders
@@ -112,6 +236,13 @@ models:
         protocol: https
         version: v1
         owner: team
+        security: [[{ scheme: oauth, scopes: [orders.read] }]]
+      orders-events:
+        name: Order events
+        provider: orders-api
+        protocol: kafka
+        version: v1
+        owner: team
     interactions:
       customer-places-orders:
         summary: Places and tracks orders
@@ -140,6 +271,7 @@ models:
         instances: 3
         endpoints:
           - { url: https://api.example.com/orders, interface: orders-http }
+          - { url: kafka://kafka.example.com:9092, interface: orders-events }
         healthChecks:
           - { name: Liveness, url: https://api.example.com/orders/health, interval: 60, timeout: 1000 }
       orders-db-production:

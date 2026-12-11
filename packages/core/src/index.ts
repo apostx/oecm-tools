@@ -4,6 +4,16 @@
 export { bundleModel, serialize, type OutputFormat } from './bundle.ts';
 export { canonicalize, cloneJson, sortMembers } from './canonical.ts';
 export {
+  camelCase,
+  contractName,
+  contractPackage,
+  kindOf,
+  KINDS,
+  NUMERIC_SCALARS,
+  pascalCase,
+  type Kind,
+} from './contracts.ts';
+export {
   createDiagnostic,
   DIAGNOSTIC_SEVERITY,
   hasErrors,

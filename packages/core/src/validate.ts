@@ -355,6 +355,7 @@ class ModelValidator {
   #reportSchemaError(error: ErrorObject): void {
     const base = parsePointer(error.instancePath);
     if (error.keyword === 'propertyNames') return; // reported through the failing name
+    if (error.keyword === 'if') return; // reported through the failing branch
     // Errors of the branches of "oneOf" and "anyOf" are summed up by the error of the keyword.
     if (/\/(oneOf|anyOf)\/\d+\//.test(error.schemaPath)) return;
     if (isModelPath(base) === 'version') return; // reported by the version checks

@@ -62,7 +62,7 @@ workspace "Example platform" "The platform of Example Corp.\n\nIt covers payment
                 }
                 containerInstance orders__orders-api {
                     properties {
-                        "endpoints" "[{\"interface\":\"orders/orders-http\",\"url\":\"https://api.example.com/orders\"}]"
+                        "endpoints" "[{\"interface\":\"orders/orders-http\",\"url\":\"https://api.example.com/orders\"},{\"interface\":\"orders/orders-events\",\"url\":\"kafka://kafka.example.com:9092\"}]"
                         "environment" "production"
                         "instances" "3"
                         "version" "1.4.2"

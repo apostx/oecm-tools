@@ -44,12 +44,31 @@
       "description": "Takes and tracks orders.",
       "interfaces": [
         {
+          "unique-id": "orders/orders-events",
+          "name": "Order events",
+          "protocol": "kafka",
+          "version": "v1",
+          "metadata": {
+            "owner": "orders/team"
+          }
+        },
+        {
           "unique-id": "orders/orders-http",
           "name": "Orders HTTP API",
           "protocol": "https",
           "version": "v1",
           "metadata": {
-            "owner": "orders/team"
+            "owner": "orders/team",
+            "security": [
+              [
+                {
+                  "scheme": "orders/oauth",
+                  "scopes": [
+                    "orders.read"
+                  ]
+                }
+              ]
+            ]
           }
         }
       ],
@@ -259,6 +278,10 @@
           {
             "interface": "orders/orders-http",
             "url": "https://api.example.com/orders"
+          },
+          {
+            "interface": "orders/orders-events",
+            "url": "kafka://kafka.example.com:9092"
           }
         ],
         "environment": "production",

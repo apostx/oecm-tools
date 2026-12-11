@@ -377,3 +377,350 @@ tables:
     expect(result.diagnostics[0]?.severity).toBe('warning');
   });
 });
+
+describe('the contracts module', () => {
+  const contracts = model(`components: { api: {} }
+domains: { sales: {} }
+environments: { production: {} }
+interfaces:
+  api-http:
+    provider: api
+    protocol: https
+    version: v1
+    package: shop.v1
+    contact: { name: Shop team, url: 'https://example.com/team', email: shop@example.com }
+    license: { name: Apache 2.0, identifier: Apache-2.0 }
+    termsOfService: 'https://example.com/terms'
+    security: [[{ scheme: oauth, scopes: [orders.read] }], []]
+    tagDefinitions: [{ name: orders, description: Orders, links: [{ url: 'https://example.com/docs' }] }]
+  api-events: { provider: api, protocol: kafka }
+deployments:
+  api-production:
+    component: api
+    environment: production
+    endpoints:
+      - url: 'https://{region}.api.example.com/v1'
+        interface: api-http
+        variables: { region: { default: eu, enum: [eu, us], description: Region } }
+types:
+  entity:
+    fields: [{ name: id, scalar: uuid, required: true, readOnly: true }]
+  order:
+    domain: sales
+    package: shop.v1
+    title: Order
+    description: An order.
+    lifecycle: active
+    extends: [entity]
+    additionalFields: false
+    fields:
+      - { name: status, type: status, required: true, default: placed }
+      - name: lines
+        list: { type: line }
+        minItems: 1
+        maxItems: 100
+        uniqueItems: true
+      - { name: total, scalar: decimal, precision: 12, scale: 2, minimum: 0 }
+      - { name: note, scalar: string, nullable: true, maxLength: 200, pattern: '^[^<>]*$', deprecated: Use notes. }
+      - { name: notes, map: { scalar: string }, keys: { scalar: string, minLength: 1 } }
+      - { name: point, tuple: [{ scalar: float64 }, { scalar: float64 }], rest: false }
+      - { name: payment, type: payment, writeOnly: true }
+      - { name: version, const: 1, examples: [1] }
+      - { name: extra, additionalFields: { scalar: string }, fields: [] }
+  line:
+    fields:
+      - { name: sku, scalar: string, required: true }
+      - { name: quantity, scalar: int32, minimum: 1, exclusiveMaximum: 1000, multipleOf: 1 }
+  status:
+    enum:
+      - { name: placed, description: New. }
+      - { name: paid, value: PAID, deprecated: true }
+  payment:
+    discriminator: kind
+    union:
+      - { name: card, type: card }
+      - { name: cash, fields: [{ name: kind, const: cash }] }
+  card:
+    fields: [{ name: kind, const: card }, { name: number, scalar: string, links: [{ url: 'https://example.com/cards' }] }]
+  problem:
+    fields: [{ name: title, scalar: string }, { name: retryAfter, scalar: int32 }]
+operations:
+  get-order:
+    interface: api-http
+    title: Get an order
+    deprecated: false
+    input:
+      fields:
+        - { name: id, scalar: uuid, required: true }
+        - { name: expand, list: { scalar: string } }
+        - { name: ifNoneMatch, scalar: string }
+    output: { type: order }
+    errors:
+      - { name: not-found, type: problem }
+      - { name: busy, type: problem }
+    security: [[{ scheme: key }]]
+    examples:
+      - { name: found, summary: An order, input: { id: 1 }, output: { status: placed } }
+      - { name: missing, input: { id: 2 }, error: not-found, output: { title: Not found } }
+    bindings:
+      http:
+        method: get
+        path: /orders/{id}
+        parameters:
+          id: { in: path, style: simple }
+          expand: { in: query, style: form, explode: false, allowReserved: true, allowEmptyValue: true }
+          ifNoneMatch: { in: header, name: If-None-Match }
+        responses:
+          - status: 200
+            description: The order.
+            links: { lines: { operation: list-lines, parameters: { id: $response.body#/id }, description: Lines } }
+          - { status: 404, outcomes: [not-found], mediaTypes: [application/problem+json] }
+          - { status: 5XX, outcomes: [busy], headers: { retryAfter: Retry-After } }
+      grpc: {}
+      graphql: { root: query }
+      avro: {}
+  list-lines:
+    interface: api-http
+    input: { fields: [{ name: id, scalar: uuid, required: true }] }
+    output: { list: { type: line } }
+    streaming: output
+    bindings: { graphql: { parent: order } }
+  upload:
+    interface: api-http
+    input:
+      fields:
+        - { name: file, scalar: bytes }
+        - { name: meta, fields: [{ name: title, scalar: string }] }
+    bindings:
+      http:
+        method: post
+        path: /uploads
+        mediaTypes: [multipart/form-data]
+        encoding: { file: { contentType: image/png }, meta: { contentType: application/json, style: form, explode: true, allowReserved: false } }
+  subscribe:
+    interface: api-http
+    input: { fields: [{ name: callbackUrl, scalar: string, format: uri }] }
+    bindings: { http: { method: post, path: /subscriptions } }
+  notify:
+    interface: api-http
+    action: send
+    input: { type: order }
+    bindings: { http: { method: post, path: '{$request.body#/callbackUrl}', callback: subscribe } }
+  order-placed-hook:
+    interface: api-http
+    action: send
+    input: { type: order }
+    bindings: { http: { method: post, body: id } }
+  publish:
+    interface: api-events
+    action: send
+    channel: orders
+    messages: [placed]
+    reply:
+      channel: orders
+      address: { location: $message.header#/replyTo, description: Where to reply }
+      messages: [placed]
+  consume:
+    interface: api-events
+    channel: orders
+messages:
+  placed:
+    title: Order placed
+    payload: { type: order }
+    headers: { fields: [{ name: traceId, scalar: string }] }
+    key: { scalar: uuid }
+    contentType: application/json
+    correlationId: { location: $message.header#/traceId }
+    examples: [{ name: first, summary: First, headers: { traceId: t }, key: k, payload: { status: placed } }]
+channels:
+  orders:
+    title: Orders
+    address: orders.{region}
+    parameters: [{ name: region, enum: [eu, us], default: eu, examples: [eu], location: $message.payload#/region, description: Region }]
+    messages: [placed]
+securitySchemes:
+  oauth:
+    kind: oauth2
+    flows:
+      implicit: { authorizationUrl: 'https://example.com/auth', scopes: {} }
+      password: { tokenUrl: 'https://example.com/token', scopes: {} }
+      clientCredentials: { tokenUrl: 'https://example.com/token', scopes: { orders.read: Read } }
+      authorizationCode: { authorizationUrl: 'https://example.com/auth', tokenUrl: 'https://example.com/token', refreshUrl: 'https://example.com/refresh', scopes: {} }
+  key: { kind: api-key, in: header, parameter: X-Api-Key }
+  basic: { kind: http, scheme: bearer, bearerFormat: JWT }
+  oidc: { kind: openid-connect, openIdConnectUrl: 'https://example.com/.well-known/openid-configuration' }
+`);
+
+  it('accepts types, operations, messages, channels and security schemes', async () => {
+    const result = await check({ 'oecm.yaml': contracts });
+    expect(messages(result)).toEqual([]);
+    expect(result.normalized?.['operations']).toHaveProperty(
+      ['notify', 'bindings', 'http', 'callback'],
+      'subscribe',
+    );
+    expect(result.normalized?.['types']).toHaveProperty(
+      ['order', 'fields', 1, 'list', 'type'],
+      'line',
+    );
+  });
+
+  it('reports members that do not go together', async () => {
+    const result = await check({
+      'oecm.yaml': model(`components: { api: {} }
+interfaces: { i: { provider: api } }
+channels: { c: {} }
+types:
+  both: { scalar: string, list: { scalar: string } }
+operations:
+  mixed: { interface: i, input: { scalar: string }, channel: c }
+  lonely: { interface: i, messages: [] }
+  pathless: { interface: i, bindings: { http: { method: get } } }
+  hook: { interface: i, action: send, bindings: { http: { method: post } } }
+  rooted: { interface: i, bindings: { graphql: { root: query, parent: both } } }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'invalid-value: type "both" cannot have both "scalar" and "list"',
+      'invalid-value: operation "mixed" cannot have both "input" and "channel"',
+      'missing-member: operation "lonely" needs the member "channel" when it has "messages"',
+      'missing-member: "http" needs the member "path"',
+      'invalid-value: "graphql" cannot have both "root" and "parent"',
+    ]);
+  });
+
+  it('reports names that repeat', async () => {
+    const result = await check({
+      'oecm.yaml': model(`components: { api: {} }
+interfaces: { i: { provider: api } }
+types:
+  base: { fields: [{ name: id, scalar: string }] }
+  other: { fields: [{ name: id, scalar: string }] }
+  child: { extends: [base, other], fields: [{ name: a, scalar: string }, { name: a, scalar: int32 }, { name: id, scalar: string }] }
+  choice: { union: [{ name: x, scalar: string }, { name: x, scalar: int32 }, { type: base }, { type: base }] }
+  status: { enum: [{ name: a }, { name: a, value: b }, { name: b }] }
+  order: { package: shop, fields: [] }
+  shop-order: { name: Order, package: shop, fields: [] }
+operations:
+  get: { interface: i, errors: [{ name: e }, { name: e }], bindings: { http: { method: get, path: /, responses: [{ status: 200 }, { status: 200 }] } } }
+  get-it: { interface: i, name: get }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'duplicate-name: type "other" gives the field "id" that type "base" gives already',
+      'duplicate-name: another field of the object is named "a"',
+      'duplicate-name: the object has the field "id" already, from type "base"',
+      'duplicate-name: another variant of the union is named "x"',
+      'duplicate-name: another variant of the union is named "Base"',
+      'duplicate-name: another value of the enum is named "a"',
+      'duplicate-name: another value of the enum has the value "b"',
+      'duplicate-name: another type of package "shop" is named "Order"',
+      'duplicate-name: another error of the operation is named "e"',
+      'duplicate-name: another response of the operation has status 200',
+      'duplicate-name: another operation of interface "i" is named "get"',
+    ]);
+  });
+
+  it('reports names that name nothing', async () => {
+    const result = await check({
+      'oecm.yaml': model(`components: { api: {} }
+interfaces: { i: { provider: api } }
+deployments:
+  d:
+    component: api
+    endpoints: [{ url: 'https://{zone}.example.com', interface: i, variables: { region: { default: eu } } }]
+types:
+  pay: { discriminator: kind, union: [{ name: a, fields: [{ name: kind, const: a }] }, { name: b, fields: [] }, { name: c, scalar: string }] }
+operations:
+  op:
+    interface: i
+    input: { fields: [{ name: id, scalar: string }, { name: doc, fields: [{ name: a, scalar: string }] }] }
+    output: { fields: [{ name: id, scalar: string }] }
+    errors: [{ name: gone, scalar: string }]
+    bindings:
+      http:
+        method: post
+        path: /things/{thing}
+        parameters: { other: { in: query }, id: { in: path } }
+        body: missing
+        encoding: { z: {} }
+        responses:
+          - { status: 200, headers: { etag: ETag }, body: data }
+          - { status: 410, outcomes: [gone, nothing], headers: { when: Date } }
+  send: { interface: i, action: send, channel: c1, messages: [m2], reply: { channel: c1, messages: [m2] } }
+messages: { m1: {}, m2: {} }
+channels:
+  c1: { address: 'a.{x}', parameters: [{ name: y }, { name: y }], messages: [m1] }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'unknown-name: the endpoint has no variable "zone"',
+      'unknown-name: the URL has no "{region}"',
+      'unknown-name: variant "b" has no field "kind"',
+      'invalid-value: variant "c" is the string scalar; the variants of a union with a discriminator are objects',
+      'unknown-name: the input has no field "thing"',
+      'unknown-name: the input has no field "other"',
+      'invalid-value: "id" is a path parameter, but the path has no "{id}"',
+      'unknown-name: the input has no field "missing"',
+      'unknown-name: the output has no field "etag"',
+      'unknown-name: the output has no field "data"',
+      'unknown-name: the operation has no error or output variant "nothing"',
+      'unknown-name: error "gone" has no field "when"',
+      'unknown-name: channel "c1" has no message "m2"',
+      'unknown-name: channel "c1" has no message "m2"',
+      'unknown-name: the channel has no parameter "x"',
+      'unknown-name: the address has no "{y}"',
+      'duplicate-name: another parameter of the channel is named "y"',
+    ]);
+  });
+
+  it('reports constraints of other kinds, bad extends and callbacks', async () => {
+    const result = await check({
+      'oecm.yaml': model(`components: { api: {} }
+interfaces: { i: { provider: api } }
+types:
+  a: { extends: [b], fields: [] }
+  b: { extends: [a], fields: [] }
+  word: { scalar: int32, minLength: 1, pattern: x }
+  items: { list: { scalar: string, minimum: 1 }, keys: { scalar: string } }
+  any: { maxItems: 1 }
+  ref: { type: word, discriminator: x }
+  bad: { extends: [word], fields: [] }
+operations:
+  hook: { interface: i, bindings: { http: { method: post, path: /x, callback: hook } } }
+  sent: { interface: i, action: send, bindings: { http: { method: post, callback: sent } } }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'invalid-value: type "a" extends itself through "b"',
+      'invalid-value: type "b" extends itself through "a"',
+      'invalid-value: "minLength" applies only to the string and bytes scalars, not to the int32 scalar',
+      'invalid-value: "pattern" applies only to the string scalar, not to the int32 scalar',
+      'invalid-value: "minimum" applies only to numeric scalars, not to the string scalar',
+      'invalid-value: "keys" applies only to maps, not to a list',
+      'invalid-value: "maxItems" applies only to lists and tuples, not to an expression without a kind',
+      'invalid-value: "discriminator" applies only to unions, not to a reference to a type',
+      'invalid-value: type "word" is not an object type: "extends" names types whose kind is "fields"',
+      'invalid-value: only a sent request is a callback: the operation needs "action: send"',
+      'invalid-value: operation "sent" is not a received request with an HTTP binding',
+    ]);
+  });
+
+  it('skips names in types that a partial model does not have', async () => {
+    const result = await check(
+      {
+        'oecm.yaml': model(`components: { api: {} }
+interfaces: { i: { provider: api } }
+types:
+  t: { extends: [other/base], fields: [{ name: id, scalar: string }] }
+operations:
+  op:
+    interface: i
+    input: { type: other/input }
+    bindings: { http: { method: get, path: '/{id}', parameters: { q: { in: query } } } }
+`),
+      },
+      { partial: true },
+    );
+    expect(codes(result)).toEqual(['unknown-reference', 'unknown-reference']);
+  });
+});
