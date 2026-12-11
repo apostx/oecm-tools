@@ -28,6 +28,8 @@ export const DIAGNOSTIC_SEVERITY = {
   'wrong-reference-type': 'error',
   'ambiguous-reference': 'warning',
   'containment-cycle': 'error',
+  'duplicate-name': 'error',
+  'unknown-name': 'error',
   'export-missing-member': 'error',
   'export-invalid-name': 'error',
   'export-ignored-member': 'warning',

@@ -17,6 +17,7 @@ const SCHEMA_FILES = [
   'modules/deployment.schema.json',
   'modules/operations.schema.json',
   'modules/source.schema.json',
+  'modules/data.schema.json',
   'model.schema.json',
 ];
 

@@ -17,6 +17,7 @@ import { DefaultLoader, LOCKFILE_NAME, readLockfile, type Loader } from './loade
 import { defineMember, isContainer, isPlainObject, type SourceMap } from './parse.ts';
 import { formatPointer, parsePointer } from './pointer.ts';
 import { resolveRoot, type ResolveResult } from './resolve.ts';
+import { checkRules } from './rules.ts';
 import {
   evaluatesMember,
   SPEC_VERSION,
@@ -235,6 +236,7 @@ class ModelValidator {
     this.#indexEntities();
     this.#resolveReferences(schema.references);
     this.#checkContainment();
+    this.#checkRules();
     this.complete = true;
   }
 
@@ -587,6 +589,18 @@ class ModelValidator {
         cycle.first.tokens,
       );
     }
+  }
+
+  #checkRules(): void {
+    const targets = new Map(this.references.map((reference) => [reference.path, reference.target]));
+    checkRules({
+      entities: this.entities,
+      referenced: (path) => {
+        const target = targets.get(path);
+        return target === undefined ? undefined : this.entities.get(target);
+      },
+      report: (code, text, tokens, prefer) => this.#report(code, text, tokens, prefer),
+    });
   }
 
   normalize(): Record<string, unknown> {

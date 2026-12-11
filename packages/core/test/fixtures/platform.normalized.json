@@ -37,6 +37,33 @@
       ]
     }
   },
+  "dataStores": {
+    "orders/orders-data": {
+      "engine": "PostgreSQL 16",
+      "enums": [
+        {
+          "name": "order_status",
+          "values": [
+            {
+              "description": "Placed, not paid yet.",
+              "name": "pending"
+            },
+            {
+              "name": "paid"
+            },
+            {
+              "name": "shipped"
+            }
+          ]
+        }
+      ],
+      "kind": "relational",
+      "name": "Orders data",
+      "owner": "orders/team",
+      "provider": "orders/orders-db",
+      "summary": "Orders and the items in them."
+    }
+  },
   "deployments": {
     "orders/orders-api-production": {
       "component": "orders/orders-api",
@@ -199,6 +226,16 @@
       "source": "orders/ordering",
       "target": "payments",
       "type": "depends-on"
+    },
+    "orders/orders-api-reads-orders": {
+      "source": "orders/orders-api",
+      "target": "orders/orders-data",
+      "type": "reads"
+    },
+    "orders/orders-api-writes-orders": {
+      "source": "orders/orders-api",
+      "target": "orders/orders-data",
+      "type": "writes"
     }
   },
   "repositories": {
@@ -257,6 +294,112 @@
       "name": "Example shop",
       "owner": "platform",
       "summary": "Where customers buy from Example Corp."
+    }
+  },
+  "tables": {
+    "orders/order-items": {
+      "columns": [
+        {
+          "name": "order_id",
+          "type": "bigint"
+        },
+        {
+          "name": "line",
+          "type": "integer"
+        },
+        {
+          "name": "sku",
+          "nullable": false,
+          "type": "text"
+        },
+        {
+          "checks": [
+            {
+              "expression": "quantity > 0"
+            }
+          ],
+          "name": "quantity",
+          "nullable": false,
+          "type": "integer"
+        }
+      ],
+      "domain": "orders/ordering",
+      "name": "order_items",
+      "primaryKey": {
+        "columns": [
+          "order_id",
+          "line"
+        ]
+      },
+      "relations": [
+        {
+          "columns": [
+            "order_id"
+          ],
+          "name": "order_items_order_fk",
+          "onDelete": "cascade",
+          "table": "orders/orders"
+        }
+      ],
+      "store": "orders/orders-data"
+    },
+    "orders/orders": {
+      "columns": [
+        {
+          "autoIncrement": true,
+          "name": "id",
+          "type": "bigint"
+        },
+        {
+          "description": "The customer in the shop.",
+          "name": "customer_ref",
+          "nullable": false,
+          "type": "uuid"
+        },
+        {
+          "default": "pending",
+          "name": "status",
+          "nullable": false,
+          "type": "order_status"
+        },
+        {
+          "checks": [
+            {
+              "expression": "total >= 0"
+            }
+          ],
+          "name": "total",
+          "nullable": false,
+          "type": "numeric(12,2)"
+        },
+        {
+          "defaultExpression": "now()",
+          "name": "placed_at",
+          "nullable": false,
+          "type": "timestamptz"
+        }
+      ],
+      "description": "One row for each order.",
+      "domain": "orders/ordering",
+      "indexes": [
+        {
+          "columns": [
+            "customer_ref",
+            {
+              "column": "placed_at",
+              "order": "desc"
+            }
+          ],
+          "name": "orders_customer_idx"
+        }
+      ],
+      "name": "orders",
+      "primaryKey": {
+        "columns": [
+          "id"
+        ]
+      },
+      "store": "orders/orders-data"
     }
   },
   "x-example-review": "2026-01"

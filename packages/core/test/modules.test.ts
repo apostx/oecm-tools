@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { check, model } from './helpers.ts';
+import { check, codes, model } from './helpers.ts';
 
 const valid = model(`groups: { team: { name: Team } }
 actors:
@@ -217,5 +217,163 @@ interfaces:
         "identifier: letters, digits and '-'.",
       'missing-member: "requirements[0]" needs one of the members "config-url" or "config"',
     ]);
+  });
+});
+
+describe('the data module', () => {
+  const data = model(`systems: { shop: {} }
+components: { api: { system: shop } }
+domains: { sales: { name: Sales } }
+dataStores:
+  shop-db:
+    name: Shop database
+    kind: relational
+    engine: PostgreSQL 16
+    provider: api
+    enums:
+      - name: order_status
+        schema: shop
+        values: [{ name: pending, description: Not paid yet }, { name: paid }]
+tables:
+  orders:
+    store: shop-db
+    schema: shop
+    kind: table
+    domain: sales
+    columns:
+      - { name: id, type: bigint, autoIncrement: true, nullable: false }
+      - { name: status, type: shop.order_status, default: pending }
+      - { name: total, type: 'numeric(10,2)', checks: [{ expression: total >= 0 }] }
+      - { name: created_at, type: timestamptz, defaultExpression: now(), properties: { pii: false } }
+    primaryKey: { columns: [id], name: orders_pkey }
+    indexes:
+      - { columns: [status, { column: created_at, order: desc }], name: orders_status_idx }
+      - { columns: [{ expression: lower(status) }], unique: true, type: btree }
+    checks: [{ name: positive, expression: total > 0 or status = 'pending' }]
+    records:
+      example: true
+      rows: [{ id: 1, status: paid, total: 9.5, created_at: { expression: now() } }]
+  order-lines:
+    store: shop-db
+    schema: shop
+    columns: [{ name: order_id, type: bigint }, { name: line, type: int }]
+    primaryKey: { columns: [order_id, line] }
+    relations:
+      - { columns: [order_id], table: orders, optional: source, onDelete: cascade }
+      - { name: self, columns: [order_id, line], table: order-lines, targetColumns: [order_id, line] }
+  order-totals:
+    store: shop-db
+    kind: view
+    columns: [{ name: order_id, type: bigint }, { name: total, type: numeric }]
+    lineage:
+      - name: totals
+        from:
+          - { table: orders, sourceColumns: [id], columns: [order_id] }
+          - { table: order-lines }
+relationships:
+  api-writes-orders: { type: writes, source: api, target: orders }
+  api-reads-store: { type: reads, source: shop, target: shop-db }
+`);
+
+  it('accepts stores, tables and their parts', async () => {
+    const result = await check({ 'oecm.yaml': data });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.normalized?.['tables']).toHaveProperty(
+      ['order-lines', 'relations', 0, 'table'],
+      'orders',
+    );
+  });
+
+  it('reports names that repeat', async () => {
+    const result = await check({
+      'oecm.yaml': model(`dataStores:
+  s:
+    enums:
+      - { name: e, values: [{ name: a }, { name: a }] }
+      - { name: e, schema: x, values: [{ name: a }] }
+      - { name: e, values: [{ name: b }] }
+  t: {}
+tables:
+  one: { store: s, name: orders, columns: [{ name: a, type: int }, { name: a, type: text }] }
+  two: { store: s, name: orders }
+  orders: { store: s, schema: public }
+  three: { store: t, name: orders }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'duplicate-name: another value of the enum is named "a"',
+      'duplicate-name: another enum of the data store is named "e"',
+      'duplicate-name: another column of the table is named "a"',
+      'duplicate-name: another table of the data store is named "orders"',
+    ]);
+  });
+
+  it('reports column names that name no column', async () => {
+    const result = await check({
+      'oecm.yaml': model(`dataStores: { s: {} }
+tables:
+  a:
+    store: s
+    columns: [{ name: id, type: int }, { name: b_id, type: int }]
+    primaryKey: { columns: [key] }
+    indexes: [{ columns: [nope, { column: gone }, { expression: id + 1 }] }]
+    relations:
+      - { columns: [b_id, missing], table: b, targetColumns: [id, other] }
+      - { columns: [b_id], table: c }
+      - { columns: [id, b_id], table: b }
+      - { columns: [id], table: b, targetColumns: [id, code] }
+    lineage: [{ from: [{ table: b, sourceColumns: [nothing], columns: [none] }] }]
+    records: { rows: [{ id: 1, extra: 2 }] }
+  b: { store: s, columns: [{ name: id, type: int }, { name: code, type: text }], primaryKey: { columns: [id] } }
+  c: { store: s, columns: [{ name: id, type: int }] }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'unknown-name: the table has no column "key"',
+      'unknown-name: the table has no column "nope"',
+      'unknown-name: the table has no column "gone"',
+      'unknown-name: the table has no column "missing"',
+      'unknown-name: table "b" has no column "other"',
+      'missing-member: table "c" has no primary key, so the relation needs "targetColumns"',
+      'invalid-value: "columns" names 2 columns and the primary key of table "b" 1 column; they pair up',
+      'invalid-value: "targetColumns" names 2 columns and "columns" 1 column; they pair up',
+      'unknown-name: table "b" has no column "nothing"',
+      'unknown-name: the table has no column "none"',
+      'unknown-name: the table has no column "extra"',
+    ]);
+  });
+
+  it('checks the ends of reads and writes relationships', async () => {
+    const result = await check({
+      'oecm.yaml': model(`domains: { d: {} }
+dataStores: { s: {} }
+systems: { x: {} }
+relationships:
+  r: { type: reads, source: s, target: d }
+  w: { type: writes, source: x, target: s }
+  other: { type: depends-on, source: s, target: d }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'wrong-reference-type: "s" names a data-store; "source" of a "reads" relationship must name a system or a component',
+      'wrong-reference-type: "d" names a domain; "target" of a "reads" relationship must name a data-store or a table',
+    ]);
+  });
+
+  it('skips the columns of tables that a partial model does not have', async () => {
+    const result = await check(
+      {
+        'oecm.yaml': model(`dataStores: { s: {} }
+tables:
+  a:
+    store: s
+    columns: [{ name: id, type: int }]
+    relations: [{ columns: [id], table: elsewhere/b, targetColumns: [anything] }]
+`),
+      },
+      { partial: true },
+    );
+    expect(codes(result)).toEqual(['unknown-reference']);
+    expect(result.diagnostics[0]?.severity).toBe('warning');
   });
 });

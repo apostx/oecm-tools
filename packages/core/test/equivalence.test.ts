@@ -28,7 +28,7 @@ describe('layouts of one model', () => {
   it('validates both layouts', () => {
     expect(splitResult.diagnostics).toEqual([]);
     expect(single.diagnostics).toEqual([]);
-    expect(splitResult.documents).toHaveLength(10);
+    expect(splitResult.documents).toHaveLength(11);
   });
 
   it('gives the same canonical normalized form', () => {

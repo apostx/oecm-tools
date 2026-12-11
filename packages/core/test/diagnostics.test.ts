@@ -72,6 +72,20 @@ const cases: Record<ModelCode, Parameters<typeof check>> = {
     },
   ],
   'containment-cycle': [{ 'oecm.yaml': model('domains: { a: { parent: a } }\n') }],
+  'duplicate-name': [
+    {
+      'oecm.yaml': model(
+        'dataStores: { s: {} }\ntables: { t: { store: s, columns: [{ name: a, type: int }, { name: a, type: text }] } }\n',
+      ),
+    },
+  ],
+  'unknown-name': [
+    {
+      'oecm.yaml': model(
+        'dataStores: { s: {} }\ntables: { t: { store: s, columns: [{ name: a, type: int }], primaryKey: { columns: [b] } } }\n',
+      ),
+    },
+  ],
 };
 
 describe('diagnostic codes', () => {
