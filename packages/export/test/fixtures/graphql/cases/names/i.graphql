@@ -1,0 +1,63 @@
+schema {
+  query: Query
+  mutation: String_2
+  subscription: Subscription
+}
+
+directive @tag(x_y: String, x_y_2: String) on OBJECT
+
+type Query {
+  getQueries: [Query_2!]!
+  getThing(a_b: String, a_b_2: String): Thing!
+  points: [_2dPoint!]!
+}
+
+type String_2 {
+  setOrder(order: Order_2): Order!
+  strings: String_3!
+}
+
+type Subscription {
+  watch: Subscription_2!
+}
+
+type Order {
+  x: String
+}
+
+input Order_2 {
+  x: String
+}
+
+type Query_2 {
+  x: String
+}
+
+type String_3 {
+  x: String
+}
+
+type Subscription_2 {
+  x: String
+}
+
+type Thing {
+  id_code: String
+  id_code_2: String
+  _meta: String
+  _1st: String
+  related: String
+  mode: ThingMode
+  related_2: String!
+}
+
+enum ThingMode {
+  true_
+  null_
+  on_off
+  on_off_2
+}
+
+type _2dPoint {
+  x: Float
+}

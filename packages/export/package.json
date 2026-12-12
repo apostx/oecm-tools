@@ -20,6 +20,7 @@
     "@dbml/core": "13.1.1",
     "@finos/calm-schema": "1.3.0",
     "@seriousme/openapi-schema-validator": "^2.12.0",
-    "ajv": "^8.20.0"
+    "ajv": "^8.20.0",
+    "graphql": "^17.1.0"
   }
 }

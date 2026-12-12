@@ -5,6 +5,7 @@ import { asyncapi } from './asyncapi.ts';
 import { backstage } from './backstage.ts';
 import { calm } from './calm.ts';
 import { dbml } from './dbml.ts';
+import { graphql } from './graphql.ts';
 import { jsonSchema } from './json-schema.ts';
 import { openapi } from './openapi.ts';
 import { protobuf } from './protobuf.ts';
@@ -37,10 +38,11 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   backstage,
   calm,
   dbml,
+  graphql,
   'json-schema': jsonSchema,
   openapi,
   protobuf,
   structurizr,
 };
 
-export { asyncapi, backstage, calm, dbml, jsonSchema, openapi, protobuf, structurizr };
+export { asyncapi, backstage, calm, dbml, graphql, jsonSchema, openapi, protobuf, structurizr };

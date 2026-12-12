@@ -12,6 +12,7 @@ const SCHEMA_FILES = [
   'formats/asyncapi.schema.json',
   'formats/backstage.schema.json',
   'formats/calm.schema.json',
+  'formats/graphql.schema.json',
   'formats/json-schema.schema.json',
   'formats/openapi.schema.json',
   'formats/protobuf.schema.json',

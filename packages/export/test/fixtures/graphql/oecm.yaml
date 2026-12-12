@@ -1,0 +1,305 @@
+# Every construct of the GraphQL export, and the cases it reports.
+oecm: '0.1'
+name: GraphQL constructs
+components:
+  shop: { name: Shop }
+formats:
+  graphql:
+    directiveDefinitions:
+      key:
+        description: The fields that identify an object.
+        arguments:
+          - { name: fields, scalar: string, required: true }
+        repeatable: true
+        locations: [OBJECT, INTERFACE]
+      cost:
+        description: |-
+          What resolving costs.
+
+          Planners add it up.
+        arguments:
+          - name: weight
+            scalar: int32
+            required: true
+            description: The cost of one resolution.
+          - { name: scope, type: cost-scope, default: FIELD }
+          - { name: limits, map: { scalar: int32 }, keys: { scalar: int32 } }
+        locations:
+          - FIELD_DEFINITION
+          - ARGUMENT_DEFINITION
+          - INPUT_FIELD_DEFINITION
+          - ENUM_VALUE
+          - SCALAR
+          - ENUM
+          - UNION
+          - INPUT_OBJECT
+      audit:
+        arguments: [{ name: tags, list: { scalar: string } }]
+        locations: [SCHEMA, QUERY]
+    scalars:
+      date-time: timestamp
+      uuid: identifier
+types:
+  cost-scope:
+    summary: What a cost is for.
+    enum: [{ name: field, value: FIELD }, { name: type, value: TYPE }]
+  timestamp:
+    summary: An instant, in UTC.
+    scalar: date-time
+    formats:
+      graphql:
+        kind: scalar
+        specifiedBy: https://scalars.example.com/date-time
+        directives: [{ name: cost, arguments: { weight: 1, limits: { '10': 1 } } }]
+  identifier:
+    scalar: uuid
+    formats: { graphql: { type: ID } }
+  node:
+    summary: Something with an identifier.
+    formats: { graphql: { kind: interface, directives: [{ name: key, arguments: { fields: id } }] } }
+    fields:
+      - { name: id, scalar: uuid, required: true }
+  entity:
+    summary: Something the shop keeps.
+    extends: [node]
+    formats: { graphql: { kind: interface } }
+    fields:
+      - { name: createdAt, scalar: date-time, readOnly: true }
+  money:
+    summary: An amount of money in a currency.
+    fields:
+      - { name: amount, scalar: decimal, required: true }
+      - { name: currency, scalar: string, required: true, default: EUR }
+  item:
+    title: Item
+    summary: A thing the shop sells.
+    description: |-
+      Items are listed in the catalogue.
+
+      Each has a SKU.
+    extends: [entity]
+    formats:
+      graphql:
+        directives:
+          - { name: key, arguments: { fields: id } }
+          - { name: key, arguments: { fields: sku } }
+          - { name: cost, arguments: { weight: 4, scope: TYPE } }
+    fields:
+      - name: name
+        scalar: string
+        required: true
+        title: Name
+        description: What the item is called.
+      - name: sku
+        scalar: string
+        required: true
+        formats: { graphql: { directives: [{ name: cost, arguments: { weight: 2 } }] } }
+      - { name: price, type: money }
+      - { name: tags, list: { scalar: string } }
+      - { name: aliases, list: { scalar: string, nullable: true }, required: true }
+      - { name: stock, map: { scalar: int32 }, keys: { scalar: int32 } }
+      - name: kind
+        enum: [{ name: physical }, { name: digital, description: 'Downloaded, not shipped.' }]
+        default: physical
+      - name: dimensions
+        fields:
+          - { name: width, scalar: float64, required: true }
+          - { name: height, scalar: float64, required: true }
+      - name: availability
+        union:
+          - { name: inStock, scalar: int32, description: How many are in stock. }
+          - name: preorder
+            title: Preorder
+            fields: [{ name: date, scalar: date, required: true }]
+          - { name: state, enum: [{ name: discontinued }, { name: seasonal }] }
+          - { scalar: 'null' }
+      - { name: extra, description: Anything else. }
+      - { name: pair, tuple: [{ scalar: string }, { scalar: int32 }] }
+      - { name: version, const: 2 }
+      - { name: code, scalar: int64 }
+      - { name: count, scalar: uint32 }
+      - { name: big, scalar: uint64 }
+      - { name: huge, scalar: integer }
+      - { name: small, scalar: int8 }
+      - { name: ratio, scalar: float32 }
+      - { name: score, scalar: number }
+      - { name: data, scalar: bytes }
+      - { name: day, scalar: date }
+      - { name: opens, scalar: time }
+      - { name: ttl, scalar: duration }
+      - { name: weight, scalar: decimal }
+      - { name: nothing, scalar: 'null' }
+      - { name: flag, scalar: boolean, required: true, nullable: true }
+      - { name: secret, scalar: string, writeOnly: true }
+      - { name: legacy, scalar: string, deprecated: Use name. }
+      - { name: categories, type: tree }
+      - { name: rating, scalar: decimal, formats: { graphql: { type: Float } } }
+      - { name: codes, list: { scalar: string, formats: { graphql: { type: ID } } } }
+      - { name: id-code, scalar: string }
+  bundle:
+    summary: Items sold together.
+    extends: [entity]
+    fields:
+      - { name: items, list: { type: item }, required: true }
+  tree:
+    summary: Categories in categories.
+    list: { type: tree }
+  card:
+    fields:
+      - { name: number, scalar: string, required: true }
+      - { name: expires, scalar: date }
+  voucher:
+    fields:
+      - { name: code, scalar: string, required: true }
+  payment:
+    summary: How an order is paid.
+    formats: { graphql: { directives: [{ name: cost, arguments: { weight: 1 } }] } }
+    union:
+      - { type: card }
+      - { name: gift, type: card, description: A card of someone else. }
+      - { type: voucher }
+      - name: points
+        scalar: int32
+        deprecated: true
+        formats: { graphql: { directives: [{ name: cost, arguments: { weight: 2 } }] } }
+      - { scalar: int64 }
+  status:
+    summary: Where an order is.
+    formats: { graphql: { directives: [{ name: cost, arguments: { weight: 1 } }] } }
+    enum:
+      - { name: placed, description: 'Placed, not paid yet.' }
+      - { name: paid, deprecated: Paid orders are settled. }
+      - name: shipped
+        formats: { graphql: { directives: [{ name: cost, arguments: { weight: 3 } }] } }
+      - { name: cancelled, deprecated: true }
+  priority:
+    enum: [{ name: LOW, value: 1 }, { name: HIGH, value: 2 }]
+  order:
+    summary: An order of a customer.
+    fields:
+      - { name: id, scalar: uuid, required: true, readOnly: true }
+      - { name: status, type: status, required: true, default: placed }
+      - name: lines
+        required: true
+        minItems: 1
+        list:
+          fields:
+            - { name: item, type: item, required: true }
+            - { name: quantity, scalar: int32, required: true, default: 1 }
+      - { name: payment, type: payment }
+      - name: notes
+        map: { fields: [{ name: text, scalar: string, required: true }] }
+        default: { gift: { text: Wrap it. } }
+      - { name: placedAt, scalar: date-time, readOnly: true }
+      - { name: priority, type: priority, default: 2 }
+  item-filter:
+    summary: What items to find.
+    formats: { graphql: { inputName: ItemFilter } }
+    fields:
+      - { name: minPrice, type: money, default: { amount: '1.00', currency: EUR } }
+      - { name: kinds, list: { scalar: string }, default: [book, lamp] }
+      - { name: inStock, scalar: boolean, default: true }
+      - { name: payment, type: payment, default: 7 }
+interfaces:
+  storefront:
+    name: Storefront
+    summary: Browse the catalogue and order.
+    description: For shoppers.
+    provider: shop
+    formats: { graphql: { directives: [{ name: audit, arguments: { tags: [public] } }] } }
+  reports:
+    provider: shop
+    formats: { graphql: { query: ReportsQuery } }
+operations:
+  get-item:
+    interface: storefront
+    title: Get item
+    summary: Gets an item.
+    input:
+      fields: [{ name: id, scalar: uuid, required: true }]
+    output: { type: item, nullable: true }
+    formats: { graphql: { directives: [{ name: cost, arguments: { weight: 5 } }] } }
+    bindings: { graphql: {} }
+  search-items:
+    interface: storefront
+    summary: Finds items.
+    input:
+      fields:
+        - { name: text, scalar: string, required: true, description: Words to find. }
+        - { name: filter, type: item-filter }
+        - name: first
+          scalar: int32
+          default: 10
+          formats: { graphql: { directives: [{ name: cost, arguments: { weight: 1 } }] } }
+        - { name: after, scalar: string, deprecated: Use the cursor of the result. }
+        - { name: sort, enum: [{ name: newest }, { name: cheapest }], default: newest }
+    output: { list: { type: item } }
+    bindings: { graphql: { root: query } }
+  item-reviews:
+    interface: storefront
+    summary: The reviews of an item.
+    deprecated: Use the reviews API.
+    input:
+      fields: [{ name: first, scalar: int32, default: 5 }]
+    output: { list: { scalar: string } }
+    bindings: { graphql: { parent: item } }
+  related:
+    interface: storefront
+    input:
+      fields: [{ name: limit, scalar: int32, required: true }]
+    output: { list: { type: node } }
+    bindings: { graphql: { parent: node } }
+  place-order:
+    interface: storefront
+    summary: Places an order.
+    input: { type: order }
+    output: { type: order }
+    errors:
+      - { name: out-of-stock, type: item }
+    bindings: { graphql: { root: mutation } }
+  cancel-order:
+    interface: storefront
+    lifecycle: deprecated
+    input:
+      fields: [{ name: id, scalar: uuid, required: true }]
+    bindings: { graphql: { root: mutation } }
+  set-prices:
+    interface: storefront
+    input: { list: { type: money }, description: The new prices. }
+    output: { scalar: int32 }
+    streaming: input
+    bindings: { graphql: { root: mutation } }
+  order-changes:
+    interface: storefront
+    summary: What happens to an order.
+    input:
+      fields: [{ name: id, scalar: uuid, required: true }]
+    output: { type: order }
+    streaming: output
+    bindings: { graphql: { root: subscription } }
+  notify:
+    interface: storefront
+    action: send
+    output: { scalar: string }
+    bindings: { graphql: {} }
+  daily-report:
+    interface: storefront
+    formats: { graphql: { directives: [{ name: cost, arguments: { weight: 1 } }] } }
+    bindings: { http: { method: get, path: /reports/daily } }
+models:
+  - namespace: admin
+    components:
+      console: { name: Console }
+    interfaces:
+      admin:
+        name: Admin API
+        provider: console
+        formats: { graphql: { query: AdminQuery, mutation: AdminMutation } }
+    operations:
+      remove-item:
+        interface: admin
+        summary: Removes an item from the catalogue.
+        input:
+          fields: [{ name: sku, scalar: string, required: true }]
+        output: { scalar: boolean }
+        bindings: { graphql: { root: mutation } }

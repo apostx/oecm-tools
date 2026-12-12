@@ -1,0 +1,36 @@
+schema {
+  query: Query
+}
+
+type Query {
+  getMutation(input: Void): Mutation!
+  getSecret(stamp: StampInput, link: LinkInput, choice: ChoiceInput): Secret!
+}
+
+input ChoiceInput @oneOf {
+  again: JSON
+  other: ChoiceInput
+}
+
+"""Any JSON value."""
+scalar JSON
+
+input LinkInput {
+  next: LinkInput
+  label: String
+}
+
+type Mutation {
+  x: String
+}
+
+type Secret {
+  _: Boolean
+}
+
+input StampInput {
+  _: Boolean
+}
+
+"""Only null."""
+scalar Void

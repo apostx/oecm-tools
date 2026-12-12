@@ -281,6 +281,7 @@
   "operations": {
     "orders/get-order": {
       "bindings": {
+        "graphql": {},
         "http": {
           "method": "get",
           "path": "/orders/{id}",
@@ -327,6 +328,7 @@
     },
     "orders/list-orders": {
       "bindings": {
+        "graphql": {},
         "http": {
           "method": "get",
           "parameters": {
@@ -369,6 +371,9 @@
     },
     "orders/place-order": {
       "bindings": {
+        "graphql": {
+          "root": "mutation"
+        },
         "http": {
           "method": "post",
           "path": "/orders",

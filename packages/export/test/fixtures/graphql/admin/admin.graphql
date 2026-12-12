@@ -1,0 +1,42 @@
+"""Admin API"""
+schema {
+  query: AdminQuery
+  mutation: AdminMutation
+}
+
+directive @audit(tags: [String!]) on SCHEMA | QUERY
+
+"""
+What resolving costs.
+
+Planners add it up.
+"""
+directive @cost(
+  """The cost of one resolution."""
+  weight: Int!
+  scope: CostScope = field
+  limits: [CostLimitsEntryInput!]
+) on FIELD_DEFINITION | ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE | SCALAR | ENUM | UNION | INPUT_OBJECT
+
+"""The fields that identify an object."""
+directive @key(fields: String!) repeatable on OBJECT | INTERFACE
+
+type AdminQuery {
+  _: Boolean
+}
+
+type AdminMutation {
+  """Removes an item from the catalogue."""
+  removeItem(sku: String!): Boolean!
+}
+
+input CostLimitsEntryInput {
+  key: Int!
+  value: Int!
+}
+
+"""What a cost is for."""
+enum CostScope {
+  field
+  type
+}

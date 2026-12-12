@@ -1,0 +1,68 @@
+"""Orders HTTP API"""
+schema {
+  query: Query
+  mutation: Mutation
+}
+
+type Query {
+  """Gets an order."""
+  getOrder(id: UUID!): Order!
+
+  """Lists orders, the newest first."""
+  listOrders(
+    """Only orders with this status."""
+    status: OrderStatus
+    limit: Int = 20
+  ): [Order!]!
+}
+
+type Mutation {
+  """Places an order."""
+  placeOrder(items: [OrderItemInput!]!): Order!
+}
+
+"""An instant, as RFC 3339 date-time."""
+scalar DateTime
+
+"""An exact decimal number, as a string."""
+scalar Decimal
+
+"""An amount of money in a currency."""
+type Money {
+  amount: Decimal!
+  currency: String!
+}
+
+"""An order of a customer."""
+type Order {
+  id: UUID!
+  status: OrderStatus!
+  items: [OrderItem!]!
+  total: Money!
+  placedAt: DateTime!
+}
+
+"""A product in an order, and how many of it."""
+type OrderItem {
+  sku: String!
+  quantity: Int!
+  price: Money!
+}
+
+"""A product in an order, and how many of it."""
+input OrderItemInput {
+  sku: String!
+  quantity: Int!
+}
+
+"""Where an order is."""
+enum OrderStatus {
+  """Placed, not paid yet."""
+  placed
+  paid
+  shipped
+  cancelled
+}
+
+"""A UUID (RFC 9562), as a string."""
+scalar UUID

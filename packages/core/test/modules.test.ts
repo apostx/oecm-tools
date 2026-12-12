@@ -792,6 +792,31 @@ types:
     ]);
   });
 
+  it('checks the arguments of GraphQL directives as fields', async () => {
+    const result = await check({
+      'oecm.yaml': model(`formats:
+  graphql:
+    directiveDefinitions:
+      cost:
+        locations: [FIELD_DEFINITION]
+        arguments:
+          - { name: weight, scalar: int32, minLength: 1 }
+          - name: scope
+            fields: [{ name: a, scalar: string }, { name: a, scalar: string, maximum: 3 }]
+`),
+    });
+    expect(messages(result)).toEqual([
+      'invalid-value: "minLength" applies only to the string and bytes scalars, not to the int32 scalar',
+      'duplicate-name: another field of the object is named "a"',
+      'invalid-value: "maximum" applies only to numeric scalars, not to the string scalar',
+    ]);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.path)).toEqual([
+      '/formats/graphql/directiveDefinitions/cost/arguments/0/minLength',
+      '/formats/graphql/directiveDefinitions/cost/arguments/1/fields/1/name',
+      '/formats/graphql/directiveDefinitions/cost/arguments/1/fields/1/maximum',
+    ]);
+  });
+
   it('skips names in types that a partial model does not have', async () => {
     const result = await check(
       {

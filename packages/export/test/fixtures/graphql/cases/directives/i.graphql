@@ -1,0 +1,56 @@
+directive @hidden on ENUM
+
+directive @once on OBJECT | FIELD_DEFINITION
+
+directive @tag(label: String!, level: TagLevel) repeatable on OBJECT | INPUT_OBJECT | ARGUMENT_DEFINITION | ENUM_VALUE
+
+type Query {
+  getThing(key: String!, thing: ThingInput): Thing!
+}
+
+"""An exact decimal number, as a string."""
+scalar Decimal
+
+enum TagLevel {
+  low
+  high
+}
+
+type Thing @once @tag(label: "a") @tag(label: "b") {
+  code: String! @deprecated(reason: "Use id.")
+  page: Int! @deprecated
+  count: Int
+  tags: [String!]
+  amount: Decimal
+  quantity: ThingQuantity
+  size: ThingSize
+}
+
+input ThingInput @tag(label: "a") @tag(label: "b") {
+  code: String!
+  page: Int! = 1 @deprecated
+  count: Int
+  tags: [String!]
+  amount: Decimal
+  quantity: ThingQuantityInput = { whole: 5 }
+  size: ThingSize
+}
+
+union ThingQuantity = ThingQuantityExact | ThingQuantityWhole
+
+type ThingQuantityExact {
+  value: Decimal!
+}
+
+input ThingQuantityInput @oneOf {
+  exact: Decimal
+  whole: Int
+}
+
+type ThingQuantityWhole {
+  value: Int!
+}
+
+enum ThingSize {
+  small @tag(label: "s")
+}

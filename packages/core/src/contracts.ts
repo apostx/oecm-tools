@@ -244,6 +244,21 @@ class ContractRules {
         this.#expression(expression),
       );
     }
+    // So are the arguments of the directives of the GraphQL block of the model.
+    const graphql = isPlainObject(formats['graphql']) ? formats['graphql'] : {};
+    const directives = isPlainObject(graphql['directiveDefinitions'])
+      ? graphql['directiveDefinitions']
+      : {};
+    for (const [name, directive] of Object.entries(directives)) {
+      if (!isPlainObject(directive) || !Array.isArray(directive['arguments'])) continue;
+      directive['arguments'].forEach((argument, index) =>
+        walk(
+          argument,
+          ['formats', 'graphql', 'directiveDefinitions', name, 'arguments', String(index)],
+          (expression) => this.#expression(expression),
+        ),
+      );
+    }
     const byInterface = new Map<string, Array<{ name: string; tokens: string[] }>>();
     const byPackage = new Map<string, Array<{ name: string; tokens: string[] }>>();
     for (const entity of this.#context.entities.values()) {
