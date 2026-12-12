@@ -1,0 +1,542 @@
+asyncapi: 3.0.0
+id: urn:example:shop-events
+info:
+  title: Shop events
+  version: 3.2.0
+  description: |-
+    What happens in the shop.
+
+    The **Kafka** topics of the shop.
+  termsOfService: https://example.com/terms
+  contact:
+    name: Shop team
+    url: https://example.com/team
+    email: shop@example.com
+    x-team: 7
+  license:
+    name: Apache 2.0
+  tags:
+    - $ref: "#/components/tags/shop"
+    - name: events
+  externalDocs:
+    url: https://example.com/docs
+    description: Shop handbook
+    x-kind: handbook
+  x-logo:
+    url: https://example.com/logo.png
+servers:
+  shop-production:
+    host: broker.example.com:9092
+    protocol: kafka
+    title: Production
+    bindings:
+      kafka:
+        schemaRegistryUrl: https://registry.example.com
+    protocolVersion: "3.6"
+    security:
+      - $ref: "#/components/securitySchemes/sasl"
+  shop-production-2:
+    host: "{region}.broker.example.com:9093"
+    protocol: kafka-secure
+    pathname: /cluster
+    title: Production
+    variables:
+      region:
+        enum:
+          - eu
+          - us
+        default: eu
+        description: Where the data stays.
+        x-zone: 1
+    x-endpoint: main
+  shop_staging:
+    host: "{host}:9092"
+    protocol: kafka
+    variables:
+      host:
+        default: staging.example.com
+  shop_staging-2:
+    host: staging.example.com:9092
+    protocol: kafka
+defaultContentType: application/json
+channels:
+  fixed-replies:
+    address: shop.replies
+    messages:
+      ItemGone:
+        $ref: "#/components/messages/ItemGone"
+  item-commands:
+    address: shop.commands
+    messages:
+      RemoveItem:
+        $ref: "#/components/messages/RemoveItem"
+      Priced:
+        $ref: "#/components/messages/Priced"
+  item-events:
+    address: shop.items.{region}
+    messages:
+      ItemCreated:
+        $ref: "#/components/messages/ItemCreated"
+      ItemGone:
+        $ref: "#/components/messages/ItemGone"
+      Odd_message:
+        $ref: "#/components/messages/Odd_message"
+    title: Item events
+    summary: Items.
+    description: Every change of an item.
+    parameters:
+      region:
+        enum:
+          - eu
+          - us
+        default: eu
+        description: Where the item is sold.
+        examples:
+          - eu
+        location: $message.payload#/region
+        x-param: 1
+    tags:
+      - $ref: "#/components/tags/shop"
+    externalDocs:
+      url: https://example.com/events
+      description: Events
+    bindings:
+      kafka:
+        partitions: 3
+        replicas: 2
+    x-channel: items
+    servers:
+      - $ref: "#/servers/shop-production"
+  replies:
+    messages:
+      ItemGone:
+        $ref: "#/components/messages/ItemGone"
+operations:
+  consumeCommands:
+    action: receive
+    channel:
+      $ref: "#/channels/item-commands"
+    security:
+      - $ref: "#/components/securitySchemes/key"
+      - $ref: "#/components/securitySchemes/oauth"
+      - type: openIdConnect
+        openIdConnectUrl: https://auth.example.com/.well-known/openid-configuration
+        scopes:
+          - openid
+    reply:
+      address:
+        description: Where to reply.
+        location: $message.header#/replyTo
+        x-address: 1
+      channel:
+        $ref: "#/channels/replies"
+      messages:
+        - $ref: "#/channels/replies/messages/ItemGone"
+      x-reply: 1
+  publishItems:
+    action: send
+    channel:
+      $ref: "#/channels/item-events"
+    title: Publish items
+    summary: Sends item events.
+    description: After **every** change.
+    security:
+      - $ref: "#/components/securitySchemes/sasl"
+      - type: oauth2
+        flows:
+          implicit:
+            authorizationUrl: https://auth.example.com/authorize
+            availableScopes:
+              shop.read: Read
+          password:
+            tokenUrl: https://auth.example.com/token
+            availableScopes: {}
+          clientCredentials:
+            tokenUrl: https://auth.example.com/token
+            refreshUrl: https://auth.example.com/refresh
+            availableScopes:
+              shop.read: Read
+              shop.write: Write
+            x-flow: 1
+          authorizationCode:
+            authorizationUrl: https://auth.example.com/authorize
+            tokenUrl: https://auth.example.com/token
+            availableScopes: {}
+        scopes:
+          - shop.read
+        x-provider: example
+    tags:
+      - $ref: "#/components/tags/shop"
+      - name: events
+    externalDocs:
+      url: https://example.com/publish
+      description: Publishing
+    bindings:
+      kafka:
+        groupId:
+          type: string
+    messages:
+      - $ref: "#/channels/item-events/messages/ItemCreated"
+      - $ref: "#/channels/item-events/messages/Odd_message"
+    x-op: 1
+  replyAnywhere:
+    action: receive
+    channel:
+      $ref: "#/channels/item-commands"
+    security:
+      - $ref: "#/components/securitySchemes/user-key"
+      - $ref: "#/components/securitySchemes/bearer"
+      - $ref: "#/components/securitySchemes/basic"
+      - $ref: "#/components/securitySchemes/mtls"
+      - $ref: "#/components/securitySchemes/user-password"
+      - $ref: "#/components/securitySchemes/symmetric"
+      - $ref: "#/components/securitySchemes/asymmetric"
+      - $ref: "#/components/securitySchemes/plain"
+      - $ref: "#/components/securitySchemes/scram"
+      - $ref: "#/components/securitySchemes/kerberos"
+    reply: {}
+  replyToFixed:
+    action: receive
+    channel:
+      $ref: "#/channels/item-commands"
+    messages:
+      - $ref: "#/channels/item-commands/messages/RemoveItem"
+    reply:
+      channel:
+        $ref: "#/channels/fixed-replies"
+components:
+  schemas:
+    Event:
+      title: Event
+      oneOf:
+        - properties:
+            kind:
+              const: removed
+          required:
+            - kind
+          allOf:
+            - $ref: "#/components/schemas/ItemRef"
+        - type: object
+          properties:
+            kind:
+              const: noted
+            note:
+              type: string
+          required:
+            - kind
+    Item:
+      $comment: Items are sold in the shop.
+      title: Item
+      description: A thing for sale.
+      type: object
+      properties:
+        id:
+          readOnly: true
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+        price:
+          description: What it costs.
+          deprecated: true
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        kind:
+          $ref: "#/components/schemas/ItemKind"
+        size:
+          type: array
+          items:
+            - type: integer
+              format: int32
+            - type: integer
+              format: int32
+          additionalItems:
+            type: string
+        pair:
+          type: array
+          items:
+            - type: string
+            - type: boolean
+          additionalItems: false
+        tags:
+          type: array
+          items:
+            - type: string
+        previous:
+          anyOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+      required:
+        - id
+        - name
+      minProperties: 1
+      dependencies:
+        kind:
+          - name
+        size:
+          required:
+            - pair
+          allOf:
+            - type: object
+              properties:
+                tags:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - tags
+      externalDocs:
+        url: https://example.com/items
+        description: About items
+      x-entity: item
+      discriminator: name
+    ItemKind:
+      title: ItemKind
+      type: string
+      oneOf:
+        - const: physical
+        - description: Downloaded.
+          const: digital
+    ItemRef:
+      title: ItemRef
+      type: object
+      contains:
+        type: string
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+      required:
+        - id
+    LabelledMoney:
+      title: LabelledMoney
+      type: object
+      properties:
+        label:
+          type: string
+      allOf:
+        - $ref: "#/components/schemas/Money"
+    Money:
+      title: Money
+      description: An amount of money.
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      required:
+        - amount
+        - currency
+    Odd_name:
+      title: Odd name
+      type: string
+    Price:
+      title: Price
+      description: A price.
+      allOf:
+        - $ref: "#/components/schemas/Money"
+    SpecialItem:
+      title: SpecialItem
+      type: object
+      properties:
+        id:
+          readOnly: true
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+        price:
+          description: What it costs.
+          deprecated: true
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        kind:
+          $ref: "#/components/schemas/ItemKind"
+        size:
+          type: array
+          items:
+            - type: integer
+              format: int32
+            - type: integer
+              format: int32
+          additionalItems:
+            type: string
+        pair:
+          type: array
+          items:
+            - type: string
+            - type: boolean
+          additionalItems: false
+        tags:
+          type: array
+          items:
+            - type: string
+        previous:
+          anyOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+        discount:
+          type: number
+          format: double
+      required:
+        - id
+        - name
+      additionalProperties: false
+  messages:
+    ItemCreated:
+      headers:
+        type: object
+        properties:
+          traceId:
+            type: string
+          sentAt:
+            type: string
+            format: date-time
+        required:
+          - traceId
+      payload:
+        $ref: "#/components/schemas/Item"
+      correlationId:
+        description: The trace.
+        location: $message.header#/traceId
+        x-trace: 1
+      contentType: application/json
+      name: ItemCreated
+      title: Item created
+      summary: An item was added.
+      description: Sent after the item is **saved**.
+      tags:
+        - $ref: "#/components/tags/shop"
+        - $ref: "#/components/tags/Order_events"
+        - name: other
+      externalDocs:
+        url: https://example.com/created
+      bindings:
+        kafka:
+          key:
+            description: The id of the item.
+            type: string
+            format: uuid
+          bindingVersion: 0.5.0
+          schemaIdLocation: payload
+      examples:
+        - headers:
+            traceId: t-1
+          payload:
+            id: 0b8e1a8c-4a1e-4b7b-9d6f-2f0b6d7c9a10
+            name: Book
+          name: book
+          summary: A book.
+      x-message: created
+    ItemGone:
+      payload:
+        $ref: "#/components/schemas/Event"
+      name: ItemGone
+      bindings:
+        kafka:
+          key:
+            enum:
+              - fixed
+            type: string
+    Odd_message:
+      payload:
+        $ref: "#/components/schemas/Odd_name"
+      name: Odd message
+    Priced:
+      headers:
+        type: object
+        properties:
+          amount:
+            $ref: "#/components/schemas/LabelledMoney"
+      payload:
+        $ref: "#/components/schemas/Price"
+      name: Priced
+    RemoveItem:
+      payload:
+        $ref: "#/components/schemas/SpecialItem"
+      name: RemoveItem
+  securitySchemes:
+    asymmetric:
+      type: asymmetricEncryption
+    basic:
+      type: http
+      scheme: basic
+    bearer:
+      type: http
+      description: A JSON Web Token.
+      scheme: bearer
+      bearerFormat: JWT
+    kerberos:
+      type: gssapi
+    key:
+      type: httpApiKey
+      name: X-Api-Key
+      in: header
+    mtls:
+      type: X509
+    oauth:
+      type: oauth2
+      flows:
+        implicit:
+          authorizationUrl: https://auth.example.com/authorize
+          availableScopes:
+            shop.read: Read
+        password:
+          tokenUrl: https://auth.example.com/token
+          availableScopes: {}
+        clientCredentials:
+          tokenUrl: https://auth.example.com/token
+          refreshUrl: https://auth.example.com/refresh
+          availableScopes:
+            shop.read: Read
+            shop.write: Write
+          x-flow: 1
+        authorizationCode:
+          authorizationUrl: https://auth.example.com/authorize
+          tokenUrl: https://auth.example.com/token
+          availableScopes: {}
+      x-provider: example
+    oidc:
+      type: openIdConnect
+      openIdConnectUrl: https://auth.example.com/.well-known/openid-configuration
+    plain:
+      type: plain
+    sasl:
+      type: scramSha512
+      description: |-
+        SCRAM.
+
+        With SHA-512.
+    scram:
+      type: scramSha256
+    symmetric:
+      type: symmetricEncryption
+    user-key:
+      type: apiKey
+      in: user
+    user-password:
+      type: userPassword
+  tags:
+    shop:
+      name: shop
+      description: Things of the shop.
+      externalDocs:
+        url: https://example.com/shop
+        description: About the shop
+      x-order: 1
+    Order_events:
+      name: Order events
+      description: What happens to orders.
+    unused:
+      name: unused
+  correlationIds:
+    trace:
+      location: $message.header#/traceId
+x-audience: internal

@@ -1,6 +1,7 @@
 // Exporters: each turns a valid model into the files of one format.
 
 import type { Diagnostic, ModelResult } from '@oecm/core';
+import { asyncapi } from './asyncapi.ts';
 import { backstage } from './backstage.ts';
 import { calm } from './calm.ts';
 import { dbml } from './dbml.ts';
@@ -31,6 +32,7 @@ export interface Exporter {
 }
 
 export const EXPORTERS: Readonly<Record<string, Exporter>> = {
+  asyncapi,
   backstage,
   calm,
   dbml,
@@ -39,4 +41,4 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   structurizr,
 };
 
-export { backstage, calm, dbml, jsonSchema, openapi, structurizr };
+export { asyncapi, backstage, calm, dbml, jsonSchema, openapi, structurizr };

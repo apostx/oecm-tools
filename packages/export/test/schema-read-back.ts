@@ -1,5 +1,5 @@
 // Reads schemas back against the type expressions of the model, as spec/formats/json-schema.md
-// maps them; the JSON Schema and OpenAPI tests share it.
+// maps them; the JSON Schema, OpenAPI and AsyncAPI tests share it.
 
 import { kindOf, pascalCase, type ModelResult } from '@oecm/core';
 import { expect } from 'vitest';
@@ -17,23 +17,44 @@ export const SUBSCHEMAS = [
 ];
 export const BOOLEAN_OR_SUBSCHEMA = ['unevaluatedItems', 'unevaluatedProperties'];
 export const RETIRING = ['deprecated', 'retired'];
+/** Members of the block whose keywords JSON Schema draft-07 lacks. */
+export const NOT_IN_DRAFT_07 = [
+  'anchor',
+  'dynamicAnchor',
+  'dynamicRef',
+  'minContains',
+  'maxContains',
+  'unevaluatedItems',
+  'unevaluatedProperties',
+  'contentSchema',
+];
+/** The names of extensions that AsyncAPI allows. */
+export const ASYNCAPI_EXTENSION = /^x-[A-Za-z0-9_-]+$/;
 
 export interface ReadBackOptions {
   /** Whether the schemas have the keywords that OpenAPI adds: discriminator, xml, externalDocs. */
   openapi?: boolean;
+  /**
+   * Whether the schemas are those of AsyncAPI: JSON Schema draft-07, with externalDocs, and
+   * extensions whose names AsyncAPI allows.
+   */
+  asyncapi?: boolean;
 }
 
 /** The External Documentation Object that OpenAPI writes for a link. */
-export function externalDocsOf(link: Json): Json {
+export function externalDocsOf(link: Json, asyncapi = false): Json {
   const docs: Json = { url: link['url'] };
   if (link['title'] !== undefined) docs['description'] = link['title'];
-  for (const [key, value] of Object.entries(link)) if (key.startsWith('x-')) docs[key] = value;
+  for (const [key, value] of Object.entries(link)) {
+    if (key.startsWith('x-') && (!asyncapi || ASYNCAPI_EXTENSION.test(key))) docs[key] = value;
+  }
   return docs;
 }
 
 export class SchemaReadBack {
   readonly types: Record<string, Json>;
   readonly #openapi: boolean;
+  readonly #draft07: boolean;
   #refs = new Map<string, string>();
   #where = '';
   #anchors = new Set<string>();
@@ -42,6 +63,7 @@ export class SchemaReadBack {
   constructor(model: ModelResult, options: ReadBackOptions = {}) {
     this.types = (model.normalized as Json)['types'] ?? {};
     this.#openapi = options.openapi === true;
+    this.#draft07 = options.asyncapi === true;
   }
 
   /**
@@ -92,7 +114,7 @@ export class SchemaReadBack {
     const expression = value as Json;
     if (typeof expression['type'] === 'string') this.referencedBy(expression['type'], found);
     const extended: string[] = expression['extends'] ?? [];
-    if (extended.some((base) => this.closed(base))) {
+    if (this.#flat(expression)) {
       this.inherited(extended).forEach((field) => this.referenced(field, found));
     } else extended.forEach((base) => this.referencedBy(base, found));
     for (const member of ['list', 'map', 'keys', 'rest', 'additionalFields']) {
@@ -103,6 +125,7 @@ export class SchemaReadBack {
     }
     const block = this.#block(expression);
     for (const member of [...SUBSCHEMAS, ...BOOLEAN_OR_SUBSCHEMA]) {
+      if (this.#draft07 && NOT_IN_DRAFT_07.includes(member)) continue;
       this.referenced(block[member], found);
     }
     for (const member of ['allOf', 'anyOf']) {
@@ -122,6 +145,36 @@ export class SchemaReadBack {
 
   #block(value: Json): Json {
     return value['formats']?.['json-schema'] ?? {};
+  }
+
+  /**
+   * Whether the schema of an object expression has the fields of the types it extends, instead
+   * of allOf: where one of them forbids other members, and in draft-07 where it has
+   * additionalFields, whose additionalProperties would not see the properties in allOf.
+   */
+  #flat(value: Json): boolean {
+    const extended: string[] = value['extends'] ?? [];
+    return (
+      extended.some((id) => this.closed(id)) ||
+      (this.#draft07 && extended.length > 0 && value['additionalFields'] !== undefined)
+    );
+  }
+
+  /** Whether a reference was moved into allOf, as draft-07 ignores the siblings of $ref. */
+  #wrapped(value: Json, schema: Json): boolean {
+    return (
+      this.#draft07 &&
+      kindOf(value) === 'type' &&
+      value['nullable'] !== true &&
+      schema['$ref'] === undefined
+    );
+  }
+
+  /** The extensions of a member of the model that a schema has. */
+  #extensions(value: Json): Array<[string, unknown]> {
+    return Object.entries(value).filter(
+      ([key]) => key.startsWith('x-') && (!this.#draft07 || ASYNCAPI_EXTENSION.test(key)),
+    );
   }
 
   /** Checks the schema of a named type. */
@@ -151,8 +204,8 @@ export class SchemaReadBack {
     if (value['deprecated'] !== undefined) {
       expect(schema['deprecated'], where).toBe(value['deprecated'] !== false);
     }
-    for (const [key, extension] of Object.entries(value)) {
-      if (key.startsWith('x-')) expect(schema[key], `${where}: ${key}`).toEqual(extension);
+    for (const [key, extension] of this.#extensions(value)) {
+      expect(schema[key], `${where}: ${key}`).toEqual(extension);
     }
     const nullable = value['nullable'] === true;
     const kind = kindOf(value);
@@ -160,7 +213,11 @@ export class SchemaReadBack {
       case 'type': {
         const ref = { $ref: this.#ref(value['type']) };
         if (nullable) expect(schema['anyOf'], where).toEqual([ref, { type: 'null' }]);
-        else expect(schema['$ref'], where).toBe(ref.$ref);
+        else if (this.#wrapped(value, schema)) expect(schema['allOf'][0], where).toEqual(ref);
+        else {
+          expect(schema['$ref'], where).toBe(ref.$ref);
+          if (this.#draft07) expect(Object.keys(schema), where).toEqual(['$ref']);
+        }
         break;
       }
       case 'scalar':
@@ -191,26 +248,39 @@ export class SchemaReadBack {
         if (nullable) expect(schema['enum'], where).toEqual([value['const'], null]);
         else expect(schema['const'], where).toEqual(value['const']);
         break;
-      case 'tuple':
+      case 'tuple': {
         expect(schema['type'], where).toEqual(nullable ? ['array', 'null'] : 'array');
+        // Draft-07 has the items of a tuple in items, and those after them in additionalItems.
+        const [first, after] = this.#draft07
+          ? ['items', 'additionalItems']
+          : ['prefixItems', 'items'];
+        expect(schema[first], where).toHaveLength(value['tuple'].length);
         value['tuple'].forEach((item: Json, index: number) =>
-          this.expression(item, schema['prefixItems'][index], `${where}/tuple/${index}`),
+          this.expression(item, schema[first][index], `${where}/tuple/${index}`),
         );
         if (value['rest'] === undefined || value['rest'] === false) {
-          expect(schema['items'], where).toBe(false);
-        } else if (value['rest'] === true) expect(schema['items'], where).toBeUndefined();
-        else this.expression(value['rest'], schema['items'], `${where}/rest`);
+          expect(schema[after], where).toBe(false);
+        } else if (value['rest'] === true) expect(schema[after], where).toBeUndefined();
+        else this.expression(value['rest'], schema[after], `${where}/rest`);
+        if (this.#draft07) expect(schema['prefixItems'], where).toBeUndefined();
+        for (const member of ['minItems', 'maxItems', 'uniqueItems']) {
+          expect(schema[member], `${where}: ${member}`).toEqual(value[member]);
+        }
         break;
+      }
       case undefined:
         break;
     }
     this.#keywords(value, schema, `${where}/formats/json-schema`);
-    this.#openapiKeywords(value, schema, where);
+    this.#addedKeywords(value, schema, where);
   }
 
-  /** The keywords that OpenAPI adds; JSON Schema files have none of them. */
-  #openapiKeywords(value: Json, schema: Json, where: string): void {
-    if (!this.#openapi) {
+  /**
+   * The keywords that OpenAPI adds, and externalDocs, which AsyncAPI adds too; JSON Schema files
+   * have none of them.
+   */
+  #addedKeywords(value: Json, schema: Json, where: string): void {
+    if (!this.#openapi && !this.#draft07) {
       for (const keyword of ['discriminator', 'xml', 'externalDocs']) {
         expect(schema[keyword], `${where}: ${keyword}`).toBeUndefined();
       }
@@ -218,8 +288,15 @@ export class SchemaReadBack {
     }
     const link = value['links']?.[0];
     expect(schema['externalDocs'], `${where}: externalDocs`).toEqual(
-      link === undefined ? undefined : externalDocsOf(link),
+      link === undefined ? undefined : externalDocsOf(link, this.#draft07),
     );
+    if (this.#draft07) {
+      // AsyncAPI has the discriminator of a type that others inherit, not of a union.
+      for (const keyword of ['discriminator', 'xml']) {
+        expect(schema[keyword], `${where}: ${keyword}`).toBeUndefined();
+      }
+      return;
+    }
     expect(schema['xml'], `${where}: xml`).toEqual(value['formats']?.['openapi']?.['xml']);
     const discriminator = value['discriminator'];
     if (kindOf(value) !== 'union' || discriminator === undefined) {
@@ -249,11 +326,10 @@ export class SchemaReadBack {
     if (kind === 'type' && value['nullable'] === true) generated.add('anyOf');
     if (kind === 'union' && this.#block(value)['union'] === 'anyOf') generated.add('anyOf');
     const extended: string[] = value['extends'] ?? [];
-    const flat = extended.some((id) => this.closed(id));
     if (
       kind === 'fields' &&
       extended.length > 0 &&
-      !flat &&
+      !this.#flat(value) &&
       value['additionalFields'] !== undefined
     ) {
       generated.add('unevaluatedProperties');
@@ -322,8 +398,12 @@ export class SchemaReadBack {
       value['nullable'] === true ? ['object', 'null'] : 'object',
     );
     const extended: string[] = value['extends'] ?? [];
-    const flat = extended.some((id) => this.closed(id));
-    const fields = [...(flat ? this.inherited(extended) : []), ...value['fields']];
+    const flat = this.#flat(value);
+    // The first of fields with the same name.
+    const fields: Json[] = [];
+    for (const field of [...(flat ? this.inherited(extended) : []), ...value['fields']]) {
+      if (!fields.some((other) => other['name'] === field['name'])) fields.push(field);
+    }
     if (!flat && extended.length > 0) {
       expect(schema['allOf'].slice(0, extended.length), where).toEqual(
         extended.map((id) => ({ $ref: this.#ref(id) })),
@@ -435,16 +515,21 @@ export class SchemaReadBack {
       if (item['deprecated'] !== undefined) {
         expect(constant['deprecated'], where).toBe(item['deprecated'] !== false);
       }
-      for (const [key, extension] of Object.entries(item)) {
-        if (key.startsWith('x-')) expect(constant[key], where).toEqual(extension);
+      for (const [key, extension] of this.#extensions(item)) {
+        expect(constant[key], where).toEqual(extension);
       }
+      const others = Object.keys(constant).filter(
+        (key) => !['const', 'title', 'description', 'deprecated'].includes(key),
+      );
+      expect(others, where).toEqual(this.#extensions(item).map(([key]) => key));
     });
   }
 
   /**
    * The keywords of a JSON Schema block: in their place, or in allOf where the expression writes
    * the keyword itself. Its unevaluatedProperties is then left out, and so is an anchor that the
-   * file has already.
+   * file has already. Draft-07 has no keywords that later drafts added, and has dependencies for
+   * dependentRequired and dependentSchemas.
    */
   #keywords(value: Json, schema: Json, where: string): void {
     const renamed: Json = {
@@ -457,11 +542,20 @@ export class SchemaReadBack {
     const generated = this.#generated(value);
     const allOf: Json[] = schema['allOf'] ?? [];
     const extended: string[] = value['extends'] ?? [];
-    const offset = extended.some((id) => this.closed(id)) ? 0 : extended.length;
+    const offset =
+      (this.#flat(value) ? 0 : extended.length) + (this.#wrapped(value, schema) ? 1 : 0);
     for (const [member, item] of Object.entries(block)) {
       if (['id', 'vocabulary', 'union'].includes(member)) continue;
       const keyword = renamed[member] ?? member;
       const at = `${where}/${member}`;
+      if (this.#draft07 && NOT_IN_DRAFT_07.includes(member)) {
+        expect(schema[keyword], at).toBeUndefined();
+        continue;
+      }
+      if (this.#draft07 && (member === 'dependentRequired' || member === 'dependentSchemas')) {
+        expect(schema[member], at).toBeUndefined();
+        continue;
+      }
       if (member === 'anchor' || member === 'dynamicAnchor') {
         const repeated = this.#anchors.has(item as string);
         this.#anchors.add(item as string);
@@ -491,6 +585,30 @@ export class SchemaReadBack {
           this.expression(entry, written[key], `${at}/${key}`);
         }
       } else expect(written, at).toEqual(item);
+    }
+    if (this.#draft07) this.#dependencies(block, schema['dependencies'], `${where}/dependencies`);
+  }
+
+  /**
+   * Checks the dependencies of draft-07: the properties that dependentRequired gives, the schemas
+   * that dependentSchemas gives, and for a property that both have, the two in one schema.
+   */
+  #dependencies(block: Json, written: Json | undefined, where: string): void {
+    const required: Json = block['dependentRequired'] ?? {};
+    const schemas: Json = block['dependentSchemas'] ?? {};
+    const names = [...new Set([...Object.keys(required), ...Object.keys(schemas)])];
+    expect(Object.keys(written ?? {}).sort(), where).toEqual(names.sort());
+    for (const name of names) {
+      const entry = written![name];
+      const at = `${where}/${name}`;
+      if (!Object.hasOwn(schemas, name)) expect(entry, at).toEqual(required[name]);
+      else if (!Object.hasOwn(required, name)) this.expression(schemas[name], entry, at);
+      else {
+        expect(Object.keys(entry), at).toEqual(['required', 'allOf']);
+        expect(entry['required'], at).toEqual(required[name]);
+        expect(entry['allOf'], at).toHaveLength(1);
+        this.expression(schemas[name], entry['allOf'][0], at);
+      }
     }
   }
 }

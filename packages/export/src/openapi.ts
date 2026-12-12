@@ -6,6 +6,7 @@ import { posix } from 'node:path';
 import { parsePointer } from '@oecm/core';
 import type { ExportFile, Exporter } from './index.ts';
 import {
+  componentKeys,
   definitionKeys,
   externalDocs,
   fragmentToken,
@@ -34,7 +35,6 @@ const VERSION = '3.1.1';
 const BLOCK = 'openapi';
 const METHODS = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 const JSON_MEDIA_TYPE = 'application/json';
-const COMPONENT_KEY = /^[a-zA-Z0-9.\-_]+$/;
 const RETIRING = new Set(['deprecated', 'retired']);
 
 /** The members of the openapi block, by entity type. */
@@ -144,20 +144,7 @@ function documentFile(view: View, id: string, index: Index, report: Report): Exp
     (schemas) => new DocumentWriter(view, id, index, schemas, quiet, new Map()).write(),
     { openapi: true },
   );
-  const keys = new Map<string, string>();
-  for (const [type, key] of definitionKeys(view, referenced)) {
-    if (COMPONENT_KEY.test(key)) {
-      keys.set(type, key);
-      continue;
-    }
-    const fixed = key.replace(/[^a-zA-Z0-9.\-_]/g, '_');
-    report(
-      'export-invalid-name',
-      `OpenAPI needs the names of schemas to have only letters, digits, ".", "-" and "_"; "${key}" is written as "${fixed}"`,
-      { id: type, tokens: ['name'] },
-    );
-    keys.set(type, fixed);
-  }
+  const keys = componentKeys(definitionKeys(view, referenced), report, 'OpenAPI', 'schemas');
   const schemas = new SchemaWriter(
     view,
     (target) => `#/components/schemas/${fragmentToken(keys.get(target) ?? target)}`,

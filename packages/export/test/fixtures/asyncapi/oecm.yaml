@@ -1,0 +1,351 @@
+# Every construct of the AsyncAPI export, and the cases it reports.
+oecm: '0.1'
+name: AsyncAPI constructs
+environments:
+  production: { name: Production }
+components:
+  shop: { name: Shop }
+  partner: { name: Partner }
+interfaces:
+  shop-events:
+    name: Shop events
+    summary: What happens in the shop.
+    description: The **Kafka** topics of the shop.
+    provider: shop
+    protocol: kafka
+    version: 3.2.0
+    termsOfService: https://example.com/terms
+    contact: { name: Shop team, url: https://example.com/team, email: shop@example.com, x-team: 7 }
+    license: { name: Apache 2.0, identifier: Apache-2.0 }
+    tags: [shop, events]
+    links:
+      - { url: https://example.com/docs, title: Shop handbook, x-kind: handbook }
+      - { url: https://example.com/more }
+    tagDefinitions:
+      - name: shop
+        description: Things of the shop.
+        links: [{ url: https://example.com/shop, title: About the shop }]
+        x-order: 1
+      - { name: Order events, description: What happens to orders. }
+      - { name: unused }
+    security:
+      - [{ scheme: sasl }]
+      - [{ scheme: oauth, scopes: [shop.read] }]
+      - [{ scheme: key }, { scheme: bearer }]
+      - []
+    x-audience: internal
+    x-bad.name: 1
+    formats:
+      asyncapi:
+        id: urn:example:shop-events
+        defaultContentType: application/json
+        bindings: { kafka: { ignored: true } }
+        add:
+          /info: { x-logo: { url: https://example.com/logo.png }, title: Another title }
+          /servers/shop-production:
+            protocolVersion: '3.6'
+            security: [{ $ref: '#/components/securitySchemes/sasl' }]
+            bindings: { kafka: { schemaRegistryUrl: https://registry.example.com } }
+          /components:
+            correlationIds: { trace: { location: $message.header#/traceId } }
+          /components/schemas/Item: { discriminator: name }
+          /channels/item-events: { servers: [{ $ref: '#/servers/shop-production' }] }
+          /nowhere: { x-lost: true }
+  partner-ws:
+    provider: partner
+    protocol: ws
+    version: '0.9'
+    license: { name: Partner license, url: https://example.com/license, x-terms: partner }
+  shop-http: { name: Shop API, provider: shop, protocol: https, version: '1' }
+deployments:
+  shop-production:
+    component: shop
+    environment: production
+    endpoints:
+      - { url: kafka://broker.example.com:9092, interface: shop-events }
+      - url: 'kafka-secure://{region}.broker.example.com:9093/cluster?tls=1'
+        interface: shop-events
+        variables:
+          region: { default: eu, enum: [eu, us], description: Where the data stays., x-zone: 1 }
+        x-endpoint: main
+      - { url: https://api.example.com/shop, interface: shop-http }
+  shop-production-copy:
+    component: shop
+    environment: production
+    endpoints: [{ url: kafka://broker.example.com:9092, interface: shop-events }]
+  shop.staging:
+    component: shop
+    endpoints:
+      - url: '{host}:9092'
+        interface: shop-events
+        variables: { host: { default: staging.example.com } }
+      - { url: kafka://staging.example.com:9092, interface: shop-events }
+  partner-production:
+    component: partner
+    environment: production
+    endpoints:
+      - { url: wss://ws.example.com/partner, interface: partner-ws }
+      - url: '{scheme}://ws.example.com'
+        interface: partner-ws
+        variables: { scheme: { default: wss, enum: [ws, wss] } }
+      - url: '{host}:8080'
+        interface: partner-ws
+        variables: { host: { default: ws.example.com } }
+securitySchemes:
+  sasl: { kind: scram-sha512, summary: SCRAM., description: With SHA-512. }
+  oauth:
+    kind: oauth2
+    x-provider: example
+    flows:
+      implicit: { authorizationUrl: https://auth.example.com/authorize, scopes: { shop.read: Read } }
+      clientCredentials:
+        tokenUrl: https://auth.example.com/token
+        refreshUrl: https://auth.example.com/refresh
+        scopes: { shop.read: Read, shop.write: Write }
+        x-flow: 1
+      password: { tokenUrl: https://auth.example.com/token, scopes: {} }
+      authorizationCode:
+        authorizationUrl: https://auth.example.com/authorize
+        tokenUrl: https://auth.example.com/token
+        scopes: {}
+      x-flows: 2
+  key: { kind: api-key, in: header, parameter: X-Api-Key }
+  user-key: { kind: api-key, in: user, name: Key as the user }
+  bearer: { kind: http, scheme: bearer, bearerFormat: JWT, description: A JSON Web Token. }
+  basic: { kind: http, scheme: basic, bearerFormat: JWT }
+  mtls: { kind: mutual-tls }
+  oidc:
+    kind: openid-connect
+    openIdConnectUrl: https://auth.example.com/.well-known/openid-configuration
+  user-password: { kind: user-password }
+  symmetric: { kind: symmetric-encryption }
+  asymmetric: { kind: asymmetric-encryption }
+  plain: { kind: plain }
+  scram: { kind: scram-sha256 }
+  kerberos: { kind: gssapi }
+types:
+  item:
+    description: A thing for sale.
+    links: [{ url: https://example.com/items, title: About items, x-bad.name: 1 }]
+    x-entity: item
+    fields:
+      - { name: id, scalar: uuid, required: true, readOnly: true }
+      - { name: name, scalar: string, required: true, minLength: 1 }
+      - { name: price, type: money, description: What it costs., deprecated: true }
+      - { name: kind, type: item-kind }
+      - { name: size, tuple: [{ scalar: int32 }, { scalar: int32 }], rest: { scalar: string } }
+      - { name: pair, tuple: [{ scalar: string }, { scalar: boolean }] }
+      - { name: tags, tuple: [{ scalar: string }], rest: true }
+      - { name: previous, type: money, nullable: true }
+    formats:
+      json-schema:
+        comment: Items are sold in the shop.
+        anchor: item
+        minProperties: 1
+        dependentRequired: { size: [pair], kind: [name] }
+        dependentSchemas:
+          size: { fields: [{ name: tags, list: { scalar: string }, required: true }] }
+  item-kind:
+    enum: [{ name: physical }, { name: digital, description: Downloaded., x-bad.name: 1 }]
+  money:
+    description: An amount of money.
+    fields:
+      - { name: amount, scalar: decimal, required: true }
+      - { name: currency, scalar: string, required: true, pattern: '^[A-Z]{3}$' }
+  price: { type: money, title: Price, summary: A price. }
+  special-item:
+    extends: [item]
+    additionalFields: false
+    fields: [{ name: discount, scalar: float64 }]
+  labelled-money:
+    extends: [money]
+    fields: [{ name: label, scalar: string }]
+  item-ref:
+    fields: [{ name: id, scalar: uuid, required: true }, { name: kind, scalar: string }]
+    formats:
+      json-schema:
+        unevaluatedProperties: false
+        dynamicAnchor: ref
+        contains: { scalar: string }
+        minContains: 1
+        contentSchema: { scalar: string }
+  event:
+    discriminator: kind
+    union:
+      - { type: item-ref, name: removed }
+      - { name: noted, fields: [{ name: kind, const: noted }, { name: note, scalar: string }] }
+  odd: { name: Odd name, scalar: string, x-bad.name: 1 }
+messages:
+  item-created:
+    title: Item created
+    summary: An item was added.
+    description: Sent after the item is **saved**.
+    payload: { type: item }
+    headers:
+      fields:
+        - { name: traceId, scalar: string, required: true }
+        - { name: sentAt, scalar: date-time }
+    key: { scalar: uuid, description: The id of the item. }
+    contentType: application/json
+    correlationId: { location: $message.header#/traceId, description: The trace., x-trace: 1 }
+    examples:
+      - name: book
+        summary: A book.
+        headers: { traceId: t-1 }
+        key: k-1
+        payload: { id: 0b8e1a8c-4a1e-4b7b-9d6f-2f0b6d7c9a10, name: Book }
+        x-sample: true
+      - { name: nothing, summary: Has neither headers nor a payload. }
+    tags: [shop, Order events, other]
+    links: [{ url: https://example.com/created }]
+    deprecated: true
+    x-message: created
+    formats:
+      asyncapi:
+        bindings: { kafka: { schemaIdLocation: payload, bindingVersion: 0.5.0 } }
+  item-removed:
+    name: ItemGone
+    payload: { type: event }
+    key: { scalar: string }
+    formats:
+      asyncapi:
+        bindings: { kafka: { key: { type: string, enum: [fixed] } } }
+  remove-item:
+    payload: { type: special-item }
+    correlationId: { location: body.id }
+  odd-message:
+    name: Odd message
+    payload: { type: odd }
+  priced:
+    payload: { type: price }
+    headers: { fields: [{ name: amount, type: labelled-money }] }
+  partner-note:
+    payload: { scalar: string }
+    key: { scalar: string }
+channels:
+  item-events:
+    title: Item events
+    summary: Items.
+    description: Every change of an item.
+    address: shop.items.{region}
+    parameters:
+      - name: region
+        enum: [eu, us]
+        default: eu
+        description: Where the item is sold.
+        examples: [eu]
+        location: $message.payload#/region
+        x-param: 1
+    messages: [item-created, item-removed, odd-message]
+    tags: [shop]
+    links: [{ url: https://example.com/events, title: Events }]
+    x-channel: items
+    formats:
+      asyncapi:
+        bindings: { kafka: { partitions: 3, replicas: 2 } }
+  item-commands:
+    address: shop.commands
+    messages: [remove-item, priced]
+  replies:
+    messages: [item-removed]
+  fixed-replies:
+    address: shop.replies
+    messages: [item-removed]
+  partner-feed:
+    address: /feed/{id}/{note.kind}
+    parameters: [{ name: id, location: body.id }, { name: note.kind }]
+    messages: [partner-note]
+operations:
+  publish-items:
+    interface: shop-events
+    action: send
+    title: Publish items
+    summary: Sends item events.
+    description: After **every** change.
+    channel: item-events
+    messages: [item-created, odd-message]
+    tags: [shop, events]
+    links: [{ url: https://example.com/publish, title: Publishing }]
+    x-op: 1
+    formats:
+      asyncapi:
+        bindings: { kafka: { groupId: { type: string } } }
+  consume-commands:
+    interface: shop-events
+    channel: item-commands
+    deprecated: true
+    examples: [{ name: one, input: {} }]
+    security:
+      - [{ scheme: key, scopes: [admin] }]
+      - [{ scheme: oauth, scopes: [] }]
+      - [{ scheme: oidc, scopes: [openid] }]
+    reply:
+      channel: replies
+      address: { location: $message.header#/replyTo, description: Where to reply., x-address: 1 }
+      messages: [item-removed]
+      x-reply: 1
+  reply-to-fixed:
+    interface: shop-events
+    channel: item-commands
+    messages: [remove-item]
+    security: []
+    reply:
+      channel: fixed-replies
+      address: { location: $message.header#/replyTo }
+  reply-anywhere:
+    interface: shop-events
+    channel: item-commands
+    security:
+      - [{ scheme: user-key }]
+      - [{ scheme: bearer }]
+      - [{ scheme: basic }]
+      - [{ scheme: mtls }]
+      - [{ scheme: user-password }]
+      - [{ scheme: symmetric }]
+      - [{ scheme: asymmetric }]
+      - [{ scheme: plain }]
+      - [{ scheme: scram }]
+      - [{ scheme: kerberos }]
+    reply:
+      address: { location: nowhere }
+      messages: [item-removed]
+  lookup-item:
+    interface: shop-events
+    input: { fields: [{ name: id, scalar: uuid }] }
+    bindings: { grpc: {} }
+  get-item:
+    interface: shop-http
+    input: { fields: [{ name: id, scalar: uuid, required: true }] }
+    output: { type: item }
+    bindings: { http: { method: get, path: '/items/{id}' } }
+  feed:
+    interface: partner-ws
+    action: send
+    channel: partner-feed
+models:
+  - namespace: admin
+    components:
+      console: { name: Console }
+    interfaces:
+      admin-events: { name: Admin events, provider: console, protocol: amqp, version: '1' }
+    deployments:
+      console-production:
+        component: console
+        endpoints: [{ url: 'amqps://audit@mq.example.com/admin', interface: admin-events }]
+    securitySchemes:
+      key: { kind: api-key, in: password }
+    types:
+      money: { fields: [{ name: cents, scalar: int64, required: true }] }
+    messages:
+      item-created: { payload: { type: admin/money } }
+    channels:
+      item-events: { address: admin.items, messages: [admin/item-created] }
+    operations:
+      audit:
+        interface: admin-events
+        channel: admin/item-events
+        security: [[{ scheme: admin/key }], [{ scheme: /key }]]
+      watch:
+        interface: admin-events
+        channel: /item-events
+        messages: [/item-created]

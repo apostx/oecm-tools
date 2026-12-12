@@ -107,6 +107,31 @@ const SUBSCHEMA_LISTS = new Set(['allOf', 'anyOf']);
 const SUBSCHEMA_MAPS = new Set(['patternProperties', 'dependentSchemas']);
 /** Members of the block that the writer does not write as keywords. */
 const NOT_KEYWORDS = new Set(['id', 'vocabulary', 'union']);
+/** Members of the block whose keywords JSON Schema draft-07 does not have. */
+const NOT_IN_DRAFT_07 = new Set([
+  'anchor',
+  'dynamicAnchor',
+  'dynamicRef',
+  'minContains',
+  'maxContains',
+  'unevaluatedItems',
+  'unevaluatedProperties',
+  'contentSchema',
+]);
+
+/** The names of AsyncAPI extensions: "x-", then letters, digits, "-" and "_". */
+const ASYNCAPI_EXTENSION = /^x-[A-Za-z0-9_-]+$/;
+
+/** Whether AsyncAPI allows the name of an extension; reports a name that it does not. */
+export function asyncapiExtension(key: string, report: Report, place: Place): boolean {
+  if (ASYNCAPI_EXTENSION.test(key)) return true;
+  report(
+    'export-invalid-name',
+    `AsyncAPI needs the names of extensions to have only letters, digits, "-" and "_" after "x-"; "${key}" is left out`,
+    place,
+  );
+  return false;
+}
 
 /** Lifecycles in which a type is written as deprecated. */
 const RETIRING = new Set(['deprecated', 'retired']);
@@ -143,6 +168,7 @@ const ORDER = [
   'multipleOf',
   'prefixItems',
   'items',
+  'additionalItems',
   'contains',
   'minContains',
   'maxContains',
@@ -159,6 +185,7 @@ const ORDER = [
   'maxProperties',
   'dependentRequired',
   'dependentSchemas',
+  'dependencies',
   'unevaluatedProperties',
   'allOf',
   'anyOf',
@@ -244,6 +271,11 @@ export interface SchemaOptions {
    * externalDocs from the first link, and xml from the openapi block.
    */
   openapi?: boolean;
+  /**
+   * Writes AsyncAPI Schema Objects: JSON Schema draft-07, with externalDocs from the first link.
+   * Keywords that draft-07 lacks are written as draft-07 has them, or reported and left out.
+   */
+  asyncapi?: boolean;
 }
 
 /** A field of an object, and where it is in the model. */
@@ -268,6 +300,7 @@ export class SchemaWriter {
   readonly #ref: (id: string) => string;
   readonly #report: Report;
   readonly #openapi: boolean;
+  readonly #draft07: boolean;
   /** The anchors written, as anchors of one file must differ. */
   readonly #anchors = new Set<string>();
 
@@ -281,6 +314,7 @@ export class SchemaWriter {
     this.#ref = ref;
     this.#report = report;
     this.#openapi = options.openapi === true;
+    this.#draft07 = options.asyncapi === true;
   }
 
   /**
@@ -352,7 +386,21 @@ export class SchemaWriter {
     if (!Object.hasOwn(schema, 'deprecated') && RETIRING.has(String(entity['lifecycle']))) {
       schema['deprecated'] = true;
     }
-    return ordered(schema);
+    return this.#finish(schema);
+  }
+
+  /**
+   * A schema with its keywords in order. Draft-07 ignores the other keywords of a schema that has
+   * $ref, so there the reference goes first in allOf.
+   */
+  #finish(schema: Json): Json {
+    const written = ordered(schema);
+    if (!this.#draft07 || !Object.hasOwn(written, '$ref') || Object.keys(written).length === 1) {
+      return written;
+    }
+    const { $ref, ...rest } = written;
+    const allOf = Array.isArray(rest['allOf']) ? rest['allOf'] : [];
+    return ordered({ ...rest, allOf: [{ $ref }, ...allOf] });
   }
 
   /** The schema of a type expression, a field or a variant. */
@@ -382,7 +430,7 @@ export class SchemaWriter {
         this.#union(value, place, schema, block);
         break;
       case 'enum':
-        this.#enum(value, schema);
+        this.#enum(value, place, schema);
         break;
       case 'const':
         schema['const'] = value['const'];
@@ -399,9 +447,7 @@ export class SchemaWriter {
     }
     const deprecated = value['deprecated'];
     if (deprecated !== undefined) schema['deprecated'] = deprecated !== false;
-    for (const [key, extension] of Object.entries(value)) {
-      if (key.startsWith('x-')) put(schema, key, extension);
-    }
+    this.#extensions(value, schema, place);
     if (Object.hasOwn(block, 'union') && kind !== 'union') {
       this.#report(
         'export-ignored-member',
@@ -410,14 +456,30 @@ export class SchemaWriter {
       );
     }
     this.#block(block, at(place, 'formats', BLOCK), schema);
-    if (this.#openapi) this.#openapiKeywords(value, kind, schema);
-    return ordered(schema);
+    if (this.#openapi || this.#draft07) this.#addedKeywords(value, kind, place, schema);
+    return this.#finish(schema);
   }
 
-  /** The keywords that OpenAPI adds to JSON Schema. */
-  #openapiKeywords(value: Json, kind: string | undefined, schema: Json): void {
+  /** Copies the extensions of a member of the model; AsyncAPI allows only some names. */
+  #extensions(value: Json, target: Json, place: Place): void {
+    for (const [key, extension] of Object.entries(value)) {
+      if (!key.startsWith('x-')) continue;
+      if (this.#draft07 && !asyncapiExtension(key, this.#report, at(place, key))) continue;
+      put(target, key, extension);
+    }
+  }
+
+  /** The keywords that OpenAPI, or AsyncAPI, adds to JSON Schema. */
+  #addedKeywords(value: Json, kind: string | undefined, place: Place, schema: Json): void {
     const link = record(Array.isArray(value['links']) ? value['links'][0] : undefined);
-    if (link) schema['externalDocs'] = externalDocs(link);
+    if (link) {
+      const docs: Json = { url: link['url'] };
+      if (typeof link['title'] === 'string') docs['description'] = link['title'];
+      this.#extensions(link, docs, at(place, 'links', 0));
+      schema['externalDocs'] = docs;
+    }
+    // The discriminator of AsyncAPI is the field of a type that others inherit, not of a union.
+    if (!this.#openapi) return;
     const xml = record(record(value['formats'])?.['openapi'])?.['xml'];
     if (xml !== undefined) schema['xml'] = xml;
     const discriminator = text(value['discriminator']);
@@ -478,8 +540,11 @@ export class SchemaWriter {
     schema['type'] = 'object';
     const extended = references(value['extends']);
     // A schema that forbids other members cannot be extended with allOf: the derived schema gets
-    // the fields of the types it extends instead.
-    const flatten = extended.some((id) => this.#closed(id, new Set()));
+    // the fields of the types it extends instead. So does one with additionalFields in draft-07,
+    // whose additionalProperties does not see the properties in allOf.
+    const flatten =
+      extended.some((id) => this.#closed(id, new Set())) ||
+      (this.#draft07 && extended.length > 0 && value['additionalFields'] !== undefined);
     const properties: Json = {};
     const required: string[] = [];
     const add = (field: Json, where: Place): void => {
@@ -547,15 +612,15 @@ export class SchemaWriter {
       const properties: Json = { ...record(written['properties']) };
       const property = record(properties[discriminator]) ?? {};
       if (!Object.hasOwn(property, 'const')) {
-        put(properties, discriminator, ordered({ ...property, const: name }));
+        put(properties, discriminator, this.#finish({ ...property, const: name }));
       }
       const required = Array.isArray(written['required']) ? [...written['required']] : [];
       if (!required.includes(discriminator)) required.push(discriminator);
-      return ordered({ ...written, properties, required });
+      return this.#finish({ ...written, properties, required });
     });
   }
 
-  #enum(value: Json, schema: Json): void {
+  #enum(value: Json, place: Place, schema: Json): void {
     const values = items(value['enum']);
     const json = values.map((item) =>
       Object.hasOwn(item, 'value') ? item['value'] : item['name'],
@@ -578,22 +643,21 @@ export class SchemaWriter {
       if (json[index] !== item['name']) constant['title'] = item['name'];
       if (Object.hasOwn(item, 'description')) constant['description'] = item['description'];
       if (item['deprecated'] !== undefined) constant['deprecated'] = item['deprecated'] !== false;
-      for (const [key, extension] of Object.entries(item)) {
-        if (key.startsWith('x-')) put(constant, key, extension);
-      }
+      this.#extensions(item, constant, at(place, 'enum', index));
       return ordered(constant);
     });
   }
 
   #tuple(value: Json, place: Place, schema: Json): void {
     schema['type'] = 'array';
-    schema['prefixItems'] = items(value['tuple']).map((item, index) =>
+    // Draft-07 has the items of a tuple in items, and those after them in additionalItems.
+    const [first, after] = this.#draft07 ? ['items', 'additionalItems'] : ['prefixItems', 'items'];
+    schema[first] = items(value['tuple']).map((item, index) =>
       this.expression(item, at(place, 'tuple', index)),
     );
     const rest = value['rest'];
-    if (rest === undefined || rest === false) schema['items'] = false;
-    else if (rest !== true)
-      schema['items'] = this.expression(record(rest) ?? {}, at(place, 'rest'));
+    if (rest === undefined || rest === false) schema[after] = false;
+    else if (rest !== true) schema[after] = this.expression(record(rest) ?? {}, at(place, 'rest'));
     this.#copy(value, schema, ITEM_CONSTRAINTS);
   }
 
@@ -602,6 +666,18 @@ export class SchemaWriter {
     for (const [member, value] of Object.entries(block)) {
       if (NOT_KEYWORDS.has(member)) continue;
       const keyword = RENAMED[member] ?? member;
+      if (this.#draft07 && NOT_IN_DRAFT_07.has(member)) {
+        this.#report(
+          'export-left-out',
+          `AsyncAPI schemas are JSON Schema draft-07, which has no "${keyword}"; it is left out`,
+          at(place, member),
+        );
+        continue;
+      }
+      if (this.#draft07 && (member === 'dependentRequired' || member === 'dependentSchemas')) {
+        this.#dependencies(schema, member, value, at(place, member));
+        continue;
+      }
       if (keyword === '$anchor' || keyword === '$dynamicAnchor') {
         const anchor = String(value);
         if (this.#anchors.has(anchor)) {
@@ -616,6 +692,22 @@ export class SchemaWriter {
       }
       this.#merge(schema, keyword, this.#keyword(member, value, at(place, member)), place, member);
     }
+  }
+
+  /** Writes dependentRequired or dependentSchemas as the dependencies of draft-07. */
+  #dependencies(schema: Json, member: string, value: unknown, place: Place): void {
+    const dependencies: Json = { ...record(schema['dependencies']) };
+    for (const [key, item] of Object.entries(record(value) ?? {})) {
+      const written =
+        member === 'dependentRequired' ? item : this.expression(record(item) ?? {}, at(place, key));
+      const earlier = dependencies[key];
+      // A property with both: the properties it needs, and the schema.
+      if (earlier === undefined) put(dependencies, key, written);
+      else if (Array.isArray(earlier))
+        put(dependencies, key, this.#finish({ required: earlier, allOf: [written] }));
+      else put(dependencies, key, this.#finish({ required: written, allOf: [earlier] }));
+    }
+    schema['dependencies'] = dependencies;
   }
 
   #keyword(member: string, value: unknown, place: Place): unknown {
@@ -783,6 +875,41 @@ export function definitionKeys(view: View, ids: Iterable<string>): Map<string, s
       const pkg = view.contractPackage(target);
       keys.set(target, targets.length === 1 || pkg === undefined ? name : `${pkg}.${name}`);
     }
+  }
+  return keys;
+}
+
+const COMPONENT_KEY = /^[a-zA-Z0-9.\-_]+$/;
+
+/**
+ * Keys of components in OpenAPI and AsyncAPI, which allow only letters, digits, ".", "-" and "_":
+ * the other characters of the keys that entities want are written as "_", numbered where two
+ * would be the same. `what` names the components, such as "schemas".
+ */
+export function componentKeys(
+  wanted: Map<string, string>,
+  report: Report,
+  format: string,
+  what: string,
+): Map<string, string> {
+  const entries = [...wanted].sort(([a], [b]) => compare(a, b));
+  const used = new Set(entries.map(([, key]) => key).filter((key) => COMPONENT_KEY.test(key)));
+  const keys = new Map<string, string>();
+  for (const [id, key] of entries) {
+    if (COMPONENT_KEY.test(key)) {
+      keys.set(id, key);
+      continue;
+    }
+    const base = key.replace(/[^a-zA-Z0-9.\-_]/g, '_');
+    let fixed = base;
+    for (let number = 2; used.has(fixed); number++) fixed = `${base}_${number}`;
+    used.add(fixed);
+    report(
+      'export-invalid-name',
+      `${format} needs the names of ${what} to have only letters, digits, ".", "-" and "_"; "${key}" is written as "${fixed}"`,
+      { id, tokens: ['name'] },
+    );
+    keys.set(id, fixed);
   }
   return keys;
 }

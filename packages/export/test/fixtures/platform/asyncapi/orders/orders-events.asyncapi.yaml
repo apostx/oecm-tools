@@ -1,0 +1,137 @@
+asyncapi: 3.0.0
+info:
+  title: Order events
+  version: v1
+servers:
+  orders-api-production:
+    host: kafka.example.com:9092
+    protocol: kafka
+    title: Production
+channels:
+  order-events:
+    address: orders.events
+    messages:
+      OrderPlaced:
+        $ref: "#/components/messages/OrderPlaced"
+      OrderShipped:
+        $ref: "#/components/messages/OrderShipped"
+    summary: What happens to orders.
+operations:
+  publishOrderEvents:
+    action: send
+    channel:
+      $ref: "#/channels/order-events"
+    summary: Publishes what happens to orders.
+components:
+  schemas:
+    Money:
+      title: Money
+      description: An amount of money in a currency.
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+          examples:
+            - EUR
+      required:
+        - amount
+        - currency
+    Order:
+      title: Order
+      description: An order of a customer.
+      type: object
+      properties:
+        id:
+          readOnly: true
+          type: string
+          format: uuid
+        status:
+          $ref: "#/components/schemas/OrderStatus"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderItem"
+          minItems: 1
+        total:
+          readOnly: true
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        placedAt:
+          readOnly: true
+          type: string
+          format: date-time
+      required:
+        - id
+        - status
+        - items
+        - total
+        - placedAt
+    OrderItem:
+      title: OrderItem
+      description: A product in an order, and how many of it.
+      type: object
+      properties:
+        sku:
+          type: string
+          pattern: ^[A-Z0-9-]+$
+        quantity:
+          type: integer
+          format: int32
+          minimum: 1
+        price:
+          readOnly: true
+          allOf:
+            - $ref: "#/components/schemas/Money"
+      required:
+        - sku
+        - quantity
+        - price
+    OrderStatus:
+      title: OrderStatus
+      description: Where an order is.
+      type: string
+      oneOf:
+        - description: Placed, not paid yet.
+          const: placed
+        - const: paid
+        - const: shipped
+        - const: cancelled
+  messages:
+    OrderPlaced:
+      payload:
+        $ref: "#/components/schemas/Order"
+      contentType: application/json
+      name: OrderPlaced
+      summary: An order was placed.
+      bindings:
+        kafka:
+          key:
+            description: The id of the order.
+            type: string
+            format: uuid
+    OrderShipped:
+      payload:
+        type: object
+        properties:
+          orderId:
+            type: string
+            format: uuid
+          shippedAt:
+            type: string
+            format: date-time
+        required:
+          - orderId
+          - shippedAt
+      contentType: application/json
+      name: OrderShipped
+      summary: An order was shipped.
+      bindings:
+        kafka:
+          key:
+            description: The id of the order.
+            type: string
+            format: uuid

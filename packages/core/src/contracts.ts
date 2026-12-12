@@ -243,11 +243,24 @@ class ContractRules {
           }
           break;
         }
-        case 'message':
+        case 'message': {
           for (const member of ['payload', 'headers', 'key']) {
             this.#expressions(entity.value[member], [...base, member]);
           }
+          // Headers are names with values: an object, or a map.
+          const at = [...base, 'headers'];
+          const headers = this.#shape(entity.value['headers'], at, new Set());
+          const what =
+            headers?.kind === 'union' ? 'a union' : headers?.kind === 'other' && headers.what;
+          if (what && what !== 'a map') {
+            this.#context.report(
+              'invalid-value',
+              `the headers of a message are an object or a map, not ${what}`,
+              at,
+            );
+          }
           break;
+        }
         case 'channel':
           this.#channel(entity.value, base);
           break;

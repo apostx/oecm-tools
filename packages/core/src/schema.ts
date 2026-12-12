@@ -9,6 +9,7 @@ export const SPEC_VERSION = '0.1';
 
 const SCHEMA_FILES = [
   'core.schema.json',
+  'formats/asyncapi.schema.json',
   'formats/backstage.schema.json',
   'formats/calm.schema.json',
   'formats/json-schema.schema.json',

@@ -706,6 +706,12 @@ operations:
         parameters: { id: { in: query } }
         body: doc
         responses: [{ status: 200, body: data, headers: { etag: ETag } }]
+messages:
+  scalar: { headers: { scalar: string } }
+  named: { headers: { type: word } }
+  either: { headers: { union: [{ fields: [] }, { map: {} }] } }
+  map: { headers: { map: { scalar: string } } }
+  object: { headers: { type: a } }
 `),
     });
     expect(messages(result)).toEqual([
@@ -726,6 +732,27 @@ operations:
       'invalid-value: "id" is in braces in the path, so it is a path parameter: "in" is "path"',
       'invalid-value: the body is field "doc", so field "note" is a parameter, which "parameters" does not have',
       'invalid-value: the body is field "data", so field "extra" of the output is a header, which "headers" does not have',
+      'invalid-value: the headers of a message are an object or a map, not the string scalar',
+      'invalid-value: the headers of a message are an object or a map, not the int32 scalar',
+      'invalid-value: the headers of a message are an object or a map, not a union',
+    ]);
+  });
+
+  it('allows each OAuth flow only the URLs that it uses', async () => {
+    const result = await check({
+      'oecm.yaml': model(`securitySchemes:
+  oauth:
+    kind: oauth2
+    flows:
+      implicit: { authorizationUrl: 'https://example.com/auth', tokenUrl: 'https://example.com/token', scopes: {} }
+      password: { authorizationUrl: 'https://example.com/auth', tokenUrl: 'https://example.com/token', scopes: {} }
+      clientCredentials: { authorizationUrl: 'https://example.com/auth', tokenUrl: 'https://example.com/token', scopes: {} }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'unknown-member: "tokenUrl" is not a member of "implicit"',
+      'unknown-member: "authorizationUrl" is not a member of "password"',
+      'unknown-member: "authorizationUrl" is not a member of "clientCredentials"',
     ]);
   });
 

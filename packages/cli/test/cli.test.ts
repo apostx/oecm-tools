@@ -219,9 +219,11 @@ describe('oecm export', () => {
 
   it('needs a known format', async () => {
     expect(await oecm('export', example)).toBe(EXIT_USAGE);
-    expect(err).toContain('oecm: export needs --format: backstage');
+    expect(err).toContain('oecm: export needs --format: asyncapi, backstage');
     expect(await oecm('export', example, '--format', 'visio')).toBe(EXIT_USAGE);
-    expect(err).toContain('oecm: there is no export format "visio"; the formats are backstage');
+    expect(err).toContain(
+      'oecm: there is no export format "visio"; the formats are asyncapi, backstage',
+    );
   });
 });
 
