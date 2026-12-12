@@ -756,6 +756,42 @@ messages:
     ]);
   });
 
+  it('checks the extensions of protobuf blocks as fields', async () => {
+    const result = await check({
+      'oecm.yaml': model(`formats:
+  protobuf:
+    files:
+      acme.options.v1:
+        extend:
+          - extendee: google.protobuf.MessageOptions
+            fields:
+              - { name: size, scalar: int32, minLength: 1, formats: { protobuf: { number: 50000 } } }
+types:
+  item:
+    package: acme.options.v1
+    fields: [{ name: id, scalar: string }]
+    formats:
+      protobuf:
+        extend:
+          - extendee: google.protobuf.FieldOptions
+            fields:
+              - name: rule
+                fields: [{ name: a, scalar: string }, { name: a, scalar: string, maximum: 3 }]
+                formats: { protobuf: { number: 50001 } }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'invalid-value: "minLength" applies only to the string and bytes scalars, not to the int32 scalar',
+      'duplicate-name: another field of the object is named "a"',
+      'invalid-value: "maximum" applies only to numeric scalars, not to the string scalar',
+    ]);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.path)).toEqual([
+      '/formats/protobuf/files/acme.options.v1/extend/0/fields/0/minLength',
+      '/types/item/formats/protobuf/extend/0/fields/0/fields/1/name',
+      '/types/item/formats/protobuf/extend/0/fields/0/fields/1/maximum',
+    ]);
+  });
+
   it('skips names in types that a partial model does not have', async () => {
     const result = await check(
       {

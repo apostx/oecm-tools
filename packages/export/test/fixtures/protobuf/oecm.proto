@@ -1,0 +1,9 @@
+syntax = "proto3";
+
+option java_outer_classname = "OecmProto";
+
+// A remark.
+message Note {
+  string text = 1;
+  optional string author = 2;
+}

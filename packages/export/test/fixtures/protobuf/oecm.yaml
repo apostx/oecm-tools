@@ -1,0 +1,363 @@
+# Every construct of the Protocol Buffers export, and the cases it reports.
+oecm: '0.1'
+name: Protocol Buffers constructs
+components:
+  shop: { name: Shop }
+formats:
+  protobuf:
+    files:
+      acme.shop.v1:
+        options:
+          java_package: com.example.shop.v1
+          java_multiple_files: true
+          optimize_for: CODE_SIZE
+          go_package: example.com/shop/v1;shopv1
+          (acme.options.v1.owner): '"shop-team"'
+        imports: [{ path: google/protobuf/any.proto, modifier: public }]
+      acme.options.v1:
+        path: acme/options/options.proto
+        options: { java_package: com.example.options }
+        extend:
+          - extendee: google.protobuf.FileOptions
+            fields:
+              - { name: owner, scalar: string, formats: { protobuf: { number: 50000 } } }
+          - extendee: google.protobuf.MessageOptions
+            fields:
+              - name: table
+                scalar: string
+                description: The table that stores the message.
+                formats: { protobuf: { number: 50001 } }
+          - extendee: google.protobuf.FieldOptions
+            fields:
+              - name: sensitive
+                scalar: boolean
+                formats:
+                  protobuf:
+                    number: 50002
+                    options: { retention: RETENTION_RUNTIME, targets: [TARGET_TYPE_FIELD] }
+              - name: labels
+                list: { scalar: string }
+                formats: { protobuf: { number: 50003 } }
+              - { name: no-number, scalar: string }
+          - extendee: .google.protobuf.EnumValueOptions
+            fields:
+              - { name: label, scalar: string, formats: { protobuf: { number: 50004 } } }
+          - extendee: google.protobuf.MethodOptions
+            fields:
+              - { name: http, type: http-rule, formats: { protobuf: { number: 50005 } } }
+          - extendee: google.protobuf.ServiceOptions
+            fields:
+              - { name: audience, scalar: string, formats: { protobuf: { number: 50006 } } }
+          - extendee: google.protobuf.OneofOptions
+            fields:
+              - { name: choice, scalar: string, formats: { protobuf: { number: 50007 } } }
+          - extendee: google.protobuf.EnumOptions
+            fields:
+              - { name: closed, scalar: boolean, formats: { protobuf: { number: 50008 } } }
+              - { name: again, scalar: boolean, formats: { protobuf: { number: 50008 } } }
+      '':
+        options: { java_outer_classname: OecmProto }
+types:
+  http-rule:
+    package: acme.options.v1
+    summary: How a method is called over HTTP.
+    fields:
+      - { name: get, scalar: string }
+      - { name: post, scalar: string }
+      - { name: body, scalar: string }
+  money:
+    package: acme.common.v1
+    summary: An amount of money in a currency.
+    fields:
+      - { name: amount, scalar: decimal, required: true }
+      - { name: currency, scalar: string, required: true }
+  entity:
+    package: acme.shop.v1
+    summary: Something with an identifier.
+    fields:
+      - { name: id, scalar: uuid, required: true }
+  item:
+    package: acme.shop.v1
+    title: Item
+    summary: A thing the shop sells.
+    description: |-
+      Items are listed in the catalogue.
+
+      Each has a SKU.
+    extends: [entity]
+    formats:
+      protobuf:
+        reserved: [2, { from: 9, to: 11 }, { from: 1000, to: max }, { from: 0, to: 1 }]
+        reservedNames: [legacy_code]
+        options:
+          (acme.options.v1.table): '"items"'
+          no_standard_descriptor_accessor: false
+          idempotency_level: IDEMPOTENT
+        extend:
+          - extendee: google.protobuf.FieldOptions
+            fields:
+              - name: searchable
+                scalar: boolean
+                description: Whether the field is indexed for search.
+                formats: { protobuf: { number: 50100 } }
+    fields:
+      - name: name
+        scalar: string
+        required: true
+        title: Name
+        description: What the item is called.
+        formats: { protobuf: { options: { (searchable): true } } }
+      - name: sku
+        scalar: string
+        required: true
+        formats:
+          protobuf:
+            number: 5
+            options: { (acme.options.v1.sensitive): true, debug_redact: true }
+      - { name: price, type: money }
+      - name: tags
+        list: { scalar: string }
+        formats:
+          protobuf: { options: { (acme.options.v1.labels): ['"catalogue"', '"search"'] } }
+      - name: ratings
+        list: { scalar: int32 }
+        formats: { protobuf: { options: { packed: true } } }
+      - { name: attributes, map: { scalar: string } }
+      - { name: stock, map: { scalar: int64 }, keys: { scalar: int32 } }
+      - { name: kind, type: item-kind, required: true }
+      - { name: size, type: size }
+      - name: dimensions
+        fields:
+          - { name: width, scalar: float64, required: true }
+          - { name: height, scalar: float64, required: true }
+      - name: color
+        enum: [{ name: COLOR_UNSPECIFIED }, { name: COLOR_RED }, { name: COLOR_BLUE }]
+      - { name: grid, list: { list: { scalar: int32 } } }
+      - { name: variants, map: { list: { type: money } } }
+      - name: discontinued_at
+        scalar: date-time
+        nullable: true
+        deprecated: Use availability.
+      - name: availability
+        union:
+          - { name: in_stock, scalar: int32 }
+          - { name: back_order, scalar: date }
+          - { type: money }
+        formats: { protobuf: { options: { (acme.options.v1.choice): '"stock"' } } }
+      - { name: id-code, scalar: string, required: true }
+      - name: big
+        scalar: int64
+        formats: { protobuf: { options: { jstype: JS_STRING } } }
+      - { name: wide, scalar: uint64, formats: { protobuf: { type: fixed64 } } }
+      - name: label
+        scalar: string
+        formats: { protobuf: { type: google.protobuf.StringValue } }
+      - { name: extra, formats: { protobuf: { jsonName: extraData } } }
+      - name: deltas
+        list: { scalar: int32, formats: { protobuf: { type: sint32 } } }
+      - { name: taxonomy, type: tree }
+      - { name: shape, type: shape }
+      - { name: since, type: timestamp-ms }
+  item-kind:
+    package: acme.shop.v1
+    summary: What kind of thing an item is.
+    formats:
+      protobuf:
+        reserved: [{ from: 10, to: 20 }]
+        reservedNames: [KIND_SERVICE]
+        options: { (acme.options.v1.closed): true }
+    enum:
+      - { name: KIND_UNSPECIFIED }
+      - { name: KIND_PHYSICAL, description: Shipped to the customer. }
+      - name: KIND_DIGITAL
+        formats:
+          protobuf:
+            number: 5
+            options: { (acme.options.v1.label): '"Digital"', debug_redact: true }
+      - { name: KIND_DOWNLOAD, formats: { protobuf: { number: 5 } } }
+      - { name: KIND_GIFT, deprecated: true }
+  priority:
+    package: acme.shop.v1
+    lifecycle: deprecated
+    enum:
+      - { name: PRIORITY_LOW, formats: { protobuf: { number: 1 } } }
+      - { name: PRIORITY_HIGH }
+  payment:
+    package: acme.shop.v1
+    summary: How an order is paid.
+    union:
+      - name: card
+        description: Paid by card.
+        fields: [{ name: number, scalar: string, required: true }]
+      - { name: voucher, scalar: string }
+      - { type: money }
+      - { list: { scalar: string } }
+  order:
+    package: acme.shop.v1
+    summary: An order of a customer.
+    fields:
+      - { name: id, scalar: uuid, required: true }
+      - { name: lines, list: { type: order-line }, required: true }
+      - { name: status, type: order-status, required: true }
+      - { name: payment, type: payment }
+      - { name: placedAt, scalar: date-time, required: true }
+      - { name: coupon, scalar: string, required: true, nullable: true }
+      - { name: notes, map: { type: note } }
+      - { name: priority, type: priority }
+  order-line:
+    package: acme.shop.v1
+    summary: An item of an order, and how many of it.
+    formats: { protobuf: { parent: order } }
+    fields:
+      - { name: item, type: item, required: true }
+      - { name: quantity, scalar: uint32, required: true }
+  order-status:
+    package: acme.shop.v1
+    formats: { protobuf: { parent: order } }
+    enum: [{ name: STATUS_PLACED }, { name: STATUS_PAID }]
+  scalars:
+    package: acme.shop.v1
+    summary: A field of each scalar, and of the other kinds that protobuf writes as one type.
+    fields:
+      - { name: a_boolean, scalar: boolean, required: true }
+      - { name: a_string, scalar: string, required: true }
+      - { name: a_bytes, scalar: bytes, required: true }
+      - { name: an_integer, scalar: integer, required: true }
+      - { name: an_int8, scalar: int8, required: true }
+      - { name: an_int16, scalar: int16, required: true }
+      - { name: an_int32, scalar: int32, required: true }
+      - { name: an_int64, scalar: int64, required: true }
+      - { name: a_uint8, scalar: uint8, required: true }
+      - { name: a_uint16, scalar: uint16, required: true }
+      - { name: a_uint32, scalar: uint32, required: true }
+      - { name: a_uint64, scalar: uint64, required: true }
+      - { name: a_number, scalar: number, required: true }
+      - { name: a_float32, scalar: float32, required: true }
+      - { name: a_float64, scalar: float64, required: true }
+      - { name: a_decimal, scalar: decimal, required: true }
+      - { name: a_date, scalar: date, required: true }
+      - { name: a_time, scalar: time, required: true }
+      - { name: a_date_time, scalar: date-time, required: true }
+      - { name: a_duration, scalar: duration, required: true }
+      - { name: a_uuid, scalar: uuid, required: true }
+      - { name: a_null, scalar: 'null', required: true }
+      - { name: a_const_string, const: fixed, required: true }
+      - { name: a_const_integer, const: 1, required: true }
+      - { name: a_const_number, const: 1.5, required: true }
+      - { name: a_const_boolean, const: true, required: true }
+      - { name: a_const_null, const: null, required: true }
+      - { name: a_const_object, const: { a: 1 }, required: true }
+      - { name: a_const_list, const: [1], required: true }
+      - { name: a_tuple, tuple: [{ scalar: string }, { scalar: int32 }], required: true }
+      - { name: anything, required: true }
+  size:
+    summary: A size, in centimetres.
+    scalar: int32
+    minimum: 0
+    formats: { protobuf: { reserved: [1] } }
+  tree:
+    summary: Categories, each with the categories in it.
+    map: { type: tree }
+  shape:
+    formats: { protobuf: { type: google.protobuf.Struct, import: google/protobuf/struct.proto } }
+    fields: [{ name: kind, scalar: string }]
+  timestamp-ms:
+    scalar: int64
+    formats: { protobuf: { type: google.protobuf.Timestamp, parent: order } }
+  note:
+    summary: A remark.
+    fields:
+      - { name: text, scalar: string, required: true }
+      - { name: author, scalar: string }
+messages:
+  item-added:
+    summary: An item was added to the catalogue.
+    payload: { type: item }
+    formats: { protobuf: { options: { (acme.options.v1.table): '"added"' } } }
+models:
+  - namespace: shop-admin
+    components:
+      console: { name: Console }
+    types:
+      audit-entry:
+        summary: Who did what, when.
+        fields:
+          - { name: at, scalar: date-time, required: true }
+          - { name: actor, scalar: string, required: true }
+    messages:
+      item-removed:
+        title: Item removed
+        summary: An item was removed from the catalogue.
+        deprecated: true
+        payload:
+          fields:
+            - { name: sku, scalar: string, required: true }
+            - { name: reason, scalar: string }
+        formats:
+          protobuf:
+            reserved: [{ from: 2, to: 3 }]
+            reservedNames: [cause]
+            options: { (acme.options.v1.table): '"removals"' }
+      price-changed:
+        summary: The price of an item changed.
+        payload:
+          union:
+            - { name: increase, type: money }
+            - { name: decrease, type: money }
+      heartbeat:
+        payload: { scalar: date-time, description: When the console was last seen. }
+      audit:
+        payload: { type: audit-entry }
+    interfaces:
+      admin:
+        name: Admin API
+        summary: Manages the catalogue.
+        provider: console
+        lifecycle: deprecated
+        formats:
+          protobuf:
+            service: CatalogueAdmin
+            options: { (acme.options.v1.audience): '"staff"' }
+      reports:
+        name: Reports
+        provider: console
+        formats: { protobuf: { service: Unused } }
+    operations:
+      remove-item:
+        interface: admin
+        title: Remove an item
+        summary: Removes an item from the catalogue.
+        input:
+          description: The item to remove.
+          fields: [{ name: sku, scalar: string, required: true }]
+        output: { type: audit-entry }
+        bindings: { grpc: {} }
+        formats:
+          protobuf:
+            options:
+              idempotency_level: IDEMPOTENT
+              (acme.options.v1.http): '{ post: "/v1/items:remove" body: "*" }'
+      watch-items:
+        interface: admin
+        output: { type: item }
+        streaming: output
+        bindings: { grpc: {} }
+      import-items:
+        interface: admin
+        deprecated: true
+        input: { type: item }
+        output: { scalar: int32, description: How many items were imported. }
+        streaming: both
+        bindings: { grpc: {} }
+      ping:
+        interface: admin
+        bindings: { grpc: {} }
+        formats: { protobuf: { options: { (acme.options.v1.http): 'get: "/ping"' } } }
+      announce:
+        interface: admin
+        action: send
+        bindings: { grpc: {} }
+      daily-report:
+        interface: reports
+        output: { scalar: string }
+        formats: { protobuf: { options: { idempotency_level: NO_SIDE_EFFECTS } } }

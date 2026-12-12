@@ -1,0 +1,199 @@
+syntax = "proto3";
+
+package acme.shop.v1;
+
+import "acme/common/v1/v1.proto";
+import "acme/options/options.proto";
+import public "google/protobuf/any.proto";
+import "google/protobuf/descriptor.proto";
+import "google/protobuf/duration.proto";
+import "google/protobuf/struct.proto";
+import "google/protobuf/timestamp.proto";
+import "google/protobuf/wrappers.proto";
+import "oecm.proto";
+
+option (acme.options.v1.owner) = "shop-team";
+option go_package = "example.com/shop/v1;shopv1";
+option java_multiple_files = true;
+option java_package = "com.example.shop.v1";
+option optimize_for = CODE_SIZE;
+
+// Something with an identifier.
+message Entity {
+  string id = 1;
+}
+
+// Item
+//
+// A thing the shop sells.
+//
+// Items are listed in the catalogue.
+//
+// Each has a SKU.
+message Item {
+  option (acme.options.v1.table) = "items";
+  option no_standard_descriptor_accessor = false;
+
+  reserved 2, 9 to 11, 1000 to max;
+  reserved "legacy_code";
+
+  string id = 1;
+  // Name
+  //
+  // What the item is called.
+  string name = 3 [(searchable) = true];
+  string sku = 5 [(acme.options.v1.sensitive) = true, debug_redact = true];
+  optional acme.common.v1.Money price = 6;
+  repeated string tags = 7 [(acme.options.v1.labels) = "catalogue", (acme.options.v1.labels) = "search"];
+  repeated int32 ratings = 8 [packed = true];
+  map<string, string> attributes = 12;
+  map<int32, int64> stock = 13;
+  ItemKind kind = 14;
+  optional int32 size = 15;
+  optional Dimensions dimensions = 16;
+  optional Color color = 17;
+  repeated Grid grid = 18;
+  map<string, Variants> variants = 19;
+  optional google.protobuf.Timestamp discontinued_at = 20 [deprecated = true];
+  oneof availability {
+    option (acme.options.v1.choice) = "stock";
+
+    int32 in_stock = 21;
+    string back_order = 22;
+    acme.common.v1.Money Money = 23;
+  }
+  string id_code = 24 [json_name = "id-code"];
+  optional int64 big = 25 [jstype = JS_STRING];
+  optional fixed64 wide = 26;
+  optional google.protobuf.StringValue label = 27;
+  optional google.protobuf.Value extra = 28 [json_name = "extraData"];
+  repeated sint32 deltas = 29;
+  map<string, google.protobuf.Value> taxonomy = 30;
+  optional google.protobuf.Struct shape = 31;
+  optional google.protobuf.Timestamp since = 32;
+
+  message Dimensions {
+    double width = 1;
+    double height = 2;
+  }
+
+  enum Color {
+    COLOR_UNSPECIFIED = 0;
+    COLOR_RED = 1;
+    COLOR_BLUE = 2;
+  }
+
+  message Grid {
+    repeated int32 value = 1;
+  }
+
+  message Variants {
+    repeated acme.common.v1.Money value = 1;
+  }
+
+  extend google.protobuf.FieldOptions {
+    // Whether the field is indexed for search.
+    optional bool searchable = 50100;
+  }
+}
+
+// What kind of thing an item is.
+enum ItemKind {
+  option allow_alias = true;
+  option (acme.options.v1.closed) = true;
+
+  reserved 10 to 20;
+  reserved "KIND_SERVICE";
+
+  KIND_UNSPECIFIED = 0;
+  // Shipped to the customer.
+  KIND_PHYSICAL = 1;
+  KIND_DIGITAL = 5 [(acme.options.v1.label) = "Digital", debug_redact = true];
+  KIND_DOWNLOAD = 5;
+  KIND_GIFT = 6 [deprecated = true];
+}
+
+// An order of a customer.
+message Order {
+  string id = 1;
+  repeated OrderLine lines = 2;
+  OrderStatus status = 3;
+  optional Payment payment = 4;
+  google.protobuf.Timestamp placedAt = 5;
+  optional string coupon = 6;
+  map<string, Note> notes = 7;
+  optional Priority priority = 8;
+
+  // An item of an order, and how many of it.
+  message OrderLine {
+    Item item = 1;
+    uint32 quantity = 2;
+  }
+
+  enum OrderStatus {
+    STATUS_PLACED = 0;
+    STATUS_PAID = 1;
+  }
+}
+
+// How an order is paid.
+message Payment {
+  oneof value {
+    // Paid by card.
+    Card card = 1;
+    string voucher = 2;
+    acme.common.v1.Money Money = 3;
+    Value4 value_4 = 4;
+  }
+
+  message Card {
+    string number = 1;
+  }
+
+  message Value4 {
+    repeated string value = 1;
+  }
+}
+
+enum Priority {
+  option deprecated = true;
+
+  PRIORITY_UNSPECIFIED = 0;
+  PRIORITY_LOW = 1;
+  PRIORITY_HIGH = 2;
+}
+
+// A field of each scalar, and of the other kinds that protobuf writes as one type.
+message Scalars {
+  bool a_boolean = 1;
+  string a_string = 2;
+  bytes a_bytes = 3;
+  int64 an_integer = 4;
+  int32 an_int8 = 5;
+  int32 an_int16 = 6;
+  int32 an_int32 = 7;
+  int64 an_int64 = 8;
+  uint32 a_uint8 = 9;
+  uint32 a_uint16 = 10;
+  uint32 a_uint32 = 11;
+  uint64 a_uint64 = 12;
+  double a_number = 13;
+  float a_float32 = 14;
+  double a_float64 = 15;
+  string a_decimal = 16;
+  string a_date = 17;
+  string a_time = 18;
+  google.protobuf.Timestamp a_date_time = 19;
+  google.protobuf.Duration a_duration = 20;
+  string a_uuid = 21;
+  google.protobuf.NullValue a_null = 22;
+  string a_const_string = 23;
+  int64 a_const_integer = 24;
+  double a_const_number = 25;
+  bool a_const_boolean = 26;
+  google.protobuf.NullValue a_const_null = 27;
+  google.protobuf.Struct a_const_object = 28;
+  google.protobuf.ListValue a_const_list = 29;
+  google.protobuf.ListValue a_tuple = 30;
+  google.protobuf.Value anything = 31;
+}

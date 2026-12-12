@@ -15,6 +15,8 @@
   "devDependencies": {
     "@asyncapi/parser": "^3.6.6",
     "@backstage/catalog-model": "^1.10.3",
+    "@bufbuild/buf": "^1.76.0",
+    "@bufbuild/protobuf": "^2.17.0",
     "@dbml/core": "13.1.1",
     "@finos/calm-schema": "1.3.0",
     "@seriousme/openapi-schema-validator": "^2.12.0",

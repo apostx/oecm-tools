@@ -8,6 +8,8 @@ import { formatPointer, parsePointer } from './pointer.ts';
 import type { Entity } from './validate.ts';
 
 export interface RuleContext {
+  /** The resolved root model. */
+  root: unknown;
   /** Entities by qualified identifier, in document order. */
   entities: ReadonlyMap<string, Entity>;
   /** The entity that the reference at a JSON Pointer names; undefined when it names none. */

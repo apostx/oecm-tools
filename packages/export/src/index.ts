@@ -7,6 +7,7 @@ import { calm } from './calm.ts';
 import { dbml } from './dbml.ts';
 import { jsonSchema } from './json-schema.ts';
 import { openapi } from './openapi.ts';
+import { protobuf } from './protobuf.ts';
 import { structurizr } from './structurizr.ts';
 
 export interface ExportFile {
@@ -38,7 +39,8 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   dbml,
   'json-schema': jsonSchema,
   openapi,
+  protobuf,
   structurizr,
 };
 
-export { asyncapi, backstage, calm, dbml, jsonSchema, openapi, structurizr };
+export { asyncapi, backstage, calm, dbml, jsonSchema, openapi, protobuf, structurizr };

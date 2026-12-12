@@ -156,17 +156,18 @@ export class View {
   }
 
   /**
-   * A diagnostic about a value inside an entity, located at the deepest step of `inner` that the
-   * entity has, such as ["columns", 2, "name"].
+   * A diagnostic about a value inside an entity, or inside the root model for `undefined`, located
+   * at the deepest step of `inner` that it has, such as ["columns", 2, "name"].
    */
   reportIn(
     code: DiagnosticCode,
     message: string,
-    id: string,
+    id: string | undefined,
     inner: ReadonlyArray<string | number>,
   ): void {
     const tokens = this.#path(id);
-    let value: unknown = this.#result.entities.get(id)?.value;
+    let value: unknown =
+      id === undefined ? this.#result.resolved : this.#result.entities.get(id)?.value;
     for (const token of inner) {
       const child = Array.isArray(value)
         ? (value[Number(token)] as unknown)
@@ -176,6 +177,14 @@ export class View {
       value = child;
     }
     this.#reportAt(code, message, tokens);
+  }
+
+  /**
+   * The JSON Pointer tokens of where an entity is in the resolved model, such as
+   * ["models", "0", "types", "money"]; those of the model it is in are all but the last two.
+   */
+  path(id: string): string[] {
+    return this.#path(id);
   }
 
   /** The path of an entity in the resolved model; the root model for `undefined`. */

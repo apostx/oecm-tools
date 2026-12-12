@@ -1,0 +1,50 @@
+syntax = "proto3";
+
+package orders;
+
+import "google/protobuf/timestamp.proto";
+
+// An amount of money in a currency.
+message Money {
+  string amount = 1;
+  string currency = 2;
+}
+
+// An order of a customer.
+message Order {
+  string id = 1;
+  OrderStatus status = 2;
+  repeated OrderItem items = 3;
+  Money total = 4;
+  google.protobuf.Timestamp placedAt = 5;
+}
+
+// A product in an order, and how many of it.
+message OrderItem {
+  string sku = 1;
+  int32 quantity = 2;
+  Money price = 3;
+}
+
+// An order was shipped.
+message OrderShipped {
+  string orderId = 1;
+  google.protobuf.Timestamp shippedAt = 2;
+}
+
+// Where an order is.
+enum OrderStatus {
+  // Placed, not paid yet.
+  placed = 0;
+  paid = 1;
+  shipped = 2;
+  cancelled = 3;
+}
+
+// An error, as RFC 9457 describes it.
+message Problem {
+  optional string type = 1;
+  string title = 2;
+  optional int32 status = 3;
+  optional string detail = 4;
+}

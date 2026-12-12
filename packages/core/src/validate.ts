@@ -595,6 +595,7 @@ class ModelValidator {
   #checkRules(): void {
     const targets = new Map(this.references.map((reference) => [reference.path, reference.target]));
     checkRules({
+      root: this.#root,
       entities: this.entities,
       referenced: (path) => {
         const target = targets.get(path);

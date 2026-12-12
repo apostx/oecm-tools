@@ -165,8 +165,9 @@ function walk(value: unknown, tokens: string[], visit: (expression: Located) => 
     if (!Array.isArray(items)) continue;
     items.forEach((item, index) => walk(item, [...tokens, member, String(index)], visit));
   }
-  const formats = value['formats'];
-  const block = isPlainObject(formats) ? formats['json-schema'] : undefined;
+  const formats = isPlainObject(value['formats']) ? value['formats'] : {};
+  walkExtensions(formats['protobuf'], [...tokens, 'formats', 'protobuf'], visit);
+  const block = formats['json-schema'];
   if (!isPlainObject(block)) return;
   const at = [...tokens, 'formats', 'json-schema'];
   for (const member of JSON_SCHEMA_SUBSCHEMAS) walk(block[member], [...at, member], visit);
@@ -180,6 +181,21 @@ function walk(value: unknown, tokens: string[], visit: (expression: Located) => 
     if (!isPlainObject(map)) continue;
     for (const [key, item] of Object.entries(map)) walk(item, [...at, member, key], visit);
   }
+}
+
+/** Calls `walk` with the extension fields of a protobuf block, of a type or of a file. */
+function walkExtensions(
+  block: unknown,
+  tokens: string[],
+  visit: (expression: Located) => void,
+): void {
+  if (!isPlainObject(block) || !Array.isArray(block['extend'])) return;
+  block['extend'].forEach((entry, index) => {
+    if (!isPlainObject(entry) || !Array.isArray(entry['fields'])) return;
+    entry['fields'].forEach((field, fieldIndex) =>
+      walk(field, [...tokens, 'extend', String(index), 'fields', String(fieldIndex)], visit),
+    );
+  });
 }
 
 /** Members of the JSON Schema block whose value can be one type expression. */
@@ -218,6 +234,16 @@ class ContractRules {
   }
 
   run(): void {
+    // The extensions of the files of the protobuf block of the model are fields of the model.
+    const root = isPlainObject(this.#context.root) ? this.#context.root : {};
+    const formats = isPlainObject(root['formats']) ? root['formats'] : {};
+    const protobuf = isPlainObject(formats['protobuf']) ? formats['protobuf'] : {};
+    const files = isPlainObject(protobuf['files']) ? protobuf['files'] : {};
+    for (const [key, file] of Object.entries(files)) {
+      walkExtensions(file, ['formats', 'protobuf', 'files', key], (expression) =>
+        this.#expression(expression),
+      );
+    }
     const byInterface = new Map<string, Array<{ name: string; tokens: string[] }>>();
     const byPackage = new Map<string, Array<{ name: string; tokens: string[] }>>();
     for (const entity of this.#context.entities.values()) {
