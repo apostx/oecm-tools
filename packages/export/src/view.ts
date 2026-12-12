@@ -200,3 +200,14 @@ export class View {
 function article(noun: string): string {
   return /^[aeiou]/.test(noun) ? `an ${noun}` : `a ${noun}`;
 }
+
+/** Diagnostics without repeats, as when an exporter writes a schema in several files. */
+export function uniqueDiagnostics(diagnostics: Diagnostic[]): Diagnostic[] {
+  const seen = new Set<string>();
+  return diagnostics.filter((diagnostic) => {
+    const key = JSON.stringify([diagnostic.code, diagnostic.message, diagnostic.path]);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

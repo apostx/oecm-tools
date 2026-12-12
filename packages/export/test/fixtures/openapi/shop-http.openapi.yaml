@@ -1,0 +1,745 @@
+openapi: 3.1.1
+info:
+  title: Shop API
+  summary: Sells things.
+  description: The **HTTP** API of the shop.
+  termsOfService: https://example.com/terms
+  contact:
+    name: Shop team
+    url: https://example.com/team
+    email: shop@example.com
+    x-team: 7
+  license:
+    name: Apache 2.0
+    identifier: Apache-2.0
+  version: 2.1.0
+  x-logo:
+    url: https://example.com/logo.png
+jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
+servers:
+  - url: https://api.example.com/shop
+    description: Production
+  - url: https://{region}.api.example.com/shop
+    description: Production
+    variables:
+      region:
+        enum:
+          - eu
+          - us
+        default: eu
+        description: Where the data stays.
+        x-zone: 1
+    x-endpoint: main
+    x-note: The region is a variable.
+  - url: https://staging.example.com/shop
+paths:
+  /items:
+    get:
+      tags:
+        - items
+      summary: Lists items.
+      description: The newest first.
+      externalDocs:
+        url: https://example.com/docs/list
+        description: Listing
+      operationId: listItems
+      parameters:
+        - name: q
+          in: query
+          description: Words to look for.
+          allowEmptyValue: true
+          style: form
+          explode: false
+          allowReserved: true
+          schema:
+            type: string
+          examples:
+            first-page:
+              summary: The first page.
+              description: No items yet.
+              value: lamp
+              x-example: 1
+          x-param: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            default: 20
+          examples:
+            first-page:
+              summary: The first page.
+              description: No items yet.
+              value: 2
+              x-example: 1
+        - name: X-Tag
+          in: header
+          required: true
+          schema:
+            type: string
+          examples:
+            first-page:
+              summary: The first page.
+              description: No items yet.
+              value: home
+              x-example: 1
+        - name: session
+          in: cookie
+          deprecated: true
+          schema:
+            type: string
+        - name: filter
+          in: query
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  kind:
+                    $ref: "#/components/schemas/ItemKind"
+      responses:
+        "200":
+          description: OK
+          headers:
+            X-Total-Count:
+              description: How many items there are.
+              required: true
+              schema:
+                type: integer
+                format: int32
+              examples:
+                first-page:
+                  summary: The first page.
+                  description: No items yet.
+                  value: 0
+                  x-example: 1
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Item"
+                required:
+                  - items
+              examples:
+                first-page:
+                  summary: The first page.
+                  description: No items yet.
+                  value:
+                    items: []
+                  x-example: 1
+      deprecated: true
+      security:
+        - key: []
+      x-rate-limit: 100
+      servers:
+        - url: https://read.example.com
+    post:
+      tags:
+        - items
+        - orders
+      operationId: createItem
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewItem"
+            examples:
+              lamp:
+                summary: A lamp.
+                value:
+                  name: Lamp
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: "#/components/schemas/NewItem"
+            examples:
+              lamp:
+                summary: A lamp.
+                value:
+                  name: Lamp
+            encoding:
+              price:
+                style: deepObject
+                explode: true
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+              examples:
+                lamp:
+                  summary: A lamp.
+                  value:
+                    id: 1
+                    name: Lamp
+      security: []
+  /items/watch:
+    get:
+      operationId: watchItems
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+  /items/{id}:
+    get:
+      tags:
+        - items
+      summary: Get an item
+      operationId: getItem
+      parameters:
+        - name: id
+          in: path
+          description: The identifier of the item.
+          required: true
+          schema:
+            type: integer
+            format: int64
+          examples:
+            found:
+              value: 7
+            missing:
+              value: 8
+            sold:
+              value: 9
+        - name: expand
+          in: query
+          deprecated: true
+          style: form
+          explode: false
+          schema:
+            type: array
+            items:
+              type: string
+      responses:
+        "200":
+          description: The item.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Item"
+              examples:
+                found:
+                  value:
+                    id: 7
+                    name: Lamp
+            application/xml:
+              schema:
+                $ref: "#/components/schemas/Item"
+              examples:
+                found:
+                  value:
+                    id: 7
+                    name: Lamp
+          links:
+            audit:
+              operationRef: admin/admin-http.openapi.yaml#/paths/~1audit~1%7BitemId%7D/get
+              parameters:
+                itemId: $response.body#/id
+            update:
+              operationId: updateItem
+              parameters:
+                id: $response.body#/id
+              description: Changes the item.
+              x-link: 1
+          x-cache: max-age=60
+        "404":
+          description: No item has the identifier.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+              examples:
+                missing:
+                  value:
+                    title: Not found
+        "410":
+          description: Gone
+          headers:
+            Sunset:
+              description: When it went.
+              required: true
+              schema:
+                type: string
+                format: date-time
+              examples:
+                sold:
+                  value: "2026-01-01T00:00:00Z"
+              style: simple
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  detail:
+                    type: string
+                additionalProperties: false
+              examples:
+                sold:
+                  value:
+                    detail: Sold.
+        4XX:
+          description: Client error
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - description: No item has the identifier.
+                    $ref: "#/components/schemas/Problem"
+                  - type: object
+                    properties:
+                      since:
+                        description: When it went.
+                        type: string
+                        format: date-time
+                      detail:
+                        type: string
+                    required:
+                      - since
+                    additionalProperties: false
+        default:
+          description: Other responses
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Odd_name"
+    put:
+      operationId: updateItem
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+          examples:
+            rename:
+              value: 7
+        - name: If-Match
+          in: header
+          required: true
+          schema:
+            type: string
+          examples:
+            rename:
+              value: "\"a1\""
+      requestBody:
+        description: The new state of the item.
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewItem"
+            examples:
+              rename:
+                value:
+                  name: Lamp
+        required: true
+      responses:
+        "204":
+          description: No Content
+      deprecated: true
+    delete:
+      operationId: deleteItem
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: boolean
+      deprecated: false
+    description: An item, by its identifier.
+    summary: One item
+  /items/{id}/image:
+    post:
+      operationId: uploadImage
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  contentEncoding: base64
+                meta:
+                  type: object
+                  properties:
+                    alt:
+                      type: string
+              required:
+                - file
+              additionalProperties: false
+            encoding:
+              file:
+                contentType: image/png
+                x-part: 1
+                headers:
+                  X-Checksum:
+                    schema:
+                      type: string
+              meta:
+                contentType: application/json
+                style: form
+                explode: true
+                allowReserved: false
+        required: true
+      responses:
+        "200":
+          description: OK
+          headers:
+            ETag:
+              required: true
+              deprecated: true
+              schema:
+                type: string
+          content:
+            image/png:
+              schema:
+                type: string
+                contentEncoding: base64
+  /note:
+    put:
+      operationId: setNote
+      requestBody:
+        content:
+          text/plain:
+            schema:
+              type: string
+              maxLength: 100
+        required: true
+      responses:
+        "204":
+          description: No Content
+  /payments:
+    post:
+      tags:
+        - orders
+      operationId: pay
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                amount:
+                  $ref: "#/components/schemas/Money"
+              required:
+                - amount
+        required: true
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  receipt:
+                    type: string
+        "202":
+          description: Not paid yet.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PendingPayment"
+  /subscriptions:
+    post:
+      operationId: subscribe
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                callbackUrl:
+                  type: string
+                  format: uri
+              required:
+                - callbackUrl
+        required: true
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id:
+                    type: string
+      callbacks:
+        itemChanged:
+          "{$request.body#/callbackUrl}":
+            post:
+              summary: Tells the subscriber that an item changed.
+              operationId: itemChanged
+              requestBody:
+                content:
+                  application/json:
+                    schema:
+                      $ref: "#/components/schemas/ItemEvent"
+                required: true
+              responses:
+                "200":
+                  description: OK
+        listItems:
+          "{$request.body#/callbackUrl}/list":
+            post:
+              responses:
+                "204":
+                  description: No Content
+        ping:
+          "{$request.body#/callbackUrl}/ping":
+            head:
+              operationId: ping
+              responses:
+                "204":
+                  description: No Content
+webhooks:
+  itemSold:
+    post:
+      tags:
+        - items
+      summary: An item was sold.
+      operationId: itemSold
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemEvent"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      security:
+        - mtls: []
+        - oidc: []
+      x-hook: 1
+components:
+  schemas:
+    Item:
+      title: Item
+      description: A thing for sale.
+      type: object
+      properties:
+        id:
+          readOnly: true
+          type: integer
+          format: int64
+          xml:
+            attribute: true
+        name:
+          type: string
+          minLength: 1
+          externalDocs:
+            url: https://example.com/naming
+            description: Naming
+        price:
+          $ref: "#/components/schemas/Money"
+        labels:
+          type: array
+          items:
+            type: string
+          xml:
+            wrapped: true
+        kind:
+          $ref: "#/components/schemas/ItemKind"
+      required:
+        - id
+        - name
+      xml:
+        name: item
+        namespace: https://example.com/ns
+        prefix: shop
+        x-xml: 1
+      externalDocs:
+        url: https://example.com/items/model
+        description: The item model
+    ItemCreated:
+      title: ItemCreated
+      type: object
+      properties:
+        type:
+          type: string
+        item:
+          $ref: "#/components/schemas/Item"
+      required:
+        - type
+    ItemEvent:
+      title: ItemEvent
+      oneOf:
+        - $ref: "#/components/schemas/ItemCreated"
+          properties:
+            type:
+              const: ItemCreated
+          required:
+            - type
+        - $ref: "#/components/schemas/ItemRemoved"
+          properties:
+            type:
+              const: removed
+          required:
+            - type
+        - type: object
+          properties:
+            type:
+              const: inline
+            note:
+              type: string
+          required:
+            - type
+      discriminator:
+        propertyName: type
+        mapping:
+          ItemCreated: "#/components/schemas/ItemCreated"
+          removed: "#/components/schemas/ItemRemoved"
+    ItemKind:
+      title: ItemKind
+      type: string
+      enum:
+        - new
+        - used
+    ItemRemoved:
+      title: ItemRemoved
+      type: object
+      properties:
+        type:
+          type: string
+        id:
+          type: integer
+          format: int64
+      required:
+        - type
+    Money:
+      title: Money
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      required:
+        - amount
+        - currency
+    NewItem:
+      title: NewItem
+      type: object
+      properties:
+        name:
+          type: string
+        price:
+          $ref: "#/components/schemas/Money"
+      required:
+        - name
+    Odd_name:
+      title: Odd name
+      type: string
+    PendingPayment:
+      title: PendingPayment
+      type: object
+      properties:
+        until:
+          type: string
+          format: date-time
+    Problem:
+      title: Problem
+      description: An error, as RFC 9457 describes it.
+      type: object
+      properties:
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+      required:
+        - title
+  securitySchemes:
+    bearer:
+      type: http
+      description: A JSON Web Token.
+      scheme: bearer
+      bearerFormat: JWT
+    key:
+      type: apiKey
+      name: X-Api-Key
+      in: header
+    mtls:
+      type: mutualTLS
+    oauth:
+      type: oauth2
+      description: |-
+        OAuth 2.0.
+
+        Tokens from the shop's server.
+      flows:
+        implicit:
+          authorizationUrl: https://auth.example.com/authorize
+          scopes:
+            shop.read: Read
+        password:
+          tokenUrl: https://auth.example.com/token
+          scopes: {}
+        clientCredentials:
+          tokenUrl: https://auth.example.com/token
+          refreshUrl: https://auth.example.com/refresh
+          scopes:
+            shop.read: Read
+            shop.write: Write
+          x-flow: 1
+        authorizationCode:
+          authorizationUrl: https://auth.example.com/authorize
+          tokenUrl: https://auth.example.com/token
+          scopes: {}
+        x-flows: 2
+      x-provider: example
+    oidc:
+      type: openIdConnect
+      openIdConnectUrl: https://auth.example.com/.well-known/openid-configuration
+  responses:
+    NotFound:
+      description: Nothing has the identifier.
+security:
+  - oauth:
+      - shop.read
+  - key: []
+    bearer: []
+  - {}
+tags:
+  - name: items
+    description: Things for sale.
+    externalDocs:
+      url: https://example.com/items
+      description: About items
+    x-order: 1
+  - name: orders
+externalDocs:
+  url: https://example.com/docs
+  description: Shop handbook
+  x-kind: handbook
+x-audience: public

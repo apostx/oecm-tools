@@ -1,0 +1,436 @@
+# Every construct of the OpenAPI export, and the cases it reports.
+oecm: '0.1'
+name: OpenAPI constructs
+environments:
+  production: { name: Production }
+components:
+  shop:
+    name: Shop
+    formats:
+      openapi: { xml: { name: shop } }
+  partner: { name: Partner }
+interfaces:
+  shop-http:
+    name: Shop API
+    summary: Sells things.
+    description: The **HTTP** API of the shop.
+    provider: shop
+    protocol: https
+    version: 2.1.0
+    termsOfService: https://example.com/terms
+    contact: { name: Shop team, url: https://example.com/team, email: shop@example.com, x-team: 7 }
+    license: { name: Apache 2.0, identifier: Apache-2.0 }
+    links:
+      - { url: https://example.com/docs, title: Shop handbook, x-kind: handbook }
+      - { url: https://example.com/more }
+    tagDefinitions:
+      - name: items
+        description: Things for sale.
+        links: [{ url: https://example.com/items, title: About items }]
+        x-order: 1
+      - { name: orders }
+    security:
+      - [{ scheme: oauth, scopes: [shop.read] }]
+      - [{ scheme: key }, { scheme: bearer }]
+      - [{ scheme: scram }]
+      - []
+    x-audience: public
+    formats:
+      openapi:
+        jsonSchemaDialect: https://spec.openapis.org/oas/3.1/dialect/base
+        xml: { name: ignored }
+        add:
+          /info: { x-logo: { url: https://example.com/logo.png }, title: Another title }
+          '/paths/~1items~1{id}': { summary: One item, description: 'An item, by its identifier.' }
+          /paths/~1items/get: { servers: [{ url: https://read.example.com }] }
+          /servers/1: { x-note: The region is a variable. }
+          /nowhere: { x-lost: true }
+          /components: { responses: { NotFound: { description: Nothing has the identifier. } } }
+          '/paths/~1items~1{id}/get/responses/410/headers/Sunset': { style: simple }
+          '/paths/~1items~1{id}~1image/post/requestBody/content/multipart~1form-data/encoding/file':
+            headers: { X-Checksum: { schema: { type: string } } }
+  partner-http: { name: Partner API, provider: partner, protocol: https, version: '1.0' }
+  hooks-http: { provider: shop, version: '1' }
+  shop-events: { name: Shop events, provider: shop, protocol: grpc }
+deployments:
+  shop-production:
+    component: shop
+    environment: production
+    endpoints:
+      - { url: https://api.example.com/shop, interface: shop-http }
+      - url: 'https://{region}.api.example.com/shop'
+        interface: shop-http
+        variables:
+          region: { default: eu, enum: [eu, us], description: Where the data stays., x-zone: 1 }
+        x-endpoint: main
+  shop-production-copy:
+    component: shop
+    environment: production
+    endpoints: [{ url: https://api.example.com/shop, interface: shop-http }]
+  shop-staging:
+    component: shop
+    endpoints: [{ url: https://staging.example.com/shop, interface: shop-http }]
+securitySchemes:
+  oauth:
+    kind: oauth2
+    summary: OAuth 2.0.
+    description: Tokens from the shop's server.
+    x-provider: example
+    flows:
+      implicit: { authorizationUrl: https://auth.example.com/authorize, scopes: { shop.read: Read } }
+      password: { tokenUrl: https://auth.example.com/token, scopes: {} }
+      clientCredentials:
+        tokenUrl: https://auth.example.com/token
+        refreshUrl: https://auth.example.com/refresh
+        scopes: { shop.read: Read, shop.write: Write }
+        x-flow: 1
+      authorizationCode:
+        authorizationUrl: https://auth.example.com/authorize
+        tokenUrl: https://auth.example.com/token
+        scopes: {}
+      x-flows: 2
+  key: { kind: api-key, in: header, parameter: X-Api-Key }
+  bearer: { kind: http, scheme: bearer, bearerFormat: JWT, description: A JSON Web Token. }
+  mtls: { kind: mutual-tls }
+  oidc:
+    kind: openid-connect
+    openIdConnectUrl: https://auth.example.com/.well-known/openid-configuration
+  scram: { kind: scram-sha256 }
+types:
+  item:
+    summary: A thing for sale.
+    links: [{ url: https://example.com/items/model, title: The item model }]
+    formats:
+      openapi: { xml: { name: item, namespace: https://example.com/ns, prefix: shop, x-xml: 1 } }
+    fields:
+      - name: id
+        scalar: int64
+        readOnly: true
+        required: true
+        formats: { openapi: { xml: { attribute: true } } }
+      - name: name
+        scalar: string
+        required: true
+        minLength: 1
+        links: [{ url: https://example.com/naming, title: Naming }]
+      - { name: price, type: money }
+      - name: labels
+        list: { scalar: string }
+        formats: { openapi: { xml: { wrapped: true } } }
+      - { name: kind, type: item-kind }
+  item-kind: { enum: [{ name: new }, { name: used }] }
+  money:
+    fields:
+      - { name: amount, scalar: decimal, required: true }
+      - { name: currency, scalar: string, pattern: '^[A-Z]{3}$', required: true }
+  new-item:
+    fields:
+      - { name: name, scalar: string, required: true }
+      - { name: price, type: money }
+  item-ref:
+    fields:
+      - { name: itemId, scalar: int64, required: true, description: The identifier of the item. }
+      - { name: expand, list: { scalar: string }, deprecated: true }
+  problem:
+    description: An error, as RFC 9457 describes it.
+    fields:
+      - { name: title, scalar: string, required: true }
+      - { name: status, scalar: int32 }
+  odd: { name: Odd name, scalar: string }
+  item-event:
+    discriminator: type
+    union:
+      - { type: item-created }
+      - { name: removed, type: item-removed }
+      - { name: inline, fields: [{ name: type, const: inline }, { name: note, scalar: string }] }
+  item-created:
+    fields: [{ name: type, scalar: string, required: true }, { name: item, type: item }]
+  item-removed:
+    fields: [{ name: type, scalar: string, required: true }, { name: id, scalar: int64 }]
+  payment-result:
+    union:
+      - { name: paid, fields: [{ name: receipt, scalar: string }] }
+      - { name: pending, type: pending-payment }
+  pending-payment:
+    fields: [{ name: until, scalar: date-time }]
+operations:
+  list-items:
+    interface: shop-http
+    summary: Lists items.
+    description: The newest first.
+    tags: [items]
+    links: [{ url: https://example.com/docs/list, title: Listing }]
+    lifecycle: deprecated
+    security: [[{ scheme: key }]]
+    input:
+      fields:
+        - { name: q, scalar: string, description: Words to look for. }
+        - { name: limit, scalar: int32, minimum: 1, default: 20 }
+        - { name: tag, scalar: string, required: true }
+        - { name: session, scalar: string, deprecated: true }
+        - { name: filter, fields: [{ name: kind, type: item-kind }] }
+    output:
+      fields:
+        - { name: items, list: { type: item }, required: true }
+        - { name: total, scalar: int32, required: true, description: How many items there are. }
+    examples:
+      - name: first-page
+        summary: The first page.
+        description: No items yet.
+        input: { q: lamp, limit: 2, tag: home }
+        output: { items: [], total: 0 }
+        x-example: 1
+    bindings:
+      http:
+        method: get
+        path: /items
+        parameters:
+          q:
+            in: query
+            style: form
+            explode: false
+            allowReserved: true
+            allowEmptyValue: true
+            x-param: 1
+          limit: { in: query }
+          tag: { in: header, name: X-Tag }
+          session: { in: cookie }
+          filter: { in: query, mediaType: application/json }
+        responses:
+          - { status: 200, headers: { total: X-Total-Count } }
+        x-rate-limit: 100
+  list-items-again:
+    interface: shop-http
+    bindings: { http: { method: get, path: /items } }
+  delete-item:
+    interface: shop-http
+    deprecated: false
+    lifecycle: deprecated
+    input: { fields: [{ name: itemId, scalar: int64, required: true }] }
+    output: { scalar: boolean }
+    bindings:
+      http: { method: delete, path: '/items/{itemId}', parameters: { itemId: { in: path, name: id } } }
+  get-item:
+    interface: shop-http
+    title: Get an item
+    tags: [items]
+    input: { type: item-ref }
+    output: { type: item }
+    errors:
+      - { name: not-found, type: problem, description: No item has the identifier. }
+      - name: gone
+        additionalFields: false
+        fields:
+          - { name: since, scalar: date-time, required: true, description: When it went. }
+          - { name: detail, scalar: string }
+      - { name: broken, type: odd }
+    examples:
+      - { name: found, input: { itemId: 7 }, output: { id: 7, name: Lamp } }
+      - { name: missing, input: { itemId: 8 }, error: not-found, output: { title: Not found } }
+      - name: sold
+        input: { itemId: 9 }
+        error: gone
+        output: { since: '2026-01-01T00:00:00Z', detail: Sold. }
+    bindings:
+      http:
+        method: get
+        path: '/items/{itemId}'
+        parameters:
+          itemId: { in: path, name: id }
+          expand: { in: query, style: form, explode: false }
+        responses:
+          - status: 200
+            description: The item.
+            mediaTypes: [application/json, application/xml]
+            links:
+              update:
+                operation: update-item
+                parameters: { id: $response.body#/id }
+                description: Changes the item.
+                x-link: 1
+              audit: { operation: admin/audit-item, parameters: { itemId: $response.body#/id } }
+              hidden: { operation: bad-path }
+            x-cache: max-age=60
+          - { status: 404, outcomes: [not-found], mediaTypes: [application/problem+json] }
+          - { status: 410, outcomes: [gone], headers: { since: Sunset } }
+          - { status: 4XX, outcomes: [not-found, gone] }
+          - { status: default, outcomes: [broken] }
+  item-by-code:
+    interface: shop-http
+    input: { fields: [{ name: code, scalar: string, required: true }] }
+    bindings: { http: { method: get, path: '/items/{code}' } }
+  update-item:
+    interface: shop-http
+    deprecated: Use the PATCH request instead.
+    input:
+      fields:
+        - { name: itemId, scalar: int64, required: true }
+        - { name: ifMatch, scalar: string, required: true }
+        - { name: item, type: new-item, required: true, description: The new state of the item. }
+    examples:
+      - { name: rename, input: { itemId: 7, ifMatch: '"a1"', item: { name: Lamp } } }
+    bindings:
+      http:
+        method: put
+        path: '/items/{itemId}'
+        parameters: { itemId: { in: path, name: id }, ifMatch: { in: header, name: If-Match } }
+        body: item
+  create-item:
+    interface: shop-http
+    tags: [items, orders]
+    security: []
+    input: { type: new-item }
+    output: { type: item }
+    examples:
+      - { name: lamp, summary: A lamp., input: { name: Lamp }, output: { id: 1, name: Lamp } }
+    bindings:
+      http:
+        method: post
+        path: /items
+        mediaTypes: [application/json, application/x-www-form-urlencoded]
+        encoding: { price: { style: deepObject, explode: true } }
+        responses: [{ status: 201 }]
+  upload-image:
+    interface: shop-http
+    input:
+      additionalFields: false
+      formats: { json-schema: { minProperties: 2 } }
+      fields:
+        - { name: itemId, scalar: int64, required: true }
+        - { name: file, scalar: bytes, required: true }
+        - { name: meta, fields: [{ name: alt, scalar: string }] }
+    output:
+      fields:
+        - { name: etag, scalar: string, required: true, deprecated: true }
+        - { name: image, scalar: bytes, required: true }
+    bindings:
+      http:
+        method: post
+        path: '/items/{itemId}/image'
+        parameters: { itemId: { in: path, name: id } }
+        mediaTypes: [multipart/form-data]
+        encoding:
+          file: { contentType: image/png, x-part: 1 }
+          meta: { contentType: application/json, style: form, explode: true, allowReserved: false }
+        responses:
+          - { status: 200, body: image, headers: { etag: ETag }, mediaTypes: [image/png] }
+  watch-items:
+    interface: shop-http
+    streaming: output
+    output: { type: item }
+    bindings: { http: { method: get, path: /items/watch } }
+  pay:
+    interface: shop-http
+    tags: [orders]
+    input: { fields: [{ name: amount, type: money, required: true }] }
+    output: { type: payment-result }
+    bindings:
+      http:
+        method: post
+        path: /payments
+        encoding: { amount: { contentType: application/json } }
+        responses:
+          - { status: 200, outcomes: [paid] }
+          - { status: 202, outcomes: [pending], description: Not paid yet. }
+  set-note:
+    interface: shop-http
+    input: { scalar: string, maxLength: 100 }
+    bindings: { http: { method: put, path: /note, mediaTypes: [text/plain] } }
+  subscribe:
+    interface: shop-http
+    input: { fields: [{ name: callbackUrl, scalar: string, format: uri, required: true }] }
+    output: { fields: [{ name: id, scalar: string }] }
+    bindings: { http: { method: post, path: /subscriptions, responses: [{ status: 201 }] } }
+  item-changed:
+    interface: shop-http
+    action: send
+    summary: Tells the subscriber that an item changed.
+    input: { type: item-event }
+    bindings:
+      http:
+        method: post
+        path: '{$request.body#/callbackUrl}'
+        callback: subscribe
+        responses: [{ status: 200 }]
+  ping-a:
+    interface: shop-http
+    action: send
+    name: ping
+    bindings: { http: { method: head, path: '{$request.body#/callbackUrl}/ping', callback: subscribe } }
+  ping-b:
+    interface: partner-http
+    action: send
+    name: ping
+    bindings: { http: { method: head, path: '{$request.body#/callbackUrl}/pong', callback: subscribe } }
+  list-items-hook:
+    interface: partner-http
+    action: send
+    name: listItems
+    bindings: { http: { method: post, path: '{$request.body#/callbackUrl}/list', callback: subscribe } }
+  no-url-hook:
+    interface: partner-http
+    action: send
+    bindings: { http: { method: post, callback: subscribe } }
+  bad-path:
+    interface: shop-http
+    bindings: { http: { method: get, path: items } }
+  bad-path-hook:
+    interface: shop-http
+    action: send
+    bindings: { http: { method: post, path: '{$request.body#/url}', callback: bad-path } }
+  item-sold:
+    interface: shop-http
+    action: send
+    summary: An item was sold.
+    tags: [items]
+    security: [[{ scheme: mtls }], [{ scheme: oidc }]]
+    input: { type: item-event }
+    bindings: { http: { method: post, x-hook: 1 } }
+  restocked:
+    interface: hooks-http
+    action: send
+    input: { fields: [{ name: id, scalar: int64 }, { name: count, scalar: int32 }] }
+    bindings: { http: { method: put, parameters: { id: { in: query } } } }
+  stream-items:
+    interface: shop-events
+    formats:
+      openapi: { jsonSchemaDialect: https://example.com/dialect }
+    bindings: { grpc: {} }
+models:
+  - namespace: admin
+    components:
+      console: { name: Console }
+    interfaces:
+      admin-http:
+        name: Admin API
+        provider: console
+        version: '0.1'
+        license: { name: Example license, url: https://example.com/license }
+        security:
+          - [{ scheme: admin/key }]
+          - [{ scheme: /key }]
+          - [{ scheme: user-key }]
+    securitySchemes:
+      key: { kind: api-key, in: cookie, parameter: admin_key }
+      user-key: { kind: api-key, in: user }
+    types:
+      money:
+        package: acme.admin
+        fields: [{ name: cents, scalar: int64, required: true }]
+    operations:
+      audit-item:
+        interface: admin-http
+        summary: Gets the audit trail of an item.
+        input: { fields: [{ name: itemId, scalar: int64, required: true }] }
+        output:
+          fields:
+            - { name: entries, list: { scalar: string } }
+            - { name: fee, type: admin/money }
+            - { name: price, type: /money }
+        bindings:
+          http:
+            method: get
+            path: '/audit/{itemId}'
+            responses:
+              - status: 200
+                links: { item: { operation: /get-item, parameters: { id: $request.path.itemId } } }

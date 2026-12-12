@@ -509,8 +509,9 @@ operations:
   order-placed-hook:
     interface: api-http
     action: send
-    input: { type: order }
-    bindings: { http: { method: post, body: id } }
+    input: { fields: [{ name: order, type: order }, { name: signature, scalar: string }] }
+    bindings:
+      http: { method: post, body: order, parameters: { signature: { in: header, name: X-Signature } } }
   publish:
     interface: api-events
     action: send
@@ -694,6 +695,17 @@ types:
 operations:
   hook: { interface: i, bindings: { http: { method: post, path: /x, callback: hook } } }
   sent: { interface: i, action: send, bindings: { http: { method: post, callback: sent } } }
+  put:
+    interface: i
+    input: { fields: [{ name: id, scalar: string }, { name: doc, scalar: string }, { name: note, scalar: string }] }
+    output: { fields: [{ name: data, scalar: string }, { name: etag, scalar: string }, { name: extra, scalar: string }] }
+    bindings:
+      http:
+        method: put
+        path: /things/{id}
+        parameters: { id: { in: query } }
+        body: doc
+        responses: [{ status: 200, body: data, headers: { etag: ETag } }]
 `),
     });
     expect(messages(result)).toEqual([
@@ -711,6 +723,9 @@ operations:
       'invalid-value: "minimum" applies only to numeric scalars, not to the boolean scalar',
       'invalid-value: only a sent request is a callback: the operation needs "action: send"',
       'invalid-value: operation "sent" is not a received request with an HTTP binding',
+      'invalid-value: "id" is in braces in the path, so it is a path parameter: "in" is "path"',
+      'invalid-value: the body is field "doc", so field "note" is a parameter, which "parameters" does not have',
+      'invalid-value: the body is field "data", so field "extra" of the output is a header, which "headers" does not have',
     ]);
   });
 

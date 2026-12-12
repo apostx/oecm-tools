@@ -546,20 +546,37 @@ class ContractRules {
         knownInput(match[1], [...tokens, 'path']);
       }
     }
-    const parameters = http['parameters'];
-    if (isPlainObject(parameters)) {
-      for (const [name, parameter] of Object.entries(parameters)) {
-        knownInput(name, [...tokens, 'parameters', name], 'key');
-        if (isPlainObject(parameter) && parameter['in'] === 'path' && !sent && !inPath.has(name)) {
-          this.#context.report(
-            'invalid-value',
-            `"${name}" is a path parameter, but the path has no "{${name}}"`,
-            [...tokens, 'parameters', name, 'in'],
-          );
-        }
+    const parameters = isPlainObject(http['parameters']) ? http['parameters'] : {};
+    for (const [name, parameter] of Object.entries(parameters)) {
+      knownInput(name, [...tokens, 'parameters', name], 'key');
+      if (!isPlainObject(parameter) || typeof parameter['in'] !== 'string' || sent) continue;
+      if (parameter['in'] === 'path' && !inPath.has(name)) {
+        this.#context.report(
+          'invalid-value',
+          `"${name}" is a path parameter, but the path has no "{${name}}"`,
+          [...tokens, 'parameters', name, 'in'],
+        );
+      } else if (parameter['in'] !== 'path' && inPath.has(name)) {
+        this.#context.report(
+          'invalid-value',
+          `"${name}" is in braces in the path, so it is a path parameter: "in" is "path"`,
+          [...tokens, 'parameters', name, 'in'],
+        );
       }
     }
-    knownInput(http['body'], [...tokens, 'body']);
+    const body = http['body'];
+    knownInput(body, [...tokens, 'body']);
+    if (typeof body === 'string' && inputFields?.has(body)) {
+      // With a body field, the other fields have no place but parameters.
+      for (const name of inputFields.keys()) {
+        if (name === body || inPath.has(name) || Object.hasOwn(parameters, name)) continue;
+        this.#context.report(
+          'invalid-value',
+          `the body is field "${body}", so field "${name}" is a parameter, which "parameters" does not have`,
+          [...tokens, 'body'],
+        );
+      }
+    }
     const encoding = http['encoding'];
     if (isPlainObject(encoding)) {
       let bodyFields: ReadonlySet<string> | undefined;
@@ -679,6 +696,18 @@ class ContractRules {
             `${outcome.label} has no field "${name}"`,
             where,
             prefer,
+          );
+        }
+        const body = response['body'];
+        if (typeof body !== 'string' || !fields.has(body)) continue;
+        // With a body field, the other fields have no place but headers.
+        const headers = isPlainObject(response['headers']) ? response['headers'] : {};
+        for (const name of fields) {
+          if (name === body || Object.hasOwn(headers, String(name))) continue;
+          this.#context.report(
+            'invalid-value',
+            `the body is field "${body}", so field "${String(name)}" of ${outcome.label} is a header, which "headers" does not have`,
+            [...at, 'body'],
           );
         }
       }

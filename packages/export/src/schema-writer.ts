@@ -238,18 +238,108 @@ function references(value: unknown): string[] {
   return Array.isArray(value) ? value.map(String) : [];
 }
 
+export interface SchemaOptions {
+  /**
+   * Writes the keywords that OpenAPI adds to JSON Schema: discriminator objects of unions,
+   * externalDocs from the first link, and xml from the openapi block.
+   */
+  openapi?: boolean;
+}
+
+/** A field of an object, and where it is in the model. */
+export interface PlacedField {
+  field: Json;
+  place: Place;
+}
+
+/** An object expression, through references to named types. */
+export interface ObjectShape {
+  /** Its fields, with those of the types it extends first. */
+  fields: PlacedField[];
+  /** Its additionalFields, which applies to all of them, and where that is. */
+  additional?: { value: unknown; place: Place };
+  /** Where its JSON Schema block is, when the block has keywords. */
+  block?: Place;
+}
+
 /** Writes the schemas of type expressions; `ref` gives the $ref of a named type. */
 export class SchemaWriter {
   readonly #view: View;
   readonly #ref: (id: string) => string;
   readonly #report: Report;
+  readonly #openapi: boolean;
   /** The anchors written, as anchors of one file must differ. */
   readonly #anchors = new Set<string>();
 
-  constructor(view: View, ref: (id: string) => string, report: Report) {
+  constructor(
+    view: View,
+    ref: (id: string) => string,
+    report: Report,
+    options: SchemaOptions = {},
+  ) {
     this.#view = view;
     this.#ref = ref;
     this.#report = report;
+    this.#openapi = options.openapi === true;
+  }
+
+  /**
+   * What an object expression has, through references to named types, for writing its fields in
+   * other places, such as parameters; undefined when the expression is not an object.
+   */
+  shape(value: Json, place: Place): ObjectShape | undefined {
+    let current = value;
+    let where = place;
+    const seen = new Set<string>();
+    while (kindOf(current) === 'type') {
+      const id = String(current['type']);
+      const target = this.#view.get(id);
+      if (!target || seen.has(id)) return undefined;
+      seen.add(id);
+      current = target;
+      where = { id, tokens: [] };
+    }
+    if (kindOf(current) !== 'fields') return undefined;
+    const fields: PlacedField[] = [];
+    const names = new Set<string>();
+    const add = (field: Json, at: Place): void => {
+      const name = String(field['name']);
+      if (names.has(name)) return;
+      names.add(name);
+      fields.push({ field, place: at });
+    };
+    for (const inherited of this.#inherited(references(current['extends']), new Set())) {
+      add(inherited.field, inherited.place);
+    }
+    items(current['fields']).forEach((field, index) => add(field, at(where, 'fields', index)));
+    const shape: ObjectShape = { fields };
+    if (current['additionalFields'] !== undefined) {
+      shape.additional = {
+        value: current['additionalFields'],
+        place: at(where, 'additionalFields'),
+      };
+    }
+    if (Object.keys(blockOf(current)).length > 0) shape.block = at(where, 'formats', BLOCK);
+    return shape;
+  }
+
+  /** The schema of an object with some fields, such as the fields of a request body. */
+  object(fields: PlacedField[], additional?: { value: unknown; place: Place }): Json {
+    const schema: Json = { type: 'object' };
+    const properties: Json = {};
+    const required: string[] = [];
+    for (const { field, place } of fields) {
+      put(properties, String(field['name']), this.expression(field, place));
+      if (field['required'] === true) required.push(String(field['name']));
+    }
+    if (fields.length > 0) schema['properties'] = properties;
+    if (required.length > 0) schema['required'] = required;
+    const value = additional?.value;
+    if (additional !== undefined && value !== undefined) {
+      schema['additionalProperties'] =
+        typeof value === 'boolean' ? value : this.expression(record(value) ?? {}, additional.place);
+    }
+    return ordered(schema);
   }
 
   /** The schema of a named type, without the keywords that only its own file has. */
@@ -320,7 +410,28 @@ export class SchemaWriter {
       );
     }
     this.#block(block, at(place, 'formats', BLOCK), schema);
+    if (this.#openapi) this.#openapiKeywords(value, kind, schema);
     return ordered(schema);
+  }
+
+  /** The keywords that OpenAPI adds to JSON Schema. */
+  #openapiKeywords(value: Json, kind: string | undefined, schema: Json): void {
+    const link = record(Array.isArray(value['links']) ? value['links'][0] : undefined);
+    if (link) schema['externalDocs'] = externalDocs(link);
+    const xml = record(record(value['formats'])?.['openapi'])?.['xml'];
+    if (xml !== undefined) schema['xml'] = xml;
+    const discriminator = text(value['discriminator']);
+    if (kind !== 'union' || discriminator === undefined) return;
+    const mapping: Json = {};
+    for (const variant of items(value['union'])) {
+      if (kindOf(variant) !== 'type') continue;
+      const target = String(variant['type']);
+      put(mapping, text(variant['name']) ?? this.#view.contractName(target), this.#ref(target));
+    }
+    schema['discriminator'] = {
+      propertyName: discriminator,
+      ...(Object.keys(mapping).length > 0 ? { mapping } : {}),
+    };
   }
 
   #copy(value: Json, schema: Json, members: string[]): void {
@@ -618,4 +729,60 @@ function nullable(schema: Json): void {
     const variants = schema[keyword];
     if (Array.isArray(variants)) schema[keyword] = [...variants, { type: 'null' }];
   }
+}
+
+/** The External Documentation Object of OpenAPI and AsyncAPI for a link. */
+export function externalDocs(link: Json): Json {
+  const docs: Json = { url: link['url'] };
+  if (typeof link['title'] === 'string') docs['description'] = link['title'];
+  for (const [key, value] of Object.entries(link)) {
+    if (key.startsWith('x-')) put(docs, key, value);
+  }
+  return docs;
+}
+
+/**
+ * The named types that `write` refers to, directly or through the schemas of other types: it is
+ * called with a writer whose references are collected, and that reports nothing.
+ */
+export function referencedTypes(
+  view: View,
+  write: (writer: SchemaWriter) => void,
+  options: SchemaOptions = {},
+): Set<string> {
+  const found = new Set<string>();
+  const queue: string[] = [];
+  const quiet: Report = () => undefined;
+  const collect = (target: string): string => {
+    if (!found.has(target) && view.get(target) !== undefined) {
+      found.add(target);
+      queue.push(target);
+    }
+    return '#';
+  };
+  write(new SchemaWriter(view, collect, quiet, options));
+  for (let next = queue.shift(); next !== undefined; next = queue.shift()) {
+    new SchemaWriter(view, collect, quiet, options).type(next);
+  }
+  return found;
+}
+
+/**
+ * The keys of types in a collection of schemas, such as $defs: their contract names, qualified by
+ * their packages where types of different packages have the same name.
+ */
+export function definitionKeys(view: View, ids: Iterable<string>): Map<string, string> {
+  const byName = new Map<string, string[]>();
+  for (const id of ids) {
+    const name = view.contractName(id);
+    byName.set(name, [...(byName.get(name) ?? []), id]);
+  }
+  const keys = new Map<string, string>();
+  for (const [name, targets] of byName) {
+    for (const target of targets) {
+      const pkg = view.contractPackage(target);
+      keys.set(target, targets.length === 1 || pkg === undefined ? name : `${pkg}.${name}`);
+    }
+  }
+  return keys;
 }

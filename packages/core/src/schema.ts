@@ -12,6 +12,7 @@ const SCHEMA_FILES = [
   'formats/backstage.schema.json',
   'formats/calm.schema.json',
   'formats/json-schema.schema.json',
+  'formats/openapi.schema.json',
   'formats/structurizr.schema.json',
   'modules/business.schema.json',
   'modules/architecture.schema.json',
