@@ -21,6 +21,7 @@
     "@finos/calm-schema": "1.3.0",
     "@seriousme/openapi-schema-validator": "^2.12.0",
     "ajv": "^8.20.0",
+    "avro-js": "1.12.2",
     "graphql": "^17.1.0"
   }
 }

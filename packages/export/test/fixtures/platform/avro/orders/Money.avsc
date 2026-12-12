@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "Money",
+  "namespace": "orders",
+  "doc": "An amount of money in a currency.",
+  "fields": [
+    {
+      "name": "amount",
+      "type": {"type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2}
+    },
+    {"name": "currency", "type": "string"}
+  ]
+}

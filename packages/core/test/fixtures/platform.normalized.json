@@ -209,6 +209,11 @@
       "version": "v1"
     },
     "orders/orders-http": {
+      "formats": {
+        "avro": {
+          "protocol": "Orders"
+        }
+      },
       "name": "Orders HTTP API",
       "owner": "orders/team",
       "protocol": "https",
@@ -281,6 +286,7 @@
   "operations": {
     "orders/get-order": {
       "bindings": {
+        "avro": {},
         "graphql": {},
         "http": {
           "method": "get",
@@ -328,6 +334,7 @@
     },
     "orders/list-orders": {
       "bindings": {
+        "avro": {},
         "graphql": {},
         "http": {
           "method": "get",
@@ -371,6 +378,7 @@
     },
     "orders/place-order": {
       "bindings": {
+        "avro": {},
         "graphql": {
           "root": "mutation"
         },

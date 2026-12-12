@@ -134,6 +134,7 @@ models:
             path: /orders
             parameters: { status: { in: query }, limit: { in: query } }
           graphql: {}
+          avro: {}
       get-order:
         interface: orders-http
         summary: Gets an order.
@@ -151,6 +152,7 @@ models:
               - { status: 200 }
               - { status: 404, outcomes: [not-found], mediaTypes: [application/problem+json] }
           graphql: {}
+          avro: {}
       place-order:
         interface: orders-http
         summary: Places an order.
@@ -173,6 +175,7 @@ models:
               - { status: 201 }
               - { status: 422, outcomes: [invalid], mediaTypes: [application/problem+json] }
           graphql: { root: mutation }
+          avro: {}
       publish-order-events:
         interface: orders-events
         action: send
@@ -240,6 +243,8 @@ models:
         version: v1
         owner: team
         security: [[{ scheme: oauth, scopes: [orders.read] }]]
+        formats:
+          avro: { protocol: Orders }
       orders-events:
         name: Order events
         provider: orders-api

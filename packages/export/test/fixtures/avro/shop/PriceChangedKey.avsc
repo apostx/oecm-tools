@@ -1,0 +1,8 @@
+{
+  "type": "record",
+  "name": "PriceChangedKey",
+  "namespace": "shop",
+  "fields": [
+    {"name": "sku", "type": "string"}
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "type": "record",
+  "name": "Problem",
+  "namespace": "shop",
+  "doc": "What went wrong.",
+  "fields": [
+    {"name": "title", "type": "string"},
+    {
+      "name": "detail",
+      "type": ["null", "string"],
+      "default": null
+    }
+  ]
+}

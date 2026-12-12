@@ -1,0 +1,8 @@
+{
+  "type": "fixed",
+  "name": "Serial",
+  "namespace": "shop",
+  "doc": "The serial number of an order.",
+  "size": 16,
+  "logicalType": "uuid"
+}

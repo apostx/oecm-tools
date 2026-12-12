@@ -219,10 +219,12 @@ describe('oecm export', () => {
 
   it('needs a known format', async () => {
     expect(await oecm('export', example)).toBe(EXIT_USAGE);
-    expect(err).toContain('oecm: export needs --format: asyncapi, backstage');
+    expect(err).toContain(
+      'oecm: export needs --format: asyncapi, avro, backstage, calm, dbml, graphql, json-schema, openapi, protobuf, structurizr',
+    );
     expect(await oecm('export', example, '--format', 'visio')).toBe(EXIT_USAGE);
     expect(err).toContain(
-      'oecm: there is no export format "visio"; the formats are asyncapi, backstage',
+      'oecm: there is no export format "visio"; the formats are asyncapi, avro, backstage, calm, dbml, graphql, json-schema, openapi, protobuf, structurizr',
     );
   });
 });

@@ -1,0 +1,42 @@
+{
+  "type": "record",
+  "name": "Extras",
+  "namespace": "shop",
+  "doc": "Values that Avro writes as their types, or as JSON text.",
+  "fields": [
+    {
+      "name": "version",
+      "type": ["null", "string"],
+      "default": null
+    },
+    {
+      "name": "answer",
+      "type": ["null", "long"],
+      "default": null
+    },
+    {
+      "name": "ratio",
+      "type": ["null", "double"],
+      "default": null
+    },
+    {
+      "name": "enabled",
+      "type": ["null", "boolean"],
+      "default": null
+    },
+    {"name": "empty", "type": "null", "default": null},
+    {
+      "name": "config",
+      "type": ["null", "string"],
+      "default": null
+    },
+    {"name": "pair", "type": "string", "default": "[\"a\",1]"},
+    {
+      "name": "anything",
+      "type": ["null", "string"],
+      "doc": "Any value.",
+      "default": null
+    },
+    {"name": "tree", "type": "string", "default": "\"leaf\""}
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "type": "record",
+  "name": "Problem",
+  "namespace": "orders",
+  "doc": "An error, as RFC 9457 describes it.",
+  "fields": [
+    {
+      "name": "type",
+      "type": ["null", "string"],
+      "default": null
+    },
+    {"name": "title", "type": "string"},
+    {
+      "name": "status",
+      "type": ["null", "int"],
+      "default": null
+    },
+    {
+      "name": "detail",
+      "type": ["null", "string"],
+      "default": null
+    }
+  ]
+}

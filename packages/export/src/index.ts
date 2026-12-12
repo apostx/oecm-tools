@@ -2,6 +2,7 @@
 
 import type { Diagnostic, ModelResult } from '@oecm/core';
 import { asyncapi } from './asyncapi.ts';
+import { avro } from './avro.ts';
 import { backstage } from './backstage.ts';
 import { calm } from './calm.ts';
 import { dbml } from './dbml.ts';
@@ -35,6 +36,7 @@ export interface Exporter {
 
 export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   asyncapi,
+  avro,
   backstage,
   calm,
   dbml,
@@ -45,4 +47,15 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   structurizr,
 };
 
-export { asyncapi, backstage, calm, dbml, graphql, jsonSchema, openapi, protobuf, structurizr };
+export {
+  asyncapi,
+  avro,
+  backstage,
+  calm,
+  dbml,
+  graphql,
+  jsonSchema,
+  openapi,
+  protobuf,
+  structurizr,
+};

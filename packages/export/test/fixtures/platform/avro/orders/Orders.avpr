@@ -1,0 +1,156 @@
+{
+  "protocol": "Orders",
+  "namespace": "orders",
+  "doc": "Orders HTTP API",
+  "types": [
+    {
+      "type": "record",
+      "name": "Order",
+      "namespace": "orders",
+      "doc": "An order of a customer.",
+      "fields": [
+        {
+          "name": "id",
+          "type": {"type": "string", "logicalType": "uuid"}
+        },
+        {
+          "name": "status",
+          "type": {
+            "type": "enum",
+            "name": "OrderStatus",
+            "namespace": "orders",
+            "doc": "Where an order is.",
+            "symbols": ["placed", "paid", "shipped", "cancelled"]
+          }
+        },
+        {
+          "name": "items",
+          "type": {
+            "type": "array",
+            "items": {
+              "type": "record",
+              "name": "OrderItem",
+              "namespace": "orders",
+              "doc": "A product in an order, and how many of it.",
+              "fields": [
+                {"name": "sku", "type": "string"},
+                {"name": "quantity", "type": "int"},
+                {
+                  "name": "price",
+                  "type": {
+                    "type": "record",
+                    "name": "Money",
+                    "namespace": "orders",
+                    "doc": "An amount of money in a currency.",
+                    "fields": [
+                      {
+                        "name": "amount",
+                        "type": {
+                          "type": "bytes",
+                          "logicalType": "decimal",
+                          "precision": 12,
+                          "scale": 2
+                        }
+                      },
+                      {"name": "currency", "type": "string"}
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {"name": "total", "type": "orders.Money"},
+        {
+          "name": "placedAt",
+          "type": {"type": "long", "logicalType": "timestamp-micros"}
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "GetOrderNotFound",
+      "namespace": "orders",
+      "doc": "No order has the id.",
+      "fields": [
+        {
+          "name": "type",
+          "type": ["null", "string"],
+          "default": null
+        },
+        {"name": "title", "type": "string"},
+        {
+          "name": "status",
+          "type": ["null", "int"],
+          "default": null
+        },
+        {
+          "name": "detail",
+          "type": ["null", "string"],
+          "default": null
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "PlaceOrderInvalid",
+      "namespace": "orders",
+      "doc": "The order cannot be placed as given.",
+      "fields": [
+        {
+          "name": "type",
+          "type": ["null", "string"],
+          "default": null
+        },
+        {"name": "title", "type": "string"},
+        {
+          "name": "status",
+          "type": ["null", "int"],
+          "default": null
+        },
+        {
+          "name": "detail",
+          "type": ["null", "string"],
+          "default": null
+        }
+      ]
+    }
+  ],
+  "messages": {
+    "getOrder": {
+      "doc": "Gets an order.",
+      "request": [
+        {
+          "name": "id",
+          "type": {"type": "string", "logicalType": "uuid"}
+        }
+      ],
+      "response": "orders.Order",
+      "errors": ["orders.GetOrderNotFound"]
+    },
+    "listOrders": {
+      "doc": "Lists orders, the newest first.",
+      "request": [
+        {
+          "name": "status",
+          "type": ["null", "orders.OrderStatus"],
+          "doc": "Only orders with this status.",
+          "default": null
+        },
+        {"name": "limit", "type": "int", "default": 20}
+      ],
+      "response": {"type": "array", "items": "orders.Order"}
+    },
+    "placeOrder": {
+      "doc": "Places an order.",
+      "request": [
+        {
+          "name": "items",
+          "type": {"type": "array", "items": "orders.OrderItem"}
+        }
+      ],
+      "response": "orders.Order",
+      "errors": ["orders.PlaceOrderInvalid"]
+    }
+  }
+}

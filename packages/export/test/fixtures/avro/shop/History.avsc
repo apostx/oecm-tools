@@ -1,0 +1,28 @@
+{
+  "type": "array",
+  "items": {
+    "type": "record",
+    "name": "History",
+    "namespace": "shop",
+    "doc": "A change of the order.",
+    "fields": [
+      {
+        "name": "at",
+        "type": {"type": "long", "logicalType": "timestamp-micros"}
+      },
+      {
+        "name": "status",
+        "type": {
+          "type": "enum",
+          "name": "Status",
+          "namespace": "shop",
+          "doc": "Whether a product can be bought.",
+          "aliases": ["Availability"],
+          "symbols": ["IN_STOCK", "SOLD_OUT", "UNKNOWN"],
+          "default": "UNKNOWN",
+          "since": 2
+        }
+      }
+    ]
+  }
+}

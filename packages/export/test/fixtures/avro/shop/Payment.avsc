@@ -1,0 +1,49 @@
+[
+  "null",
+  {
+    "type": "record",
+    "name": "PaymentCard",
+    "namespace": "shop",
+    "doc": "A card payment.",
+    "fields": [
+      {"name": "number", "type": "string"},
+      {
+        "name": "expires",
+        "type": {"type": "int", "logicalType": "date"}
+      }
+    ]
+  },
+  "string",
+  {
+    "type": "record",
+    "name": "PaymentVoucher",
+    "namespace": "shop",
+    "doc": "Voucher\n\nThe code of a voucher.",
+    "fields": [
+      {"name": "value", "type": "string"}
+    ]
+  },
+  {
+    "type": "record",
+    "name": "Money",
+    "namespace": "oecm",
+    "doc": "An amount of money.",
+    "fields": [
+      {
+        "name": "amount",
+        "type": {"type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2}
+      },
+      {"name": "currency", "type": "string", "default": "EUR"}
+    ]
+  },
+  {
+    "type": "record",
+    "name": "PaymentVariant5",
+    "namespace": "shop",
+    "fields": [
+      {"name": "provider", "type": "string"}
+    ]
+  },
+  "int",
+  "boolean"
+]
