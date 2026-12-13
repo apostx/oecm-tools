@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { check, codes, model, where } from './helpers.ts';
+import { canonicalize } from '../src/index.ts';
+import { BASE, check, codes, model, where } from './helpers.ts';
 
 describe('versions', () => {
   it('requires the version in the root model', async () => {
@@ -289,5 +290,57 @@ describe('aggregated models', () => {
       'oecm.yaml:2:20 model-namespace-conflict',
       'shared.yaml:1:36 unknown-member',
     ]);
+  });
+
+  it('merges the format blocks of the models', async () => {
+    const both = 'shop: { path: shop.proto }, stock: { path: stock.proto }';
+    const split = await check({
+      'oecm.yaml': model(
+        'formats: { protobuf: { files: { shop: { path: shop.proto } } } }\nmodels: [./a.yaml]\n',
+      ),
+      'a.yaml': `namespace: stock\nformats: { protobuf: { files: { ${both} } } }\n`,
+    });
+    expect(split.diagnostics).toEqual([]);
+    expect(split.normalized?.['formats']).toEqual({
+      protobuf: { files: { shop: { path: 'shop.proto' }, stock: { path: 'stock.proto' } } },
+    });
+    const single = await check({
+      'oecm.yaml': model(`formats: { protobuf: { files: { ${both} } } }\n`),
+    });
+    expect(canonicalize(split.normalized)).toBe(canonicalize(single.normalized));
+  });
+
+  it('writes the references of the format blocks in qualified form', async () => {
+    const result = await check({
+      'oecm.yaml': model(
+        'formats: { graphql: { scalars: { date-time: stock/stamp } } }\nmodels: [./a.yaml]\n',
+      ),
+      'a.yaml': `namespace: stock
+formats: { graphql: { scalars: { date-time: stamp, date: day } } }
+types:
+  stamp: { fields: [{ name: at, scalar: string }] }
+  day: { fields: [{ name: on, scalar: string }] }
+`,
+    });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.normalized?.['formats']).toEqual({
+      graphql: { scalars: { 'date-time': 'stock/stamp', date: 'stock/day' } },
+    });
+  });
+
+  it('reports members of the format blocks that models give different values', async () => {
+    const result = await check({
+      'oecm.yaml': model(
+        'formats: { protobuf: { files: { shop: { path: a.proto } } } }\nmodels: [./a.yaml]\n',
+      ),
+      'a.yaml': 'formats: { protobuf: { files: { shop: { path: b.proto } } } }\n',
+    });
+    expect(where(result)).toEqual(['a.yaml:1:47 format-block-conflict']);
+    expect(result.diagnostics[0]?.related?.[0]?.location).toMatchObject({
+      uri: `${BASE}oecm.yaml`,
+      line: 2,
+      column: 47,
+    });
+    expect(result.normalized).toBeUndefined();
   });
 });

@@ -4,7 +4,7 @@
 import { dirname, join, resolve as resolvePath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import type { ErrorObject } from 'ajv/dist/2020.js';
-import { cloneJson, sortMembers } from './canonical.ts';
+import { canonicalize, cloneJson, sortMembers } from './canonical.ts';
 import {
   createDiagnostic,
   hasErrors,
@@ -187,7 +187,7 @@ interface ContainmentEdge {
 
 interface OwnedReference {
   reference: Reference;
-  /** Tokens of the reference below its entity. */
+  /** Tokens of the reference below its entity, or below its model for one outside entities. */
   relative: string[];
 }
 
@@ -213,6 +213,10 @@ class ModelValidator {
   readonly #entitiesByPath = new Map<string, Entity>();
   readonly #containment: ContainmentEdge[] = [];
   readonly #owned = new Map<string, OwnedReference[]>();
+  /** The references outside entities, such as in format blocks, by the pointer of their model. */
+  readonly #modelReferences = new Map<string, OwnedReference[]>();
+  /** The format blocks of all models, merged: those of the logical model; none without any. */
+  #formats: Record<string, unknown> | undefined;
 
   constructor(resolution: ResolveResult, options: ValidateOptions) {
     this.#root = resolution.root;
@@ -235,6 +239,7 @@ class ModelValidator {
     for (const error of schema.errors) this.#reportSchemaError(error);
     this.#indexEntities();
     this.#resolveReferences(schema.references);
+    this.#mergeFormats();
     this.#checkContainment();
     this.#checkRules();
     this.complete = true;
@@ -450,6 +455,67 @@ class ModelValidator {
     this.#report('invalid-value', `${this.#subject(base)} ${message(error)}`, base);
   }
 
+  /**
+   * The format blocks of the models hold for the whole logical model: they are merged member by
+   * member, those of the root model first, with their references in qualified form. A member that
+   * two models give different values is an error.
+   */
+  #mergeFormats(): void {
+    /** Where the members of the merged blocks are, by their pointer in the blocks. */
+    const origins = new Map<string, string[]>();
+    /** Where a member of the merged blocks is in the model that gave it first. */
+    const origin = (within: readonly string[]): string[] => {
+      for (let given = within.length; given > 0; given--) {
+        const tokens = origins.get(formatPointer(within.slice(0, given)));
+        if (tokens) return [...tokens, ...within.slice(given)];
+      }
+      return [];
+    };
+    const merge = (
+      target: Record<string, unknown>,
+      source: Record<string, unknown>,
+      tokens: readonly string[],
+      inner: readonly string[],
+    ): void => {
+      for (const [key, value] of Object.entries(source)) {
+        const at = [...tokens, key];
+        const within = [...inner, key];
+        const existing = target[key];
+        if (existing === undefined) {
+          defineMember(target, key, cloneJson(value));
+          origins.set(formatPointer(within), at);
+        } else if (isPlainObject(existing) && isPlainObject(value)) {
+          merge(existing, value, at, within);
+        } else if (canonicalize(existing) !== canonicalize(value)) {
+          this.#report(
+            'format-block-conflict',
+            `"${formatPointer(within)}" of the format blocks has another value in another model; the format blocks of the models are merged`,
+            at,
+            'value',
+            [
+              {
+                message: 'the value in the other model',
+                location: this.#locate(origin(within), 'value'),
+              },
+            ],
+          );
+        }
+      }
+    };
+    for (const model of this.models) {
+      const formats = model.value['formats'];
+      const tokens = [...parsePointer(model.path), 'formats'];
+      if (!isPlainObject(formats) || this.#isFailed(tokens)) continue;
+      // References are compared, and kept, in qualified form.
+      const qualified = cloneJson(formats);
+      for (const { reference, relative } of this.#modelReferences.get(model.path) ?? []) {
+        if (relative[0] === 'formats') setAt(qualified, relative.slice(1), reference.target);
+      }
+      this.#formats ??= {};
+      merge(this.#formats, qualified, tokens, []);
+    }
+  }
+
   #indexEntities(): void {
     for (const model of this.models) {
       const modelTokens = parsePointer(model.path);
@@ -548,6 +614,11 @@ class ModelValidator {
         this.#owned.set(owner.id, list);
         if (annotation.containment)
           this.#containment.push({ from: owner.id, to: target.id, tokens });
+      } else {
+        const at = formatPointer(split.model);
+        const list = this.#modelReferences.get(at) ?? [];
+        list.push({ reference, relative: split.rest });
+        this.#modelReferences.set(at, list);
       }
     }
   }
@@ -610,9 +681,10 @@ class ModelValidator {
     const normalized: Record<string, unknown> = {};
     for (const key of Object.keys(root)) {
       if (key === '$schema' || key === 'namespace' || key === 'models') continue;
-      if (this.#collections.has(formatPointer([key]))) continue;
+      if (key === 'formats' || this.#collections.has(formatPointer([key]))) continue;
       defineMember(normalized, key, cloneJson(root[key]));
     }
+    if (this.#formats) defineMember(normalized, 'formats', cloneJson(this.#formats));
     for (const entity of this.entities.values()) {
       let collection = normalized[entity.collection] as Record<string, unknown> | undefined;
       if (!collection) {

@@ -1235,6 +1235,24 @@ describe('Protocol Buffers export', () => {
     );
   });
 
+  it('writes the files that nested models give', async () => {
+    const result = protobuf.export(
+      await modelOf(`types:
+  item: { fields: [{ name: id, scalar: string }] }
+models:
+  - namespace: stock
+    formats: { protobuf: { files: { stock: { path: custom/stock.proto } }, options: {} } }
+    types:
+      level: { fields: [{ name: count, scalar: int32 }] }
+`),
+    );
+    expect(result.files.map((file) => file.path)).toEqual(['custom/stock.proto', 'oecm.proto']);
+    expect(messages(result)).toEqual([
+      'export-ignored-member: Protocol Buffers has no place for "options" of the model; it is left out',
+    ]);
+    expect(paths(result)).toEqual(['/models/0/formats/protobuf/options']);
+  });
+
   it('renames what protoc would read as another name or reject', async () => {
     const result = protobuf.export(await modelOf(CASES.names));
     expect(messages(result)).toEqual([

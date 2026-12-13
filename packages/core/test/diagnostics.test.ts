@@ -54,6 +54,14 @@ const cases: Record<ModelCode, Parameters<typeof check>> = {
       'a.yaml': 'domains: {}\n',
     },
   ],
+  'format-block-conflict': [
+    {
+      'oecm.yaml': model(
+        'formats: { protobuf: { files: { shop: { path: a.proto } } } }\nmodels: [./a.yaml]\n',
+      ),
+      'a.yaml': 'formats: { protobuf: { files: { shop: { path: b.proto } } } }\n',
+    },
+  ],
   'unknown-member': [{ 'oecm.yaml': model('colour: blue\n') }],
   'missing-member': [
     { 'oecm.yaml': model('relationships: { r: { type: depends-on, source: r } }\n') },

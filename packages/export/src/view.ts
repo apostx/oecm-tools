@@ -137,10 +137,11 @@ export class View {
       for (const member of Object.keys(this.block(id, format))) {
         if (allowed.includes(member)) continue;
         const what = type === undefined ? 'the model' : article(type);
+        const tokens = ['formats', format, member];
         this.#reportAt(
           'export-ignored-member',
           `${name} has no place for "${member}" of ${what}; it is left out`,
-          [...this.#path(id), 'formats', format, member],
+          id === undefined ? this.#blockPath(tokens) : [...this.#path(id), ...tokens],
         );
       }
     }
@@ -165,18 +166,30 @@ export class View {
     id: string | undefined,
     inner: ReadonlyArray<string | number>,
   ): void {
-    const tokens = this.#path(id);
-    let value: unknown =
-      id === undefined ? this.#result.resolved : this.#result.entities.get(id)?.value;
-    for (const token of inner) {
-      const child = Array.isArray(value)
-        ? (value[Number(token)] as unknown)
-        : record(value)?.[String(token)];
-      if (child === undefined) break;
-      tokens.push(String(token));
-      value = child;
+    if (id === undefined && inner[0] === 'formats') {
+      this.#reportAt(code, message, this.#blockPath(inner));
+      return;
     }
-    this.#reportAt(code, message, tokens);
+    const tokens = this.#path(id);
+    const value = id === undefined ? this.#result.resolved : this.#result.entities.get(id)?.value;
+    this.#reportAt(code, message, [...tokens, ...reach(value, inner)]);
+  }
+
+  /**
+   * Where a member of the format blocks of the logical model is: in the model that gives it, the
+   * first one of those that reach deepest into `inner`, such as ["formats", "protobuf", "files"].
+   */
+  #blockPath(inner: ReadonlyArray<string | number>): string[] {
+    let best: string[] = [];
+    let depth = 0;
+    for (const model of this.#result.models) {
+      const reached = reach(model.value, inner);
+      if (reached.length > depth) {
+        depth = reached.length;
+        best = [...parsePointer(model.path), ...reached];
+      }
+    }
+    return best;
   }
 
   /**
@@ -204,6 +217,21 @@ export class View {
       createDiagnostic(code, message, location, { path: formatPointer(tokens) }),
     );
   }
+}
+
+/** The steps of `inner` that a value has, from the first one on. */
+function reach(start: unknown, inner: ReadonlyArray<string | number>): string[] {
+  const tokens: string[] = [];
+  let value = start;
+  for (const token of inner) {
+    const child = Array.isArray(value)
+      ? (value[Number(token)] as unknown)
+      : record(value)?.[String(token)];
+    if (child === undefined) break;
+    tokens.push(String(token));
+    value = child;
+  }
+  return tokens;
 }
 
 function article(noun: string): string {

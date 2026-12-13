@@ -18,6 +18,7 @@ export const DIAGNOSTIC_SEVERITY = {
   'unsupported-version': 'error',
   'version-mismatch': 'error',
   'model-namespace-conflict': 'error',
+  'format-block-conflict': 'error',
   'unknown-member': 'error',
   'missing-member': 'error',
   'invalid-type': 'error',
