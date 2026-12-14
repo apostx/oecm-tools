@@ -10,6 +10,12 @@ import type { ModelResult } from './validate.ts';
 /** Members that hold knowledge about an entity rather than the entity itself. */
 export const KNOWLEDGE_MEMBERS: readonly string[] = ['citations', 'alternatives', 'reliability'];
 
+/**
+ * Members of entities that are about the model rather than the described system: knowledge, and
+ * the identifiers the entities had before. Exporters do not write them.
+ */
+export const MODEL_RECORD_MEMBERS: readonly string[] = [...KNOWLEDGE_MEMBERS, 'formerIds'];
+
 export function checkKnowledge(context: RuleContext): void {
   for (const entity of context.entities.values()) {
     const value = entity.value;
@@ -138,7 +144,7 @@ export interface EntityReliability {
 }
 
 export interface ReliabilityOptions {
-  /** The time that ages count to; now when left out. */
+  /** The time that ages count to; the model's generatedAt, or else now, when left out. */
   at?: Date;
 }
 
@@ -154,7 +160,9 @@ export function assessReliability(
   if (!normalized) throw new Error('only valid models are assessed');
   const rules = rulesOf(normalized['reliabilityRules']);
   const sources = isPlainObject(normalized['sources']) ? normalized['sources'] : {};
-  const at = (options.at ?? new Date()).getTime();
+  const generated =
+    typeof normalized['generatedAt'] === 'string' ? new Date(normalized['generatedAt']) : undefined;
+  const at = (options.at ?? generated ?? new Date()).getTime();
   const assessed: EntityReliability[] = [];
   for (const entity of result.entities.values()) {
     const collection = normalized[entity.collection];

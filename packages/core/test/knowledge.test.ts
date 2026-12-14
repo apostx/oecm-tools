@@ -116,4 +116,14 @@ domains:
       ['c', undefined],
     ]);
   });
+
+  it('counts ages to the time the model was generated', async () => {
+    const result = await check({
+      'oecm.yaml': model(`${SOURCES}generatedAt: '2026-01-31T00:00:00Z'
+reliabilityRules: { halfLifeDays: 30, basis: { documented: 1 } }
+domains: { a: { citations: [{ source: wiki, basis: documented }] } }
+`),
+    });
+    expect(assessReliability(result).map((item) => item.reliability)).toEqual([0.5]);
+  });
 });

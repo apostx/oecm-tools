@@ -407,3 +407,45 @@ models:
     expect(canonicalize(single.normalized)).toBe(canonicalize(split.normalized));
   });
 });
+
+describe('former identifiers', () => {
+  it('resolves references to former identifiers, with a warning', async () => {
+    const result = await check({
+      'oecm.yaml': model(`revision: '42'
+generatedAt: '2026-06-01T00:00:00Z'
+generator: example-scanner 1.0
+domains: { a: { owner: squad }, b: { owner: billing/old-team } }
+models:
+  - namespace: billing
+    groups: { team: { formerIds: [old-team, /squad] } }
+`),
+    });
+    expect(where(result)).toEqual([
+      'oecm.yaml:5:24 former-identifier',
+      'oecm.yaml:5:45 former-identifier',
+    ]);
+    expect(result.valid).toBe(true);
+    expect(result.normalized).toMatchObject({
+      revision: '42',
+      generator: 'example-scanner 1.0',
+      domains: { a: { owner: 'billing/team' }, b: { owner: 'billing/team' } },
+      groups: { 'billing/team': { formerIds: ['billing/old-team', 'squad'] } },
+    });
+  });
+
+  it('reports former identifiers that name another entity, or two entities', async () => {
+    const result = await check({
+      'oecm.yaml': model(`groups:
+  a: { formerIds: [b] }
+  b: {}
+  c: { formerIds: [x] }
+  d: { formerIds: [x] }
+`),
+    });
+    expect(codes(result)).toEqual(['duplicate-id', 'duplicate-id']);
+    expect(result.diagnostics.map((diagnostic) => diagnostic.message)).toEqual([
+      '"b" is the identifier of "b" already',
+      '"x" is a former identifier of "c" already',
+    ]);
+  });
+});

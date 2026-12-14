@@ -2,7 +2,7 @@
 // components), the deployment environments, and generated views. spec/formats/structurizr.md has
 // the coverage matrix.
 
-import { KNOWLEDGE_MEMBERS } from '@oecm/core';
+import { MODEL_RECORD_MEMBERS } from '@oecm/core';
 import type { Exporter } from './index.ts';
 import { compare, list, record, text, texts, View, type Json } from './view.ts';
 
@@ -438,7 +438,7 @@ class StructurizrWriter {
   #properties(entity: Json, used: Set<string>, links: Json[]): Array<[string, string]> {
     const result = new Map<string, string>();
     for (const [key, value] of Object.entries(entity)) {
-      if (used.has(key) || key === 'properties' || KNOWLEDGE_MEMBERS.includes(key)) continue;
+      if (used.has(key) || key === 'properties' || MODEL_RECORD_MEMBERS.includes(key)) continue;
       result.set(key, this.#stringOf(key, value));
     }
     if (links.length > 0) result.set('links', JSON.stringify(links));

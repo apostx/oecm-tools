@@ -59,6 +59,7 @@ export {
   assessReliability,
   DEFAULT_RELIABILITY_RULES,
   KNOWLEDGE_MEMBERS,
+  MODEL_RECORD_MEMBERS,
   type Contradiction,
   type EntityReliability,
   type ReliabilityOptions,

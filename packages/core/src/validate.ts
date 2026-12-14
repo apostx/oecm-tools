@@ -213,6 +213,8 @@ class ModelValidator {
   readonly #entitiesByPath = new Map<string, Entity>();
   readonly #containment: ContainmentEdge[] = [];
   readonly #owned = new Map<string, OwnedReference[]>();
+  /** Entities by the qualified identifiers they had before. */
+  readonly #formerIds = new Map<string, Entity>();
   /** The references outside entities, such as in format blocks, by the pointer of their model. */
   readonly #modelReferences = new Map<string, OwnedReference[]>();
   /** The format blocks of all models, merged: those of the logical model; none without any. */
@@ -552,6 +554,38 @@ class ModelValidator {
         }
       }
     }
+    this.#indexFormerIds();
+  }
+
+  /** Former identifiers name no current entity and only one entity. */
+  #indexFormerIds(): void {
+    for (const entity of this.entities.values()) {
+      const formerIds = isPlainObject(entity.value) ? entity.value['formerIds'] : undefined;
+      if (!Array.isArray(formerIds)) continue;
+      formerIds.forEach((formerId, index) => {
+        if (typeof formerId !== 'string' || !isReference(formerId)) return; // the schema reports it
+        const id = qualifyFormer(formerId, entity.namespace);
+        const tokens = [...parsePointer(entity.path), 'formerIds', String(index)];
+        const other = this.entities.get(id) ?? this.#formerIds.get(id);
+        if (other) {
+          const what = other.id === id ? 'the identifier' : 'a former identifier';
+          this.#report(
+            'duplicate-id',
+            `"${id}" is ${what} of "${other.id}" already`,
+            tokens,
+            'value',
+            [
+              {
+                message: `"${other.id}" is defined here`,
+                location: this.#locate(parsePointer(other.path), 'key'),
+              },
+            ],
+          );
+          return;
+        }
+        this.#formerIds.set(id, entity);
+      });
+    }
   }
 
   #resolveReferences(annotations: readonly ReferenceAnnotation[]): void {
@@ -567,7 +601,18 @@ class ModelValidator {
         collection !== undefined && key !== undefined
           ? this.#entitiesByPath.get(formatPointer([...split.model, collection, key]))
           : undefined;
-      const found = this.#lookup(value, model.namespace);
+      let found = this.#lookup(value, model.namespace);
+      const former = found.entity
+        ? undefined
+        : found.candidates.map((id) => this.#formerIds.get(id)).find((entity) => entity);
+      if (former) {
+        this.#report(
+          'former-identifier',
+          `"${value}" is a former identifier of "${former.id}"; refer to it by its identifier`,
+          tokens,
+        );
+        found = { entity: former, candidates: [former.id] };
+      }
       if (!found.entity) {
         this.unresolved++;
         const names = found.candidates.map((candidate) => `"${candidate}"`).join(' or ');
@@ -696,6 +741,11 @@ class ModelValidator {
       for (const { reference, relative } of this.#owned.get(entity.id) ?? []) {
         setAt(copy, relative, reference.target);
       }
+      if (isPlainObject(copy) && Array.isArray(copy['formerIds'])) {
+        copy['formerIds'] = copy['formerIds'].map((formerId) =>
+          typeof formerId === 'string' ? qualifyFormer(formerId, entity.namespace) : formerId,
+        );
+      }
       const language = this.#modelLanguage(entity.model);
       if (language !== undefined && isPlainObject(copy) && copy['language'] === undefined) {
         defineMember(copy, 'language', language);
@@ -777,6 +827,12 @@ function splitModelPath(tokens: readonly string[]): { model: string[]; rest: str
 function isModelPath(tokens: readonly string[]): 'version' | undefined {
   const split = splitModelPath(tokens);
   return split.rest.length === 1 && split.rest[0] === 'oecm' ? 'version' : undefined;
+}
+
+/** The qualified identifier that a former identifier, written as a reference, names. */
+function qualifyFormer(formerId: string, namespace: string | undefined): string {
+  if (formerId.startsWith('/')) return formerId.slice(1);
+  return formerId.includes('/') ? formerId : qualify(namespace, formerId);
 }
 
 function valueAt(root: unknown, tokens: readonly string[]): unknown {

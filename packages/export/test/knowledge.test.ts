@@ -12,6 +12,7 @@ systems:
     citations: [{ source: wiki, basis: documented }]
     alternatives: [{ member: /name, value: Store }]
     reliability: 0.5
+    formerIds: [store]
 components: { api: { owner: team, system: shop, kind: service, citations: [{ source: wiki }] } }
 dataStores: { base: { citations: [{ source: wiki }] } }
 tables:
@@ -21,7 +22,7 @@ tables:
       const result = exporter.export(model);
       expect(result.diagnostics).toEqual([]);
       for (const file of result.files)
-        expect(file.content).not.toMatch(/citations|reliability|wiki/);
+        expect(file.content).not.toMatch(/citations|reliability|wiki|formerIds/);
     }
   });
 });

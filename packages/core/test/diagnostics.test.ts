@@ -79,6 +79,13 @@ const cases: Record<ModelCode, Parameters<typeof check>> = {
       ),
     },
   ],
+  'former-identifier': [
+    {
+      'oecm.yaml': model(
+        'groups: { team: { formerIds: [squad] } }\ndomains: { a: { owner: squad } }\n',
+      ),
+    },
+  ],
   'containment-cycle': [{ 'oecm.yaml': model('domains: { a: { parent: a } }\n') }],
   'duplicate-name': [
     {
