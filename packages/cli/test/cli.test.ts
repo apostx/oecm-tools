@@ -250,6 +250,35 @@ describe('oecm export', () => {
   });
 });
 
+describe('oecm reliability', () => {
+  it('reports the reliability of entities and the claims that contradict them', async () => {
+    await write({
+      'oecm.yaml': `oecm: '0.1'
+reliabilityRules: { halfLifeDays: 30 }
+sources: { wiki: { kind: document, capturedAt: '2026-05-02T00:00:00Z' }, scan: { kind: tool } }
+domains:
+  a:
+    name: Billing
+    citations: [{ source: wiki, basis: documented }, { source: scan, basis: observed }]
+    alternatives: [{ member: /name, value: Invoicing }]
+  b: { reliability: 0.3 }
+  c: {}
+`,
+    });
+    expect(await oecm('reliability', 'oecm.yaml', '--at', '2026-06-01T00:00:00Z')).toBe(EXIT_OK);
+    expect(out).toBe(
+      'a: 0.468, from 2 citations\n' +
+        '  /name: "Billing"; sources also say "Invoicing"\n' +
+        'b: 0.3, given\n' +
+        'oecm.yaml: 2 entities with knowledge, 1 with contradictions\n',
+    );
+    out = '';
+    expect(await oecm('reliability', 'oecm.yaml', '--format', 'json')).toBe(EXIT_OK);
+    expect(JSON.parse(out).entities.map((item: { id: string }) => item.id)).toEqual(['a', 'b']);
+    expect(await oecm('reliability', 'oecm.yaml', '--at', 'yesterday')).toBe(EXIT_USAGE);
+  });
+});
+
 describe('usage', () => {
   it('shows help and the version', async () => {
     expect(await oecm('--help')).toBe(EXIT_OK);

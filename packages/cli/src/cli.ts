@@ -1,4 +1,4 @@
-// The oecm command: validate, resolve, bundle, lock and export models.
+// The oecm command: validate, resolve, bundle, lock and export models, and assess their reliability.
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -6,6 +6,7 @@ import { dirname, extname, isAbsolute, join, relative, resolve as resolvePath } 
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
+  assessReliability,
   bundleModel,
   canonicalize,
   DefaultLoader,
@@ -21,6 +22,7 @@ import {
   validateResolved,
   writeLockfile,
   type Diagnostic,
+  type EntityReliability,
   type LoadOptions,
   type Location,
   type ModelResult,
@@ -48,9 +50,10 @@ Commands:
   bundle <file>         Write a model as one document, with every include replaced
   lock <file>           Pin the remote content a model includes in the lock file
   export <file>         Write a model in an export format
+  reliability <file>    Report how far the entities can be relied on, and contradicting claims
 
 Options:
-  --format <format>     validate: text (default) or json; resolve, bundle: json or yaml;
+  --format <format>     validate, reliability: text (default) or json; resolve, bundle: json or yaml;
                         export: ${Object.keys(EXPORTERS).join(', ')}
   -o, --output <path>   resolve, bundle: write to a file instead of the standard output;
                         export: write the files into a directory
@@ -60,6 +63,7 @@ Options:
   --lockfile <file>     the lock file (default: oecm.lock.json next to the model)
   --offline             read remote content only from the cache
   --update              lock: fetch and pin all remote content again
+  --at <time>           reliability: the time that ages count to, such as 2026-06-01T00:00:00Z
   -h, --help            show this help
   -v, --version         show the version
 `;
@@ -73,6 +77,7 @@ const OPTIONS = {
   lockfile: { type: 'string' },
   offline: { type: 'boolean' },
   update: { type: 'boolean' },
+  at: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
 } as const;
@@ -85,6 +90,7 @@ const COMMAND_OPTIONS: Record<string, readonly OptionName[]> = {
   bundle: ['format', 'output', 'lockfile', 'offline'],
   lock: ['lockfile', 'offline', 'update'],
   export: ['format', 'output', 'strict', 'lockfile', 'offline'],
+  reliability: ['format', 'at', 'lockfile', 'offline'],
 };
 
 class UsageError extends Error {}
@@ -129,6 +135,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         return await bundle(files[0]!, values, io);
       case 'export':
         return await exportModel(files[0]!, values, io);
+      case 'reliability':
+        return await reliability(files[0]!, values, io);
       default:
         return await lock(files[0]!, values, io);
     }
@@ -319,6 +327,54 @@ async function exportModel(file: string, values: Values, io: Io): Promise<number
     await writeFile(path, exportedFile.content);
   }
   return EXIT_OK;
+}
+
+async function reliability(file: string, values: Values, io: Io): Promise<number> {
+  const format = values.format ?? 'text';
+  if (format !== 'text' && format !== 'json') {
+    throw new UsageError(`reliability writes text or json, not "${format}"`);
+  }
+  const at = values.at === undefined ? undefined : new Date(values.at);
+  if (at !== undefined && Number.isNaN(at.getTime())) {
+    throw new UsageError(
+      `--at needs a date and time, such as 2026-06-01T00:00:00Z, not "${values.at}"`,
+    );
+  }
+  const result = await loadModel(entryUri(file, io), loadOptions(values, io));
+  reportProblems(result.diagnostics, io);
+  if (!result.valid || !result.normalized) return EXIT_INVALID;
+  const assessed = assessReliability(result, at === undefined ? {} : { at });
+  if (format === 'json') {
+    io.stdout(`${JSON.stringify({ entities: assessed }, null, 2)}\n`);
+    return EXIT_OK;
+  }
+  for (const item of assessed) io.stdout(describeReliability(item));
+  const contradicted = assessed.filter((item) => item.contradictions.length > 0).length;
+  io.stdout(
+    `${file}: ${plural(assessed.length, 'entity', 'entities')} with knowledge, ${contradicted} with contradictions\n`,
+  );
+  return EXIT_OK;
+}
+
+/** "id: 0.85 from 2 citations", then a line for each member that sources disagree on. */
+function describeReliability(item: EntityReliability): string {
+  const how = item.given
+    ? 'given'
+    : item.citations > 0
+      ? `from ${plural(item.citations, 'citation')}`
+      : 'no citations';
+  const lines = [`${item.id}: ${item.reliability ?? 'unknown'}, ${how}`];
+  for (const contradiction of item.contradictions) {
+    const claimed = contradiction.claimed.map(json).join(', ');
+    lines.push(
+      `  ${contradiction.member}: ${json(contradiction.value)}; sources also say ${claimed}`,
+    );
+  }
+  return `${lines.join('\n')}\n`;
+}
+
+function json(value: unknown): string {
+  return value === undefined ? 'nothing' : JSON.stringify(value);
 }
 
 function outputFormat(values: Values, fallback: OutputFormat): OutputFormat {

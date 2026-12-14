@@ -55,6 +55,15 @@ export {
   type ResolveOptions,
   type ResolveResult,
 } from './resolve.ts';
+export {
+  assessReliability,
+  DEFAULT_RELIABILITY_RULES,
+  KNOWLEDGE_MEMBERS,
+  type Contradiction,
+  type EntityReliability,
+  type ReliabilityOptions,
+  type ReliabilityRules,
+} from './knowledge.ts';
 export { loadSchemas, schemaPath, SPEC_VERSION, validateSchema } from './schema.ts';
 export {
   isLocalId,

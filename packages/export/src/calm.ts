@@ -1,6 +1,7 @@
 // FINOS CALM 1.3: one architecture document with the nodes, relationships and interfaces of the
 // model. spec/formats/calm.md has the coverage matrix.
 
+import { KNOWLEDGE_MEMBERS } from '@oecm/core';
 import type { Exporter } from './index.ts';
 import { compare, list, record, splitId, text, texts, View, type Json } from './view.ts';
 
@@ -303,7 +304,9 @@ function describe(entity: Json, used: Set<string>, name: boolean): string | unde
 
 /** The members that CALM has no field for, with the metadata of the format block. */
 function metadataOf(entity: Json, used: ReadonlySet<string>, block: Json): Json | undefined {
-  const members = Object.entries(entity).filter(([key]) => !used.has(key));
+  const members = Object.entries(entity).filter(
+    ([key]) => !used.has(key) && !KNOWLEDGE_MEMBERS.includes(key),
+  );
   return sorted({ ...Object.fromEntries(members), ...record(block['metadata']) });
 }
 

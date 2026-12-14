@@ -25,6 +25,7 @@ const SCHEMA_FILES = [
   'modules/source.schema.json',
   'modules/data.schema.json',
   'modules/contracts.schema.json',
+  'modules/knowledge.schema.json',
   'model.schema.json',
 ];
 

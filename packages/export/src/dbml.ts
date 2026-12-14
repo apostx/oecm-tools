@@ -2,6 +2,7 @@
 // its tables, and table groups for the domains of the tables. spec/formats/dbml.md has the
 // coverage matrix.
 
+import { KNOWLEDGE_MEMBERS } from '@oecm/core';
 import type { Exporter } from './index.ts';
 import { compare, list, record, splitId, text, texts, View, type Json } from './view.ts';
 
@@ -586,6 +587,7 @@ function extras(entity: Json, used: ReadonlySet<string>): Array<[string, unknown
   const result = new Map<string, unknown>();
   for (const [key, value] of Object.entries(entity)) {
     if (used.has(key) || key === 'properties' || key === 'formats') continue;
+    if (KNOWLEDGE_MEMBERS.includes(key)) continue;
     result.set(key, value);
   }
   for (const [key, value] of Object.entries(record(entity['properties']) ?? {})) {

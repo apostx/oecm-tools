@@ -2,6 +2,7 @@
 // something, and the ends of relationship types that modules define. spec/modules has the rules.
 
 import { checkContracts } from './contracts.ts';
+import { checkKnowledge } from './knowledge.ts';
 import type { DiagnosticCode } from './diagnostics.ts';
 import { isPlainObject } from './parse.ts';
 import { formatPointer, parsePointer } from './pointer.ts';
@@ -51,6 +52,7 @@ export function checkRules(context: RuleContext): void {
     checkUnique(context, named, (name) => `another table of the data store is named "${name}"`);
   }
   checkContracts(context);
+  checkKnowledge(context);
 }
 
 function checkDataStore(context: RuleContext, store: Entity): void {
