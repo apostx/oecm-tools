@@ -745,17 +745,17 @@ describe('AsyncAPI export', () => {
     await expectGolden('asyncapi', result);
     expect(messages(result)).toEqual([
       'export-ignored-member: AsyncAPI has no place for "bindings" of an interface; it is left out',
-      'export-invalid-name: AsyncAPI needs the names of schemas to have only letters, digits, ".", "-" and "_"; "Odd name" is written as "Odd_name"',
-      'export-invalid-name: AsyncAPI needs the names of messages to have only letters, digits, ".", "-" and "_"; "Odd message" is written as "Odd_message"',
+      'export-changed: AsyncAPI needs the names of schemas to have only letters, digits, ".", "-" and "_"; "Odd name" is written as "Odd_name"',
+      'export-changed: AsyncAPI needs the names of messages to have only letters, digits, ".", "-" and "_"; "Odd message" is written as "Odd_message"',
       'export-left-out: AsyncAPI servers have no user name or password; the user information of the URL is left out',
       'export-left-out: AsyncAPI schemas are JSON Schema draft-07, which has no "$anchor"; it is left out',
-      'export-invalid-name: AsyncAPI needs the names of extensions to have only letters, digits, "-" and "_" after "x-"; "x-bad.name" is left out',
-      'export-invalid-name: AsyncAPI needs the names of extensions to have only letters, digits, "-" and "_" after "x-"; "x-bad.name" is left out',
+      'export-left-out: AsyncAPI needs the names of extensions to have only letters, digits, "-" and "_" after "x-"; "x-bad.name" is left out',
+      'export-left-out: AsyncAPI needs the names of extensions to have only letters, digits, "-" and "_" after "x-"; "x-bad.name" is left out',
       'export-left-out: AsyncAPI schemas are JSON Schema draft-07, which has no "contentSchema"; it is left out',
       'export-left-out: AsyncAPI schemas are JSON Schema draft-07, which has no "$dynamicAnchor"; it is left out',
       'export-left-out: AsyncAPI schemas are JSON Schema draft-07, which has no "minContains"; it is left out',
       'export-left-out: AsyncAPI schemas are JSON Schema draft-07, which has no "unevaluatedProperties"; it is left out',
-      'export-invalid-name: AsyncAPI needs the names of extensions to have only letters, digits, "-" and "_" after "x-"; "x-bad.name" is left out',
+      'export-left-out: AsyncAPI needs the names of extensions to have only letters, digits, "-" and "_" after "x-"; "x-bad.name" is left out',
       'export-left-out: AsyncAPI has the keys of messages in the Kafka binding, and the protocol of interface "admin/admin-events" is not kafka; the key is left out of its document',
       'export-left-out: AsyncAPI message examples have no key; it is left out',
       'export-left-out: the schema of AsyncAPI 3.0 allows no extensions of message examples; "x-sample" is left out',
@@ -763,8 +763,8 @@ describe('AsyncAPI export', () => {
       'export-left-out: AsyncAPI messages have no "deprecated"; it is left out',
       'export-left-out: AsyncAPI has the keys of messages in the Kafka binding, and the protocol of interface "admin/admin-events" is not kafka; the key is left out of its document',
       'export-left-out: AsyncAPI servers have no variables in their protocol; "{scheme}" of the URL is left out',
-      'export-invalid-name: AsyncAPI needs the names of parameters to have only letters, digits, "-" and "_"; "note.kind" is written as "note_kind", in the address too',
-      'export-invalid-name: AsyncAPI needs runtime expressions into a header or the payload of a message, such as "$message.header#/id", and "body.id" is not one; it is left out',
+      'export-changed: AsyncAPI needs the names of parameters to have only letters, digits, "-" and "_"; "note.kind" is written as "note_kind", in the address too',
+      'export-left-out: AsyncAPI needs runtime expressions into a header or the payload of a message, such as "$message.header#/id", and "body.id" is not one; it is left out',
       'export-left-out: AsyncAPI has the keys of messages in the Kafka binding, and the protocol of interface "partner-ws" is not kafka; the key is left out of its document',
       'export-left-out: AsyncAPI licenses have no SPDX identifier; "identifier" is left out',
       'export-left-out: AsyncAPI servers have no query or fragment; "?tls=1" of the URL is left out',
@@ -774,13 +774,13 @@ describe('AsyncAPI export', () => {
       'export-left-out: AsyncAPI has no extensions of the flows of OAuth 2.0; "x-flows" is left out',
       'export-left-out: AsyncAPI needs one security scheme for each alternative, and this one needs 2; it is left out',
       'export-left-out: AsyncAPI has no alternative without authentication; it is left out',
-      'export-invalid-name: AsyncAPI needs runtime expressions into a header or the payload of a message, such as "$message.header#/id", and "nowhere" is not one; the address of the reply is left out',
+      'export-left-out: AsyncAPI needs runtime expressions into a header or the payload of a message, such as "$message.header#/id", and "nowhere" is not one; the address of the reply is left out',
       'export-left-out: AsyncAPI takes the messages of a reply from its channel, and the reply has no channel; its messages are left out',
       'export-left-out: AsyncAPI needs the channel of a reply with an address to have no address, and channel "fixed-replies" has "shop.replies"; the address of the reply is left out',
       'export-left-out: the kafka binding in the block of the message has a key already; the key of the message is left out',
-      'export-invalid-name: AsyncAPI needs runtime expressions into a header or the payload of a message, such as "$message.header#/id", and "body.id" is not one; the correlation ID is left out',
+      'export-left-out: AsyncAPI needs runtime expressions into a header or the payload of a message, such as "$message.header#/id", and "body.id" is not one; the correlation ID is left out',
       'export-left-out: AsyncAPI has the format of a bearer token for the scheme "bearer" only; "bearerFormat" is left out',
-      'export-invalid-name: AsyncAPI needs the names of extensions to have only letters, digits, "-" and "_" after "x-"; "x-bad.name" is left out',
+      'export-left-out: AsyncAPI needs the names of extensions to have only letters, digits, "-" and "_" after "x-"; "x-bad.name" is left out',
       'export-left-out: the object at "/info" has "title" already; the one to add is left out',
       'export-left-out: the document has no object at "/nowhere"; the members to add there are left out',
     ]);
@@ -969,7 +969,7 @@ operations:
 `);
     const result = asyncapi.export(model);
     expect(messages(result)).toEqual([
-      'export-invalid-name: AsyncAPI needs the names of schemas to have only letters, digits, ".", "-" and "_"; "a~b" is written as "a_b"',
+      'export-changed: AsyncAPI needs the names of schemas to have only letters, digits, ".", "-" and "_"; "a~b" is written as "a_b"',
     ]);
     // The AsyncAPI parser reads a member named "__proto__" as the prototype of its object, so the
     // documents are read here without it.

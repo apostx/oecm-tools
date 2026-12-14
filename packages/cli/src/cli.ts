@@ -55,7 +55,7 @@ Options:
   -o, --output <path>   resolve, bundle: write to a file instead of the standard output;
                         export: write the files into a directory
   --canonical           resolve: write the JSON Canonicalization Scheme (RFC 8785) form
-  --strict              validate: fail on warnings too
+  --strict              validate, export: fail on warnings too; export then writes nothing
   --partial             validate: references to entities that other models define are warnings
   --lockfile <file>     the lock file (default: oecm.lock.json next to the model)
   --offline             read remote content only from the cache
@@ -84,7 +84,7 @@ const COMMAND_OPTIONS: Record<string, readonly OptionName[]> = {
   resolve: ['format', 'output', 'canonical', 'lockfile', 'offline'],
   bundle: ['format', 'output', 'lockfile', 'offline'],
   lock: ['lockfile', 'offline', 'update'],
-  export: ['format', 'output', 'lockfile', 'offline'],
+  export: ['format', 'output', 'strict', 'lockfile', 'offline'],
 };
 
 class UsageError extends Error {}
@@ -291,6 +291,10 @@ async function exportModel(file: string, values: Values, io: Io): Promise<number
   const exported = exporter.export(result);
   reportProblems(exported.diagnostics, io);
   if (exported.diagnostics.some((diagnostic) => diagnostic.severity === 'error')) {
+    return EXIT_INVALID;
+  }
+  if (values.strict && result.diagnostics.length + exported.diagnostics.length > 0) {
+    io.stderr('oecm: --strict: there are warnings, so nothing is written\n');
     return EXIT_INVALID;
   }
   if (values.output === undefined) {

@@ -109,7 +109,7 @@ describe('JSON Schema export', () => {
       'export-ignored-member: JSON Schema has no place for "comment" of the model; it is left out',
       'export-ignored-member: JSON Schema has no place for "minProperties" of a component; it is left out',
       'export-ignored-member: JSON Schema has no place for "union" of an expression that is not a union; it is left out',
-      'export-invalid-name: JSON Schema needs the anchors of a file to differ, and another schema of the file has the anchor "tag"; it is left out',
+      'export-left-out: JSON Schema needs the anchors of a file to differ, and another schema of the file has the anchor "tag"; it is left out',
       'export-left-out: "additionalFields" of an object that extends others is written as "unevaluatedProperties", which the block gives too; the block\'s is left out',
       'export-left-out: JSON Schema writes the keys of a map as strings, and these keys are not strings, integers or booleans; the keys are left out',
     ]);

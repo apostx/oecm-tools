@@ -646,7 +646,7 @@ class AvroExport {
       // Reported where the model of the entity, or a model it is in, sets the namespace.
       const model = this.#view.path(id).slice(0, -2);
       this.#report(
-        'export-invalid-name',
+        'export-changed',
         `Avro needs namespaces of names of letters, digits and "_" that do not start with a digit; the namespace "${namespace}" is written as "${written}"`,
         { id: undefined, tokens: [...model, 'namespace'] },
       );
@@ -1087,7 +1087,7 @@ class AvroExport {
     if (this.#unnamedReported.has(key)) return;
     this.#unnamedReported.add(key);
     this.#report(
-      'export-missing-member',
+      'export-changed',
       `Avro needs a name for each variant of a union that it defines a type for; variant ${variant.index + 1} of "${variant.hint}" is written as "${definition.wanted}"`,
       variant.place,
     );
@@ -1643,7 +1643,7 @@ class AvroExport {
           changed = true;
           if (definition.given) {
             this.#report(
-              'export-invalid-name',
+              'export-changed',
               `Avro refers from a namespace to types of no namespace only by names that the namespace qualifies, and "${context.name}" in "${ns}" refers to "${definition.wanted}"; "${definition.wanted}" is written in the namespace "${FALLBACK_NAMESPACE}"`,
               definition.place,
             );
@@ -1747,7 +1747,7 @@ class AvroExport {
     const valid = avroName(item.wanted);
     if (valid !== item.wanted && item.given) {
       this.#report(
-        'export-invalid-name',
+        'export-changed',
         `Avro needs names of letters, digits and "_" that do not start with a digit; the ${what} "${item.wanted}" is written as "${valid}"`,
         place,
       );
@@ -1760,7 +1760,7 @@ class AvroExport {
     }
     if (conflict !== undefined && item.given) {
       this.#report(
-        'export-invalid-name',
+        'export-changed',
         `${conflict}, so the ${what} "${item.wanted}" is written as "${name}"`,
         place,
       );

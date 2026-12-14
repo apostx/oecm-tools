@@ -394,23 +394,28 @@ tables:
 `);
     const result = dbml.export(model);
     expect(messages(result)).toEqual([
-      'export-invalid-name: DBML front matter cannot have the key " padded"; it is left out',
-      'export-invalid-name: DBML reads the front matter key "diagram_type" as the kind of the file; it is left out',
-      'export-invalid-name: DBML front matter cannot have the key "key: colon"; it is left out',
-      'export-invalid-name: DBML front matter values are single lines; "multi" is left out',
+      'export-left-out: DBML front matter cannot have the key " padded"; it is left out',
+      'export-left-out: DBML reads the front matter key "diagram_type" as the kind of the file; it is left out',
+      'export-left-out: DBML front matter cannot have the key "key: colon"; it is left out',
+      'export-left-out: DBML front matter values are single lines; "multi" is left out',
       'export-invalid-name: DBML reads enum "e" as "public.e", which another enum of the data store also is',
       'export-invalid-name: DBML reads table "t" as "public.t", which table "t" also is',
-      'export-invalid-name: "a_b" and "a-b" become the same DBML property "a_b"; "a_b" is left out',
-      'export-invalid-name: DBML reads the property "note" as its setting "note"; "note" is left out',
-      'export-invalid-name: DBML cannot write an expression with a backtick; it is left out',
-      'export-invalid-name: DBML cannot write an expression with a backtick; it is left out',
-      'export-invalid-name: DBML cannot write an expression with a backtick; it is left out',
-      'export-invalid-name: DBML cannot write an expression with a backtick; it is left out',
-      'export-invalid-name: DBML reads the property "ref" as its setting "ref"; "ref" is left out',
-      'export-invalid-name: DBML reads the property "inactive" as its setting "inactive"; "inactive" is left out',
-      'export-invalid-name: DBML names a table group by the name of its domain, and domain "a" also has the name "Same"; the tables are left ungrouped',
+      'export-left-out: "a_b" and "a-b" become the same DBML property "a_b"; "a_b" is left out',
+      'export-left-out: DBML reads the property "note" as its setting "note"; "note" is left out',
+      'export-left-out: DBML cannot write an expression with a backtick; it is left out',
+      'export-left-out: DBML cannot write an expression with a backtick; it is left out',
+      'export-left-out: DBML cannot write an expression with a backtick; it is left out',
+      'export-left-out: DBML cannot write an expression with a backtick; it is left out',
+      'export-left-out: DBML reads the property "ref" as its setting "ref"; "ref" is left out',
+      'export-left-out: DBML reads the property "inactive" as its setting "inactive"; "inactive" is left out',
+      'export-left-out: DBML names a table group by the name of its domain, and domain "a" also has the name "Same"; the tables are left ungrouped',
     ]);
-    expect(result.diagnostics.every((diagnostic) => diagnostic.severity === 'error')).toBe(true);
+    // Only the names that DBML reads as the same are errors; what is left out is a warning.
+    const errors = result.diagnostics.filter((diagnostic) => diagnostic.severity === 'error');
+    expect(errors.map((diagnostic) => diagnostic.code)).toEqual([
+      'export-invalid-name',
+      'export-invalid-name',
+    ]);
     // What is left is still DBML.
     expect(() => parse(result.files[0]!.content)).not.toThrow();
   });

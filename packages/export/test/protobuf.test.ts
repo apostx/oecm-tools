@@ -1129,21 +1129,21 @@ describe('Protocol Buffers export', () => {
     ]);
     expect(messages(result)).toEqual([
       'export-ignored-member: Protocol Buffers has no option "idempotency_level" for a message; it is left out',
-      'export-invalid-name: protobuf cannot reserve 0 to 1: numbers from 1 to 536870911 can be reserved; it is left out',
+      'export-left-out: protobuf cannot reserve 0 to 1: numbers from 1 to 536870911 can be reserved; it is left out',
       'export-ignored-member: Protocol Buffers has no definition for the type "size", which is written as its expression where it is used; "reserved" of its block is left out',
       'export-ignored-member: Protocol Buffers writes the type "timestamp-ms" as google.protobuf.Timestamp, so "parent" of its block is left out',
-      'export-invalid-name: protobuf needs packages of names of letters, digits and "_" that do not start with a digit; the namespace "shop-admin" is the package "shop_admin"',
-      'export-missing-member: protobuf needs a number for each extension; "no-number" is left out',
-      'export-invalid-name: protobuf needs the extensions of google.protobuf.EnumOptions to have different numbers; "again" has the number 50008 of another and is left out',
+      'export-changed: protobuf needs packages of names of letters, digits and "_" that do not start with a digit; the namespace "shop-admin" is the package "shop_admin"',
+      'export-left-out: protobuf needs a number for each extension; "no-number" is left out',
+      'export-left-out: protobuf needs the extensions of google.protobuf.EnumOptions to have different numbers; "again" has the number 50008 of another and is left out',
       'export-left-out: protobuf has no type for "tree", which holds itself through lists or maps; it is written as google.protobuf.Value',
-      'export-missing-member: protobuf needs a name for each variant of a oneof; variant 4 of "Payment" is written as "value_4"',
-      'export-missing-member: proto3 needs an enum to have the value 0, first; "Priority" has "PRIORITY_UNSPECIFIED" for it',
+      'export-changed: protobuf needs a name for each variant of a oneof; variant 4 of "Payment" is written as "value_4"',
+      'export-changed: proto3 needs an enum to have the value 0, first; "Priority" has "PRIORITY_UNSPECIFIED" for it',
       'export-ignored-member: Protocol Buffers writes no message for "item-added", which has the payload "Item"; "options" of its block is left out',
       'export-left-out: gRPC has no requests that the provider sends; "announce" is left out',
       'export-ignored-member: Protocol Buffers has no method for "daily-report", which has no gRPC binding; "options" of its block is left out',
-      'export-invalid-name: protobuf needs the value of an option to be one value of its text format, such as a quoted string, an identifier, a number or a message in braces; the value of "(acme.options.v1.http)" is left out',
+      'export-left-out: protobuf needs the value of an option to be one value of its text format, such as a quoted string, an identifier, a number or a message in braces; the value of "(acme.options.v1.http)" is left out',
       'export-ignored-member: Protocol Buffers has no service for "reports", which has no gRPC requests; "service" of its block is left out',
-      'export-invalid-name: protobuf needs names of letters, digits and "_" that do not start with a digit; the field "id-code" is written as "id_code", and keeps "id-code" as its JSON name',
+      'export-changed: protobuf needs names of letters, digits and "_" that do not start with a digit; the field "id-code" is written as "id_code", and keeps "id-code" as its JSON name',
     ]);
     expect(result.diagnostics.map((diagnostic) => diagnostic.path)).toEqual([
       '/types/item/formats/protobuf/options/idempotency_level',
@@ -1256,18 +1256,18 @@ models:
   it('renames what protoc would read as another name or reject', async () => {
     const result = protobuf.export(await modelOf(CASES.names));
     expect(messages(result)).toEqual([
-      'export-invalid-name: "Note" is already defined, so the message "Note" is written as "Note_2"',
-      'export-invalid-name: "RED" of "p.Color" differs from it only in case, in "_" or in the prefix "Color", so the enum value "COLOR_RED" is written as "COLOR_RED_2"',
-      'export-invalid-name: protobuf reads "option" as the start of a statement; the enum value "option" is written as "option_"',
-      'export-invalid-name: protobuf needs names of letters, digits and "_" that do not start with a digit; the enum value "blue-ish" is written as "blue_ish"',
-      'export-invalid-name: "p.RED" is a value of "p.Color": protobuf defines the values of an enum beside the enum, so the enum value "RED" is written as "RED_2"',
-      'export-invalid-name: "order_id" of "p.Order" has the JSON name "orderId", so the field "orderId" is written as "orderId_2"',
-      'export-invalid-name: "order_id" of "p.Order" has the JSON name "orderId", so the json_name of "label" is left out',
-      'export-invalid-name: protobuf needs names of letters, digits and "_" that do not start with a digit; the field "1st" is written as "_1st", and keeps "1st" as its JSON name',
-      'export-invalid-name: the name "reserved_name" is reserved in "p.Order", so the field "reserved_name" is written as "reserved_name_2"',
-      'export-invalid-name: the message of the entries of the map would be "p.Order.TagsEntry", which is the message of the entries of the map "tags", so the field "Tags" is written as "Tags_2"',
-      'export-invalid-name: "p.Order.TagsEntry" is the message of the entries of the map "tags", so the message "TagsEntry" is written as "TagsEntry_2"',
-      'export-invalid-name: "p.Order._foo" is the oneof that protoc makes for the optional field "foo", so the message "_foo" is written as "_foo_2"',
+      'export-changed: "Note" is already defined, so the message "Note" is written as "Note_2"',
+      'export-changed: "RED" of "p.Color" differs from it only in case, in "_" or in the prefix "Color", so the enum value "COLOR_RED" is written as "COLOR_RED_2"',
+      'export-changed: protobuf reads "option" as the start of a statement; the enum value "option" is written as "option_"',
+      'export-changed: protobuf needs names of letters, digits and "_" that do not start with a digit; the enum value "blue-ish" is written as "blue_ish"',
+      'export-changed: "p.RED" is a value of "p.Color": protobuf defines the values of an enum beside the enum, so the enum value "RED" is written as "RED_2"',
+      'export-changed: "order_id" of "p.Order" has the JSON name "orderId", so the field "orderId" is written as "orderId_2"',
+      'export-left-out: "order_id" of "p.Order" has the JSON name "orderId", so the json_name of "label" is left out',
+      'export-changed: protobuf needs names of letters, digits and "_" that do not start with a digit; the field "1st" is written as "_1st", and keeps "1st" as its JSON name',
+      'export-changed: the name "reserved_name" is reserved in "p.Order", so the field "reserved_name" is written as "reserved_name_2"',
+      'export-changed: the message of the entries of the map would be "p.Order.TagsEntry", which is the message of the entries of the map "tags", so the field "Tags" is written as "Tags_2"',
+      'export-changed: "p.Order.TagsEntry" is the message of the entries of the map "tags", so the message "TagsEntry" is written as "TagsEntry_2"',
+      'export-changed: "p.Order._foo" is the oneof that protoc makes for the optional field "foo", so the message "_foo" is written as "_foo_2"',
     ]);
     expect(paths(result)).toEqual([
       '/messages/note-message/name',
@@ -1330,11 +1330,11 @@ models:
   it('numbers what the model leaves open, gives twice or reserves', async () => {
     const result = protobuf.export(await modelOf(CASES.numbers));
     expect(messages(result)).toEqual([
-      'export-invalid-name: protobuf cannot reserve 6 to 8: it overlaps another reserved range; it is left out',
-      'export-invalid-name: protobuf cannot reserve 9 to 7: a range cannot start after it ends; it is left out',
-      'export-invalid-name: protobuf needs the numbers of enum values not to be reserved: the number -2 is reserved, so "E_MINUS" is written with 2',
-      'export-invalid-name: protobuf needs the field numbers of a message to differ and not be reserved: the number 3 is reserved, so "a" is written with 2',
-      'export-invalid-name: protobuf needs the field numbers of a message to differ and not be reserved: 1 is the number of "b", so "c" is written with 4',
+      'export-left-out: protobuf cannot reserve 6 to 8: it overlaps another reserved range; it is left out',
+      'export-left-out: protobuf cannot reserve 9 to 7: a range cannot start after it ends; it is left out',
+      'export-changed: protobuf needs the numbers of enum values not to be reserved: the number -2 is reserved, so "E_MINUS" is written with 2',
+      'export-changed: protobuf needs the field numbers of a message to differ and not be reserved: the number 3 is reserved, so "a" is written with 2',
+      'export-changed: protobuf needs the field numbers of a message to differ and not be reserved: 1 is the number of "b", so "c" is written with 4',
     ]);
     expect(paths(result)).toEqual([
       '/types/n/formats/protobuf/reserved/2',
@@ -1383,8 +1383,8 @@ models:
       keys('byEnum'),
       keys('byFloat'),
       keys('byTime'),
-      'export-invalid-name: "a/a.proto", the file of the package "d", is the path of another file; it is written as "a/a_2.proto"',
-      'export-invalid-name: "google/protobuf/any.proto", the file of the package "e", is a file of the well-known types; it is written as "google/protobuf/any_2.proto"',
+      'export-changed: "a/a.proto", the file of the package "d", is the path of another file; it is written as "a/a_2.proto"',
+      'export-changed: "google/protobuf/any.proto", the file of the package "e", is a file of the well-known types; it is written as "google/protobuf/any_2.proto"',
       'export-ignored-member: a file cannot import itself, so the import of "b/b.proto" in "b/b.proto" is left out',
       'export-ignored-member: a file cannot import another twice, so the import of "google/protobuf/duration.proto" in "b/b.proto" is left out',
       'export-left-out: protobuf files cannot import each other, so the field "x" refers to google.protobuf.Any instead',
@@ -1447,11 +1447,11 @@ models:
     const packable = 'repeated fields of numbers, booleans and enums';
     expect(messages(result)).toEqual([
       ...Array<string>(8).fill(
-        'export-invalid-name: protobuf needs the value of an option to be one value of its text format, such as a quoted string, an identifier, a number or a message in braces; the value of "(x.opt.text)" is left out',
+        'export-left-out: protobuf needs the value of an option to be one value of its text format, such as a quoted string, an identifier, a number or a message in braces; the value of "(x.opt.text)" is left out',
       ),
       'export-ignored-member: Protocol Buffers has no extensions in enums; "extend" of the block of "kind" is left out',
       'export-ignored-member: protobuf has no json_name for extensions; "jsonName" of "named" is left out',
-      'export-invalid-name: protobuf needs the extensions of google.protobuf.MessageOptions to have numbers from 1000; "low" has the number 999 and is left out',
+      'export-left-out: protobuf needs the extensions of google.protobuf.MessageOptions to have numbers from 1000; "low" has the number 999 and is left out',
       ignored('jstype', integers, 'single'),
       ignored('lazy', 'fields of message types', 'single'),
       ignored('packed', packable, 'single'),
@@ -1461,7 +1461,7 @@ models:
       'export-ignored-member: Protocol Buffers writes the union field "choice" as a oneof, which has no "jsonName"; it is left out',
       'export-ignored-member: Protocol Buffers has no option "packed" for a oneof; it is left out',
       'export-ignored-member: "import" names the file of the protobuf type in "type", which the block does not give; it is left out',
-      'export-invalid-name: protobuf has no JSON names that start with "[" and end with "]", so the json_name of "bracket" is left out',
+      'export-left-out: protobuf has no JSON names that start with "[" and end with "]", so the json_name of "bracket" is left out',
       'export-left-out: the extension of the option "(x.opt.low)" is left out, so the option is too',
     ]);
     const field = '/types/fields/fields';

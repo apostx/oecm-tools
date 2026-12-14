@@ -432,7 +432,7 @@ class DocumentWriter {
       const key = freeKey(name, NOT_IN_NAMES, used, '_');
       keys.set(name, key);
       this.#report(
-        'export-invalid-name',
+        'export-changed',
         `AsyncAPI needs the names of parameters to have only letters, digits, "-" and "_"; "${name}" is written as "${key}", in the address too`,
         at(place, 'parameters', index, 'name'),
       );
@@ -573,7 +573,7 @@ class DocumentWriter {
     const location = text(value['location']);
     if (location === undefined || RUNTIME_EXPRESSION.test(location)) return location;
     this.#report(
-      'export-invalid-name',
+      'export-left-out',
       `AsyncAPI needs runtime expressions into a header or the payload of a message, such as "$message.header#/id", and "${location}" is not one; ${what} is left out`,
       at(place, 'location'),
     );

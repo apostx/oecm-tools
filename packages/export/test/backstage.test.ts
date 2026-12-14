@@ -85,7 +85,7 @@ components:
 `);
     expect(messages(backstage.export(model))).toEqual([
       'export-missing-member: Backstage needs an owner for this entity',
-      'export-invalid-name: the tag "!!" cannot be a Backstage tag',
+      'export-left-out: the tag "!!" cannot be a Backstage tag; it is left out',
       'export-missing-member: Backstage needs a type: set "kind"',
       'export-missing-member: Backstage needs a type: set "kind"',
     ]);
@@ -128,7 +128,7 @@ models:
 `);
     const result = backstage.export(model);
     expect(messages(result)).toEqual([
-      `export-invalid-name: the annotation key "${long}" cannot be a Backstage annotation key`,
+      `export-left-out: the annotation key "${long}" cannot be a Backstage annotation key; it is left out`,
     ]);
     const [team] = entities(result.files[0]!.content);
     expect(team?.metadata).toEqual({

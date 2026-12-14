@@ -882,19 +882,19 @@ describe('OpenAPI export', () => {
       'export-ignored-member: OpenAPI has no place for "xml" of a component; it is left out',
       'export-ignored-member: OpenAPI has no place for "xml" of an interface; it is left out',
       'export-ignored-member: OpenAPI has no place for "jsonSchemaDialect" of an operation; it is left out',
-      'export-invalid-name: OpenAPI needs paths that start with "/"; the operation is left out',
-      'export-invalid-name: OpenAPI reads "/items/{code}" as the path "/items/{id}" of operation "delete-item", with other names of parameters; the operation is left out',
+      'export-left-out: OpenAPI needs paths that start with "/"; the operation is left out',
+      'export-left-out: OpenAPI reads "/items/{code}" as the path "/items/{id}" of operation "delete-item", with other names of parameters; the operation is left out',
       'export-left-out: OpenAPI allows one operation for a method and path, and operation "list-items" has GET /items; the operation is left out',
       'export-left-out: OpenAPI writes a callback in the request it answers, and operation "bad-path" is not written; the callback is left out',
       'export-left-out: OpenAPI has no API keys sent as a user name or password; the alternative that needs one is left out',
-      'export-invalid-name: OpenAPI needs the names of schemas to have only letters, digits, ".", "-" and "_"; "Odd name" is written as "Odd_name"',
+      'export-changed: OpenAPI needs the names of schemas to have only letters, digits, ".", "-" and "_"; "Odd name" is written as "Odd_name"',
       'export-left-out: OpenAPI 3.1 has no streams of values: each side is written as one value',
       'export-left-out: OpenAPI links lead to requests that a document has in its paths, and operation "bad-path" is not one; the link is left out',
       'export-left-out: OpenAPI carries the fields of this input as parameters and a body, not as one object, so the keywords of its JSON Schema block are left out',
       'export-left-out: OpenAPI applies encodings to multipart and form bodies, and the body has neither media type; the encoding is left out',
-      'export-invalid-name: OpenAPI needs the operation IDs of a document to differ, and another operation of the document is "listItems"; it is left out',
-      'export-missing-member: OpenAPI needs the URL of a callback: set "path"',
-      'export-invalid-name: OpenAPI needs the callbacks of a request to have different names, and another callback of operation "subscribe" is named "ping"; it is left out',
+      'export-left-out: OpenAPI needs the operation IDs of a document to differ, and another operation of the document is "listItems"; it is left out',
+      'export-left-out: OpenAPI needs the URL of a callback, which "path" gives; the callback is left out',
+      'export-left-out: OpenAPI needs the callbacks of a request to have different names, and another callback of operation "subscribe" is named "ping"; it is left out',
       'export-left-out: OpenAPI has no security schemes of kind "scram-sha256"; the alternative that needs one is left out',
       'export-left-out: the object at "/info" has "title" already; the one to add is left out',
       'export-left-out: the document has no object at "/nowhere"; the members to add there are left out',
@@ -1039,7 +1039,7 @@ operations:
 `);
     const result = openapi.export(model);
     expect(messages(result)).toEqual([
-      'export-invalid-name: OpenAPI needs the names of schemas to have only letters, digits, ".", "-" and "_"; "a~b" is written as "a_b"',
+      'export-changed: OpenAPI needs the names of schemas to have only letters, digits, ".", "-" and "_"; "a~b" is written as "a_b"',
     ]);
     await validateAll(result);
     const document = documents(result).get('i.openapi.yaml')!;

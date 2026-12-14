@@ -1274,7 +1274,7 @@ class Schema {
         name = `variant${index + 1}`;
         given = false;
         this.#report(
-          'export-missing-member',
+          'export-changed',
           `GraphQL needs a name for each variant of a union; variant ${index + 1} of "${hint}" is written as "${name}"`,
           variantPlace,
         );
@@ -1754,7 +1754,7 @@ class Schema {
     const query = this.#roots.get('query');
     if (query !== undefined && query.fields.length === 0) {
       this.#report(
-        'export-missing-member',
+        'export-changed',
         `GraphQL needs a query, and "${this.#local(this.#id)}" has no GraphQL request for one; the query type has the field "${PLACEHOLDER}"`,
         { id: this.#id, tokens: [] },
       );
@@ -1764,14 +1764,14 @@ class Schema {
       if (definition.kind === 'object' || definition.kind === 'interface') {
         if (definition.fields.length > 0) continue;
         this.#report(
-          'export-missing-member',
+          'export-changed',
           `GraphQL needs object types to have fields, and "${definition.wanted}" has none it can write; it has the field "${PLACEHOLDER}"`,
           definition.place,
         );
         definition.fields.push(this.#placeholderField(definition.place));
       } else if (definition.kind === 'input' && definition.fields.length === 0) {
         this.#report(
-          'export-missing-member',
+          'export-changed',
           `GraphQL needs input object types to have fields, and "${definition.wanted}" has none that is not read-only; it has the field "${PLACEHOLDER}"`,
           definition.place,
         );
@@ -1911,7 +1911,7 @@ class Schema {
     const { valid, why } = graphqlName(item.wanted, enumValue);
     if (why !== undefined && item.given) {
       this.#report(
-        'export-invalid-name',
+        'export-changed',
         `${why}; the ${what} "${item.wanted}" is written as "${valid}"`,
         item.place,
       );
@@ -1924,7 +1924,7 @@ class Schema {
     }
     if (conflict !== undefined && item.given) {
       this.#report(
-        'export-invalid-name',
+        'export-changed',
         `${conflict}, so the ${what} "${item.wanted}" is written as "${name}"`,
         item.place,
       );
@@ -2025,7 +2025,7 @@ class Schema {
           continue;
         }
         this.#report(
-          'export-missing-member',
+          'export-left-out',
           `"@${use.directive.name}" needs the argument "${argument.wanted}"; this use of it is left out`,
           use.place,
         );

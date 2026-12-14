@@ -718,7 +718,7 @@ class Builder {
       // Reported where the model of the entity, or a model it is in, sets the namespace.
       const model = this.#view.path(id).slice(0, -2);
       this.#report(
-        'export-invalid-name',
+        'export-changed',
         `protobuf needs packages of names of letters, digits and "_" that do not start with a digit; the namespace "${namespace}" is the package "${written}"`,
         { id: undefined, tokens: [...model, 'namespace'] },
       );
@@ -977,7 +977,7 @@ class Builder {
         name = `${oneof.wanted}_${index + 1}`;
         given = false;
         this.#report(
-          'export-missing-member',
+          'export-changed',
           `protobuf needs a name for each variant of a oneof; variant ${index + 1} of "${oneof.given ? oneof.wanted : message.wanted}" is written as "${name}"`,
           variantPlace,
         );
@@ -1332,7 +1332,7 @@ class Builder {
         const reason = invalid.get(field);
         if (reason !== undefined) {
           this.#report(
-            'export-invalid-name',
+            'export-changed',
             `protobuf needs the field numbers of a message to differ and not be reserved: ${reason}, so "${field.wanted}" is written with ${number}`,
             field.numberPlace,
           );
@@ -1392,7 +1392,7 @@ class Builder {
         used.add(number);
         if (invalid.has(value)) {
           this.#report(
-            'export-invalid-name',
+            'export-changed',
             `protobuf needs the numbers of enum values not to be reserved: the number ${value.explicit} is reserved, so "${value.wanted}" is written with ${number}`,
             value.numberPlace,
           );
@@ -1406,7 +1406,7 @@ class Builder {
     if (zero < 0) {
       const name = `${upperSnake(identifier(definition.wanted))}_UNSPECIFIED`;
       this.#report(
-        'export-missing-member',
+        'export-changed',
         `proto3 needs an enum to have the value 0, first; "${definition.wanted}" has "${name}" for it`,
         definition.place,
       );
@@ -1449,7 +1449,7 @@ class Builder {
               : undefined;
       if (problem !== undefined) {
         this.#report(
-          'export-invalid-name',
+          'export-left-out',
           `protobuf cannot reserve ${written}: ${problem}; it is left out`,
           at(place, 'reserved', index),
         );
@@ -1477,7 +1477,7 @@ class Builder {
         const field = this.#field(scope, value, name, true, fieldPlace, [], 'extension');
         if (field.explicit === undefined) {
           this.#report(
-            'export-missing-member',
+            'export-left-out',
             `protobuf needs a number for each extension; "${name}" is left out`,
             fieldPlace,
           );
@@ -1486,7 +1486,7 @@ class Builder {
         }
         if (field.explicit < MIN_OPTION_EXTENSION) {
           this.#report(
-            'export-invalid-name',
+            'export-left-out',
             `protobuf needs the extensions of ${extendee} to have numbers from ${MIN_OPTION_EXTENSION}; "${name}" has the number ${field.explicit} and is left out`,
             field.numberPlace,
           );
@@ -1496,7 +1496,7 @@ class Builder {
         const key = `${extendee.replace(/^\./, '')}#${field.explicit}`;
         if (this.#extensionNumbers.has(key)) {
           this.#report(
-            'export-invalid-name',
+            'export-left-out',
             `protobuf needs the extensions of ${extendee} to have different numbers; "${name}" has the number ${field.explicit} of another and is left out`,
             field.numberPlace,
           );
@@ -1711,7 +1711,7 @@ class Builder {
             result.push(this.#option(name, item, itemPlace));
           } else {
             this.#report(
-              'export-invalid-name',
+              'export-left-out',
               `protobuf needs the value of an option to be one value of its text format, such as a quoted string, an identifier, a number or a message in braces; the value of "${name}" is left out`,
               itemPlace,
             );
@@ -1762,7 +1762,7 @@ class Builder {
           ? 'is a file of the well-known types'
           : 'is the path of another file';
         this.#report(
-          'export-invalid-name',
+          'export-changed',
           `"${wanted}", the file of the package "${file.package ?? ''}", ${why}; it is written as "${path}"`,
           at(file.place, 'path'),
         );
@@ -1877,7 +1877,7 @@ class Builder {
           : undefined;
       if (problem !== undefined) {
         this.#report(
-          'export-invalid-name',
+          'export-left-out',
           `${problem}, so the json_name of "${field.wanted}" is left out`,
           field.jsonPlace,
         );
@@ -2001,7 +2001,7 @@ class Builder {
           ? `protobuf reads "${sanitized}" as the start of a statement`
           : 'protobuf needs names of letters, digits and "_" that do not start with a digit';
       this.#report(
-        'export-invalid-name',
+        'export-changed',
         `${why}; the ${what} "${item.wanted}" is written as "${valid}"${note}`,
         item.place,
       );
@@ -2019,7 +2019,7 @@ class Builder {
     }
     if (reason !== undefined && item.given) {
       this.#report(
-        'export-invalid-name',
+        'export-changed',
         `${reason}, so the ${what} "${item.wanted}" is written as "${name}"`,
         item.place,
       );

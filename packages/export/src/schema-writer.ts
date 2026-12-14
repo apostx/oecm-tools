@@ -126,7 +126,7 @@ const ASYNCAPI_EXTENSION = /^x-[A-Za-z0-9_-]+$/;
 export function asyncapiExtension(key: string, report: Report, place: Place): boolean {
   if (ASYNCAPI_EXTENSION.test(key)) return true;
   report(
-    'export-invalid-name',
+    'export-left-out',
     `AsyncAPI needs the names of extensions to have only letters, digits, "-" and "_" after "x-"; "${key}" is left out`,
     place,
   );
@@ -682,7 +682,7 @@ export class SchemaWriter {
         const anchor = String(value);
         if (this.#anchors.has(anchor)) {
           this.#report(
-            'export-invalid-name',
+            'export-left-out',
             `JSON Schema needs the anchors of a file to differ, and another schema of the file has the anchor "${anchor}"; it is left out`,
             at(place, member),
           );
@@ -905,7 +905,7 @@ export function componentKeys(
     for (let number = 2; used.has(fixed); number++) fixed = `${base}_${number}`;
     used.add(fixed);
     report(
-      'export-invalid-name',
+      'export-changed',
       `${format} needs the names of ${what} to have only letters, digits, ".", "-" and "_"; "${key}" is written as "${fixed}"`,
       { id, tokens: ['name'] },
     );

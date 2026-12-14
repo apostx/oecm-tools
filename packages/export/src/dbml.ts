@@ -150,7 +150,7 @@ class DbmlWriter {
     for (const [key, value] of extras(this.#store, used)) {
       const problem = frontMatterProblem(key, value);
       if (problem !== undefined) {
-        this.#view.reportIn('export-invalid-name', problem, this.#id, memberOf(this.#store, key));
+        this.#view.reportIn('export-left-out', problem, this.#id, memberOf(this.#store, key));
         continue;
       }
       lines.push(`${key}: ${frontMatterValue(value)}`);
@@ -441,7 +441,7 @@ class DbmlWriter {
       const other = seen.get(groupName);
       if (other !== undefined) {
         const message = `DBML names a table group by the name of its domain, and domain "${other}" also has the name "${groupName}"; the tables are left ungrouped`;
-        this.#view.report('export-invalid-name', message, domain, 'name');
+        this.#view.report('export-left-out', message, domain, 'name');
         continue;
       }
       seen.set(groupName, domain);
@@ -563,7 +563,7 @@ class DbmlWriter {
         const message = settings.includes(lower)
           ? `DBML reads the property "${property}" as its setting "${lower}"; "${key}" is left out`
           : `"${key}" and "${other}" become the same DBML property "${lower}"; "${key}" is left out`;
-        this.#view.reportIn('export-invalid-name', message, id, [...at, ...member]);
+        this.#view.reportIn('export-left-out', message, id, [...at, ...member]);
         continue;
       }
       written.set(lower, key);
@@ -576,7 +576,7 @@ class DbmlWriter {
   #expression(id: string, at: Array<string | number>, expression: string): string | undefined {
     if (!expression.includes('`')) return `\`${expression}\``;
     const message = 'DBML cannot write an expression with a backtick; it is left out';
-    this.#view.reportIn('export-invalid-name', message, id, at);
+    this.#view.reportIn('export-left-out', message, id, at);
     return undefined;
   }
 }

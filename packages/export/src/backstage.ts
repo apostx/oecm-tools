@@ -179,11 +179,11 @@ class BackstageWriter {
     const result: Json = {};
     for (const [key, value] of Object.entries(entries ?? {}).sort(([a], [b]) => compare(a, b))) {
       if (!isKey(key)) {
-        const message = `the ${what} key "${key}" cannot be a Backstage ${what} key`;
-        this.#view.report('export-invalid-name', message, id, 'formats');
+        const message = `the ${what} key "${key}" cannot be a Backstage ${what} key; it is left out`;
+        this.#view.report('export-left-out', message, id, 'formats');
       } else if (what === 'label' && value !== '' && !isObjectName(String(value))) {
-        const message = `the value of the label "${key}" cannot be a Backstage label value`;
-        this.#view.report('export-invalid-name', message, id, 'formats');
+        const message = `the value of the label "${key}" cannot be a Backstage label value; the label is left out`;
+        this.#view.report('export-left-out', message, id, 'formats');
       } else {
         result[key] = value;
       }
@@ -200,8 +200,8 @@ class BackstageWriter {
         .replace(/^-+|-+$/g, '');
       if (!TAG.test(converted) || converted.length > 63) {
         this.#view.report(
-          'export-invalid-name',
-          `the tag "${tag}" cannot be a Backstage tag`,
+          'export-left-out',
+          `the tag "${tag}" cannot be a Backstage tag; it is left out`,
           id,
           'tags',
         );

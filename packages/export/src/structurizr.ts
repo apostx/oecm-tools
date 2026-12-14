@@ -400,8 +400,8 @@ class StructurizrWriter {
     const written: string[] = [];
     for (const tag of tags) {
       if (tag.includes(',')) {
-        const message = `the tag "${tag}" cannot be a Structurizr tag, as "," separates tags`;
-        this.#view.report('export-invalid-name', message, id, 'tags');
+        const message = `the tag "${tag}" cannot be a Structurizr tag, as "," separates tags; it is left out`;
+        this.#view.report('export-left-out', message, id, 'tags');
       } else if (!written.includes(tag)) {
         written.push(tag);
       }

@@ -210,6 +210,27 @@ describe('oecm export', () => {
     await expect(readFile(join(cwd, 'out/catalog-info.yaml'))).rejects.toThrow();
   });
 
+  it('writes what it changes with warnings, and nothing with --strict', async () => {
+    await write({
+      'oecm.yaml': "oecm: '0.1'\ntypes:\n  item: { fields: [{ name: 1st, scalar: int32 }] }\n",
+    });
+    expect(await oecm('export', 'oecm.yaml', '--format', 'protobuf', '-o', 'out')).toBe(EXIT_OK);
+    expect(err).toBe(
+      'oecm.yaml:3:22: warning export-changed: protobuf needs names of letters, digits and "_" that do not start with a digit; the field "1st" is written as "_1st", and keeps "1st" as its JSON name\n',
+    );
+    expect(await readFile(join(cwd, 'out/oecm.proto'), 'utf8')).toContain(
+      'int32 _1st = 1 [json_name = "1st"];',
+    );
+    err = '';
+    expect(
+      await oecm('export', 'oecm.yaml', '--format', 'protobuf', '--strict', '-o', 'strict'),
+    ).toBe(EXIT_INVALID);
+    expect(err).toMatch(
+      /warning export-changed: .*\noecm: --strict: there are warnings, so nothing is written\n$/,
+    );
+    await expect(readFile(join(cwd, 'strict/oecm.proto'))).rejects.toThrow();
+  });
+
   it('exports valid models only', async () => {
     await write({ 'oecm.yaml': "oecm: '0.1'\nsystems:\n  shop: { owner: nobody }\n" });
     expect(await oecm('export', 'oecm.yaml', '--format', 'backstage')).toBe(EXIT_INVALID);

@@ -94,7 +94,7 @@ systems:
       'export-ignored-member: Structurizr has no place for "perspectives" of a domain; it is left out',
       'export-invalid-name: the identifier "a_b" becomes the Structurizr identifier "a_b", which "a.b" also becomes',
       'export-invalid-name: the domain name "A/B" cannot be a Structurizr group name, as "/" separates nested groups',
-      'export-invalid-name: the tag "x,y" cannot be a Structurizr tag, as "," separates tags',
+      'export-left-out: the tag "x,y" cannot be a Structurizr tag, as "," separates tags; it is left out',
     ]);
   });
 

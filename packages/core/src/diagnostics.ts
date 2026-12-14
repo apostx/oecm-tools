@@ -33,6 +33,7 @@ export const DIAGNOSTIC_SEVERITY = {
   'unknown-name': 'error',
   'export-missing-member': 'error',
   'export-invalid-name': 'error',
+  'export-changed': 'warning',
   'export-ignored-member': 'warning',
   'export-left-out': 'warning',
 } as const satisfies Record<string, Severity>;

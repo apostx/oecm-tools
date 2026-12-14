@@ -197,7 +197,7 @@ class Index {
       const at = { id, tokens: ['bindings', 'http', 'path'] };
       if (!path.startsWith('/')) {
         report(
-          'export-invalid-name',
+          'export-left-out',
           'OpenAPI needs paths that start with "/"; the operation is left out',
           at,
         );
@@ -210,7 +210,7 @@ class Index {
       const earlier = byTemplate.get(template);
       if (earlier && earlier.path !== path) {
         report(
-          'export-invalid-name',
+          'export-left-out',
           `OpenAPI reads "${path}" as the path "${earlier.path}" of operation "${earlier.id}", with other names of parameters; the operation is left out`,
           at,
         );
@@ -461,7 +461,7 @@ class DocumentWriter {
     const operationId = view.contractName(id);
     if (this.#operationIds.has(operationId)) {
       this.#report(
-        'export-invalid-name',
+        'export-left-out',
         `OpenAPI needs the operation IDs of a document to differ, and another operation of the document is "${operationId}"; it is left out`,
         place(),
       );
@@ -502,15 +502,19 @@ class DocumentWriter {
       const url = text(callbackHttp['path']);
       const key = view.contractName(callback);
       if (url === undefined) {
-        this.#report('export-missing-member', 'OpenAPI needs the URL of a callback: set "path"', {
-          id: callback,
-          tokens: ['bindings', 'http'],
-        });
+        this.#report(
+          'export-left-out',
+          'OpenAPI needs the URL of a callback, which "path" gives; the callback is left out',
+          {
+            id: callback,
+            tokens: ['bindings', 'http'],
+          },
+        );
         continue;
       }
       if (Object.hasOwn(callbacks, key)) {
         this.#report(
-          'export-invalid-name',
+          'export-left-out',
           `OpenAPI needs the callbacks of a request to have different names, and another callback of operation "${id}" is named "${key}"; it is left out`,
           { id: callback, tokens: [] },
         );

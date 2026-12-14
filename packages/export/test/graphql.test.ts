@@ -1363,12 +1363,12 @@ describe('GraphQL export', () => {
     expect(messages(result)).toEqual([
       'export-ignored-member: GraphQL has no field for "daily-report", which has no GraphQL binding; "directives" of its block is left out',
       'export-left-out: GraphQL has no requests that the provider sends; "notify" is left out',
-      'export-missing-member: GraphQL needs a query, and "admin" has no GraphQL request for one; the query type has the field "_"',
+      'export-changed: GraphQL needs a query, and "admin" has no GraphQL request for one; the query type has the field "_"',
       'export-ignored-member: GraphQL has no schema for "reports", which has no GraphQL requests; "query" of its block is left out',
       'export-left-out: GraphQL has no type for "tree", whose expression holds itself; it is written as JSON',
-      'export-missing-member: GraphQL needs a name for each variant of a union; variant 5 of "Payment" is written as "variant5"',
+      'export-changed: GraphQL needs a name for each variant of a union; variant 5 of "Payment" is written as "variant5"',
       'export-left-out: GraphQL streams only the results of subscriptions; "streaming" of "set-prices" is left out',
-      'export-invalid-name: GraphQL needs names of letters, digits and "_" that do not start with a digit; the field "id-code" is written as "id_code"',
+      'export-changed: GraphQL needs names of letters, digits and "_" that do not start with a digit; the field "id-code" is written as "id_code"',
     ]);
     expect(paths(result)).toEqual([
       '/operations/daily-report/formats/graphql/directives',
@@ -1479,25 +1479,25 @@ describe('GraphQL export', () => {
   it('renames what GraphQL cannot read or would read as another name', async () => {
     const [result, schema] = await exportCase('names');
     expect(messages(result)).toEqual([
-      'export-invalid-name: "String" is a scalar of GraphQL, so the root type "String" is written as "String_2"',
-      'export-invalid-name: GraphQL needs names of letters, digits and "_" that do not start with a digit; the type "2dPoint" is written as "_2dPoint"',
-      'export-invalid-name: "Order" is already defined, so the input type "Order" is written as "Order_2"',
-      'export-invalid-name: "Query" is the root type of queries, so the type "Query" is written as "Query_2"',
-      'export-invalid-name: "String" is a scalar of GraphQL, so the type "String" is written as "String_3"',
-      'export-invalid-name: "Subscription" is the root type of subscriptions, so the type "Subscription" is written as "Subscription_2"',
-      'export-invalid-name: GraphQL needs names of letters, digits and "_" that do not start with a digit; the argument "a-b" is written as "a_b"',
-      'export-invalid-name: "getThing" has an argument "a_b" already, so the argument "a_b" is written as "a_b_2"',
-      'export-invalid-name: GraphQL needs names of letters, digits and "_" that do not start with a digit; the field "id-code" is written as "id_code"',
-      'export-invalid-name: "Thing" has a field "id_code" already, so the field "id_code" is written as "id_code_2"',
-      'export-invalid-name: GraphQL keeps the names that start with "__" for introspection; the field "__meta" is written as "_meta"',
-      'export-invalid-name: GraphQL needs names of letters, digits and "_" that do not start with a digit; the field "1st" is written as "_1st"',
-      'export-invalid-name: "Thing" has a field "related" already, so the field "related" is written as "related_2"',
-      'export-invalid-name: GraphQL reads "true" as a value of its own; the enum value "true" is written as "true_"',
-      'export-invalid-name: GraphQL reads "null" as a value of its own; the enum value "null" is written as "null_"',
-      'export-invalid-name: GraphQL needs names of letters, digits and "_" that do not start with a digit; the enum value "on-off" is written as "on_off"',
-      'export-invalid-name: "ThingMode" has a value "on_off" already, so the enum value "on_off" is written as "on_off_2"',
-      'export-invalid-name: GraphQL needs names of letters, digits and "_" that do not start with a digit; the argument "x-y" is written as "x_y"',
-      'export-invalid-name: "@tag" has an argument "x_y" already, so the argument "x_y" is written as "x_y_2"',
+      'export-changed: "String" is a scalar of GraphQL, so the root type "String" is written as "String_2"',
+      'export-changed: GraphQL needs names of letters, digits and "_" that do not start with a digit; the type "2dPoint" is written as "_2dPoint"',
+      'export-changed: "Order" is already defined, so the input type "Order" is written as "Order_2"',
+      'export-changed: "Query" is the root type of queries, so the type "Query" is written as "Query_2"',
+      'export-changed: "String" is a scalar of GraphQL, so the type "String" is written as "String_3"',
+      'export-changed: "Subscription" is the root type of subscriptions, so the type "Subscription" is written as "Subscription_2"',
+      'export-changed: GraphQL needs names of letters, digits and "_" that do not start with a digit; the argument "a-b" is written as "a_b"',
+      'export-changed: "getThing" has an argument "a_b" already, so the argument "a_b" is written as "a_b_2"',
+      'export-changed: GraphQL needs names of letters, digits and "_" that do not start with a digit; the field "id-code" is written as "id_code"',
+      'export-changed: "Thing" has a field "id_code" already, so the field "id_code" is written as "id_code_2"',
+      'export-changed: GraphQL keeps the names that start with "__" for introspection; the field "__meta" is written as "_meta"',
+      'export-changed: GraphQL needs names of letters, digits and "_" that do not start with a digit; the field "1st" is written as "_1st"',
+      'export-changed: "Thing" has a field "related" already, so the field "related" is written as "related_2"',
+      'export-changed: GraphQL reads "true" as a value of its own; the enum value "true" is written as "true_"',
+      'export-changed: GraphQL reads "null" as a value of its own; the enum value "null" is written as "null_"',
+      'export-changed: GraphQL needs names of letters, digits and "_" that do not start with a digit; the enum value "on-off" is written as "on_off"',
+      'export-changed: "ThingMode" has a value "on_off" already, so the enum value "on_off" is written as "on_off_2"',
+      'export-changed: GraphQL needs names of letters, digits and "_" that do not start with a digit; the argument "x-y" is written as "x_y"',
+      'export-changed: "@tag" has an argument "x_y" already, so the argument "x_y" is written as "x_y_2"',
     ]);
     expect(paths(result)).toEqual([
       '/interfaces/i/formats/graphql/mutation',
@@ -1528,8 +1528,8 @@ describe('GraphQL export', () => {
     expect(messages(result)).toEqual([
       'export-left-out: GraphQL has fields with arguments only in object types, and the parent "nothing" of "on-nothing" is not written as one; "on-nothing" is left out',
       'export-left-out: GraphQL writes "on-orphan" as a field of "orphan", which no other request of "i" reaches; it is left out',
-      'export-missing-member: GraphQL needs object types to have fields, and "Secret" has none it can write; it has the field "_"',
-      'export-missing-member: GraphQL needs input object types to have fields, and "StampInput" has none that is not read-only; it has the field "_"',
+      'export-changed: GraphQL needs object types to have fields, and "Secret" has none it can write; it has the field "_"',
+      'export-changed: GraphQL needs input object types to have fields, and "StampInput" has none that is not read-only; it has the field "_"',
       'export-left-out: GraphQL needs values of input types that do not hold themselves, and "LinkInput" holds itself through required fields; "next" is written as nullable',
       'export-left-out: GraphQL needs values of input types that do not hold themselves, and every variant of "ChoiceInput" holds it; "again" is written as JSON',
     ]);
@@ -1593,9 +1593,9 @@ describe('GraphQL export', () => {
       'export-left-out: GraphQL cannot deprecate a required argument, and "key" is one; its deprecation is left out',
       'export-left-out: GraphQL cannot deprecate a required field, and "code" is one; its deprecation is left out',
       'export-left-out: GraphQL needs the value of an argument to be a value of its type, String!; the value of "label" of "@tag" is left out',
-      'export-missing-member: "@tag" needs the argument "label"; this use of it is left out',
+      'export-left-out: "@tag" needs the argument "label"; this use of it is left out',
       'export-left-out: GraphQL needs the value of an argument to be a value of its type, TagLevel; the value of "level" of "@tag" is left out',
-      'export-missing-member: "@tag" needs the argument "label"; this use of it is left out',
+      'export-left-out: "@tag" needs the argument "label"; this use of it is left out',
     ]);
     expect(paths(result)).toEqual([
       '/types/thing/formats/graphql/directives/1',
