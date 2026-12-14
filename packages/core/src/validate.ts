@@ -681,7 +681,8 @@ class ModelValidator {
     const normalized: Record<string, unknown> = {};
     for (const key of Object.keys(root)) {
       if (key === '$schema' || key === 'namespace' || key === 'models') continue;
-      if (key === 'formats' || this.#collections.has(formatPointer([key]))) continue;
+      if (key === 'formats' || key === 'language') continue; // merged, or given to the entities
+      if (this.#collections.has(formatPointer([key]))) continue;
       defineMember(normalized, key, cloneJson(root[key]));
     }
     if (this.#formats) defineMember(normalized, 'formats', cloneJson(this.#formats));
@@ -695,9 +696,25 @@ class ModelValidator {
       for (const { reference, relative } of this.#owned.get(entity.id) ?? []) {
         setAt(copy, relative, reference.target);
       }
+      const language = this.#modelLanguage(entity.model);
+      if (language !== undefined && isPlainObject(copy) && copy['language'] === undefined) {
+        defineMember(copy, 'language', language);
+      }
       defineMember(collection, entity.id, copy);
     }
     return sortMembers(normalized);
+  }
+
+  /** The language that a model states, or that the models it is nested in state. */
+  #modelLanguage(path: string): string | undefined {
+    const tokens = parsePointer(path);
+    for (let length = tokens.length; length >= 0; length -= 2) {
+      const language = (valueAt(this.#root, tokens.slice(0, length)) as Record<string, unknown>)?.[
+        'language'
+      ];
+      if (typeof language === 'string') return language;
+    }
+    return undefined;
   }
 
   #subject(tokens: readonly string[], container = false): string {

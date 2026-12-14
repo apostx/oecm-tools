@@ -140,6 +140,19 @@ models:
     await expect(policy.enforce(team!)).resolves.toBeDefined();
   });
 
+  it('writes the title of an entity, or else its name, as the title', async () => {
+    const model = await modelOf(`groups:
+  equipe: { kind: team, name: Équipe, title: Team, language: fr }
+  ops: { kind: team, name: Operations }
+`);
+    const result = backstage.export(model);
+    expect(messages(result)).toEqual([]);
+    expect(entities(result.files[0]!.content).map((entity) => entity.metadata['title'])).toEqual([
+      'Team',
+      'Operations',
+    ]);
+  });
+
   it('reports format block members that Backstage has no place for', async () => {
     const model = await modelOf(`formats: { backstage: { labels: { a: b } } }
 actors: { customer: { formats: { backstage: { annotations: { a: b } } } } }

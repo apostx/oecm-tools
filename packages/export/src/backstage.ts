@@ -152,7 +152,7 @@ class BackstageWriter {
     const metadata = compact({
       name: localId,
       namespace: namespace === undefined ? undefined : this.#namespaces.get(namespace),
-      title: text(entity['name']),
+      title: text(entity['title']) ?? text(entity['name']),
       description: text(entity['summary']) ?? text(entity['description']),
       labels: this.#keyed(id, record(block['labels']), 'label'),
       annotations: this.#keyed(id, annotations, 'annotation'),

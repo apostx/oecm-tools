@@ -344,3 +344,66 @@ types:
     expect(result.normalized).toBeUndefined();
   });
 });
+
+describe('names and languages', () => {
+  it('accepts titles and languages on models, entities and named inner objects', async () => {
+    const result = await check({
+      'oecm.yaml': model(`title: Platform
+language: fr
+dataStores:
+  base:
+    title: Database
+    enums: [{ name: etat, title: State, values: [{ name: ouvert, title: Open, language: en }] }]
+tables:
+  client:
+    store: base
+    name: CLIENT
+    title: Customers
+    columns: [{ name: NOM, title: Name, type: text, language: fr-CA }]
+    indexes: [{ name: IDX_NOM, title: Name index, columns: [NOM] }]
+types:
+  commande:
+    title: Order
+    fields: [{ name: montant, title: Amount, scalar: int32, language: fr }]
+    language: fr
+`),
+    });
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('reports languages that are not language tags', async () => {
+    const result = await check({
+      'oecm.yaml': model('domains: { a: { language: French!, title: "" } }\n'),
+    });
+    expect(codes(result)).toEqual(['invalid-value', 'invalid-value']);
+  });
+
+  it('gives the language of models to their entities in the normalized form', async () => {
+    const split = await check({
+      'oecm.yaml': model('language: fr\ndomains: { a: {} }\nmodels: [./b.yaml, ./c.yaml]\n'),
+      'b.yaml': 'namespace: b\nlanguage: de\ndomains: { d: {}, e: { language: en } }\n',
+      'c.yaml': 'namespace: c\ndomains: { f: {} }\n',
+    });
+    expect(split.diagnostics).toEqual([]);
+    expect(split.normalized).toEqual({
+      oecm: '0.1',
+      domains: {
+        a: { language: 'fr' },
+        'b/d': { language: 'de' },
+        'b/e': { language: 'en' },
+        'c/f': { language: 'fr' },
+      },
+    });
+    const single = await check({
+      'oecm.yaml': model(`domains:
+  a: { language: fr }
+models:
+  - namespace: b
+    domains: { d: { language: de }, e: { language: en } }
+  - namespace: c
+    domains: { f: { language: fr } }
+`),
+    });
+    expect(canonicalize(single.normalized)).toBe(canonicalize(split.normalized));
+  });
+});
