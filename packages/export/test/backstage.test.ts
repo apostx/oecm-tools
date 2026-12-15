@@ -201,6 +201,16 @@ actors: { customer: { formats: { backstage: { annotations: { a: b } } } } }
     ]);
   });
 
+  it('reports identifiers longer than Backstage names', async () => {
+    const id = `a${'-b'.repeat(32)}`;
+    const model = await modelOf(
+      `groups: { team: { kind: team } }\ndomains: { ${id}: { owner: team } }\n`,
+    );
+    expect(messages(backstage.export(model))).toEqual([
+      'export-invalid-name: Backstage names have at most 63 characters',
+    ]);
+  });
+
   it('writes interfaces as APIs with their definitions, providers and consumers', async () => {
     const model = await modelOf(`groups: { team: { kind: team } }
 systems: { shop: { owner: team } }

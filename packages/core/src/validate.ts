@@ -31,11 +31,11 @@ const REFERENCE =
   /^(\/?[a-z0-9]+([._-][a-z0-9]+)*|[a-z0-9]+([._-][a-z0-9]+)*\/[a-z0-9]+([._-][a-z0-9]+)*)$/;
 
 export function isLocalId(value: string): boolean {
-  return value.length <= 63 && LOCAL_ID.test(value);
+  return value.length <= 100 && LOCAL_ID.test(value);
 }
 
 export function isReference(value: string): boolean {
-  return value.length <= 128 && REFERENCE.test(value);
+  return value.length <= 164 && REFERENCE.test(value);
 }
 
 /** The qualified identifier of a local identifier in a namespace (undefined: the root namespace). */
@@ -410,7 +410,7 @@ class ModelValidator {
         this.#report(
           'invalid-identifier',
           `"${error.propertyName}" is not a valid identifier: use lowercase letters and digits, ` +
-            'in groups separated by a single "-", "_" or ".", at most 63 characters',
+            'in groups separated by a single "-", "_" or ".", at most 100 characters',
           tokens,
           'key',
         );

@@ -597,3 +597,33 @@ tables:
     ]);
   });
 });
+
+describe('identifiers and dates', () => {
+  const long = (length: number): string => `a${'-b'.repeat((length - 1) / 2)}`;
+
+  it('accepts identifiers of up to 100 characters and dates without a time', async () => {
+    const result = await check({
+      'oecm.yaml': model(`generatedAt: 2026-05-04
+domains: { ${long(99)}: {}, sales: { parent: ${long(99)} } }
+sources:
+  wiki: { capturedAt: '2026-05-04T10:00Z' }
+  scan: { capturedAt: '2026-05-04T10:00:00.5+02:00' }
+`),
+    });
+    expect(result.diagnostics).toEqual([]);
+  });
+
+  it('reports longer identifiers and other dates', async () => {
+    const result = await check({
+      'oecm.yaml': model(`generatedAt: 4 May 2026
+domains: { ${long(101)}: {} }
+sources: { a: { capturedAt: '2026-05-04T10Z' } }
+`),
+    });
+    expect(where(result)).toEqual([
+      'oecm.yaml:2:14 invalid-value',
+      'oecm.yaml:3:12 invalid-identifier',
+      'oecm.yaml:4:29 invalid-value',
+    ]);
+  });
+});

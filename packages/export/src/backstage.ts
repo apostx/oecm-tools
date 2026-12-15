@@ -229,6 +229,9 @@ class BackstageWriter {
 
   #entity(kind: string, id: string, entity: Json, spec: Json): Json {
     const { namespace, localId } = splitId(id);
+    if (localId.length > 63) {
+      this.#view.report('export-invalid-name', 'Backstage names have at most 63 characters', id);
+    }
     const block = record(record(entity['formats'])?.['backstage']) ?? {};
     const annotations = { ...this.#annotations(entity), ...record(block['annotations']) };
     const metadata = compact({
