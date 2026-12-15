@@ -179,6 +179,22 @@ describe('oecm lock', () => {
     expect(out).toBe('oecm.lock.json: nothing new to pin\n');
   });
 
+  it('reads remote content only from the allowed hosts', async () => {
+    await write({ 'oecm.yaml': `oecm: '0.1'\nmodels: ['${remote}']\n` });
+    const args = ['lock', '--allow-host', 'other.example.com', 'oecm.yaml'];
+    expect(await run(args, io({ fetch }))).toBe(EXIT_INVALID);
+    expect(out).toContain('include-not-allowed');
+    expect(out).toContain('models.example.com is not an allowed host (other.example.com)');
+    out = '';
+    expect(await run(['lock', '--allow-host', '*.example.com', 'oecm.yaml'], io({ fetch }))).toBe(
+      EXIT_OK,
+    );
+    out = '';
+    const validate = ['validate', '--offline', '--allow-host', 'other.example.com', 'oecm.yaml'];
+    expect(await run(validate, io())).toBe(EXIT_INVALID);
+    expect(out).toContain('include-not-allowed');
+  });
+
   it('reports a broken lock file', async () => {
     await write({ 'oecm.yaml': "oecm: '0.1'\n", 'oecm.lock.json': '{"lockfileVersion": 2}' });
     expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_INVALID);
@@ -314,6 +330,14 @@ domains: { $include: ./domains.yaml }
     out = '';
     expect(await oecm('get', 'oecm.index.json', 'sales', '--format', 'yaml')).toBe(EXIT_OK);
     expect(out).toBe('domains:\n  sales:\n    owner: team\n');
+    out = '';
+    const parts = ['get', 'oecm.index.json', 'sales', '--select', '/owner', '--select', '/name'];
+    expect(await oecm(...parts, '--depth', '1')).toBe(EXIT_OK);
+    expect(JSON.parse(out)).toEqual({
+      domains: { sales: { '/owner': 'team' } },
+      groups: { team: { '/name': 'Team' } },
+    });
+    expect(await oecm('get', 'oecm.index.json', 'sales', '--select', 'owner')).toBe(EXIT_USAGE);
     await write({ 'domains.yaml': 'sales: { owner: team, name: Sales }\n' });
     expect(await oecm('get', 'oecm.index.json', 'sales')).toBe(EXIT_INVALID);
     expect(err).toMatch(/error index-stale: domains\.yaml changed since the index was made/);

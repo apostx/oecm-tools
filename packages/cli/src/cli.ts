@@ -69,12 +69,18 @@ Options:
   --strict              validate, export: fail on warnings too; export then writes nothing
   --partial             validate: references to entities that other models define are warnings
   --root <dir>          a directory that local includes may read from
-                        (default: the directory of the model); repeat it for several
+                        (default: the directory of the model; get: of the index); repeat it
+                        for several
+  --allow-host <host>   a host that remote content may come from, such as schemas.example.com,
+                        or *.example.com for its subdomains; repeat it for several
+                        (default: any host whose content the lock file pins)
   --lockfile <file>     the lock file (default: oecm.lock.json next to the model)
   --offline             read remote content only from the cache
   --update              lock: fetch and pin all remote content again
   --at <time>           reliability: the time that ages count to, such as 2026-06-01T00:00:00Z
   --depth <n>           get: also the entities that they refer to, n steps away (default: 0)
+  --select <pointer>    get: only this part of each entity, such as /description; repeat it for
+                        several
   -h, --help            show this help
   -v, --version         show the version
 `;
@@ -87,10 +93,12 @@ const OPTIONS = {
   partial: { type: 'boolean' },
   lockfile: { type: 'string' },
   root: { type: 'string', multiple: true },
+  'allow-host': { type: 'string', multiple: true },
   offline: { type: 'boolean' },
   update: { type: 'boolean' },
   at: { type: 'string' },
   depth: { type: 'string' },
+  select: { type: 'string', multiple: true },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
 } as const;
@@ -98,23 +106,23 @@ const OPTIONS = {
 type OptionName = keyof typeof OPTIONS;
 
 const COMMAND_OPTIONS: Record<string, readonly OptionName[]> = {
-  validate: ['format', 'strict', 'partial', 'root', 'lockfile', 'offline'],
-  resolve: ['format', 'output', 'canonical', 'root', 'lockfile', 'offline'],
-  bundle: ['format', 'output', 'root', 'lockfile', 'offline'],
-  lock: ['root', 'lockfile', 'offline', 'update'],
-  export: ['format', 'output', 'strict', 'root', 'lockfile', 'offline'],
-  reliability: ['format', 'at', 'root', 'lockfile', 'offline'],
-  index: ['output', 'root', 'lockfile', 'offline'],
-  get: ['format', 'depth', 'root', 'lockfile', 'offline'],
+  validate: ['format', 'strict', 'partial', 'root', 'allow-host', 'lockfile', 'offline'],
+  resolve: ['format', 'output', 'canonical', 'root', 'allow-host', 'lockfile', 'offline'],
+  bundle: ['format', 'output', 'root', 'allow-host', 'lockfile', 'offline'],
+  lock: ['root', 'allow-host', 'lockfile', 'offline', 'update'],
+  export: ['format', 'output', 'strict', 'root', 'allow-host', 'lockfile', 'offline'],
+  reliability: ['format', 'at', 'root', 'allow-host', 'lockfile', 'offline'],
+  index: ['output', 'root', 'allow-host', 'lockfile', 'offline'],
+  get: ['format', 'depth', 'select', 'root', 'allow-host', 'lockfile', 'offline'],
 };
 
 class UsageError extends Error {}
 
 type Values = {
-  [K in Exclude<OptionName, 'root'>]?: (typeof OPTIONS)[K]['type'] extends 'string'
-    ? string
-    : boolean;
-} & { root?: string[] };
+  [
+    K in Exclude<OptionName, 'root' | 'allow-host' | 'select'>
+  ]?: (typeof OPTIONS)[K]['type'] extends 'string' ? string : boolean;
+} & { root?: string[]; 'allow-host'?: string[]; select?: string[] };
 
 /** Runs the command line `argv` (without the node and script arguments); returns the exit code. */
 export async function run(argv: readonly string[], io: Io): Promise<number> {
@@ -193,6 +201,7 @@ function loadOptions(values: Values, io: Io): LoadOptions {
   if (values.partial) options.partial = true;
   if (values.root !== undefined)
     options.roots = values.root.map((root) => resolvePath(io.cwd, root));
+  if (values['allow-host'] !== undefined) options.allowedHosts = values['allow-host'];
   if (io.fetch) options.fetch = io.fetch;
   return options;
 }
@@ -295,6 +304,7 @@ async function lock(file: string, values: Values, io: Io): Promise<number> {
     cacheDirectory: join(base, '.oecm', 'cache'),
     roots,
     pinNew: true,
+    ...(values['allow-host'] ? { allowedHosts: values['allow-host'] } : {}),
     ...(values.offline ? { offline: true } : {}),
     ...(io.fetch ? { fetch: io.fetch } : {}),
   });
@@ -446,9 +456,16 @@ async function getEntities(
   reportProblems(parsed.diagnostics, io);
   if (!parsed.index) return EXIT_INVALID;
   const options = loadOptions(values, io);
+  for (const pointer of values.select ?? []) {
+    if (!/^(\/|$)/.test(pointer)) {
+      throw new UsageError(`--select needs a JSON Pointer, such as /description, not "${pointer}"`);
+    }
+  }
   const read = await loadEntities(parsed.index, indexUri, ids, {
     depth,
+    ...(values.select ? { select: values.select } : {}),
     ...(options.roots ? { roots: options.roots } : {}),
+    ...(options.allowedHosts ? { allowedHosts: options.allowedHosts } : {}),
     ...(options.lockfile ? { lockfile: options.lockfile } : {}),
     ...(options.offline ? { offline: true } : {}),
     ...(io.fetch ? { fetch: io.fetch } : {}),

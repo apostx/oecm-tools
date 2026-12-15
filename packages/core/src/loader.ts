@@ -108,6 +108,20 @@ export interface DefaultLoaderOptions {
   timeout?: number;
   /** How many redirects to follow; each stays on the https origin it starts from. */
   maxRedirects?: number;
+  /**
+   * The hosts that remote content may come from, such as "schemas.example.com", or
+   * "*.example.com" for its subdomains. Without it, any host whose content is pinned.
+   */
+  allowedHosts?: readonly string[];
+}
+
+/** Whether `host` is one of `allowed`: a host name, or `*.` and a domain for its subdomains. */
+export function hostAllowed(host: string, allowed: readonly string[]): boolean {
+  const name = host.toLowerCase().replace(/\.$/, '');
+  return allowed.some((entry) => {
+    const pattern = entry.trim().toLowerCase().replace(/\.$/, '');
+    return pattern.startsWith('*.') ? name.endsWith(pattern.slice(1)) : name === pattern;
+  });
 }
 
 /** Loads file: URLs from disk and https: URLs through the lock file. */
@@ -134,6 +148,14 @@ export class DefaultLoader implements Loader {
 
   async #loadRemote(url: URL): Promise<LoadResult> {
     const key = url.href;
+    const hosts = this.#options.allowedHosts;
+    if (hosts !== undefined && !hostAllowed(url.hostname, hosts)) {
+      return {
+        ok: false,
+        code: 'include-not-allowed',
+        message: `${url.hostname} is not an allowed host (${hosts.join(', ') || 'none'})`,
+      };
+    }
     const entry = this.lockfile.resources[key];
     if (!entry) {
       if (!this.#options.pinNew) {

@@ -140,6 +140,8 @@ export interface LoadOptions extends ValidateOptions {
   maxDocumentBytes?: number;
   /** The largest total of the documents read, in bytes. */
   maxTotalBytes?: number;
+  /** The hosts that remote content may come from; by default any host whose content is pinned. */
+  allowedHosts?: readonly string[];
   fetch?: typeof globalThis.fetch;
 }
 
@@ -171,6 +173,7 @@ export async function loadModel(
       cacheDirectory: options.cacheDirectory ?? join(base, '.oecm', 'cache'),
       roots,
       ...limits,
+      ...(options.allowedHosts === undefined ? {} : { allowedHosts: options.allowedHosts }),
       ...(options.offline === undefined ? {} : { offline: options.offline }),
       ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     });

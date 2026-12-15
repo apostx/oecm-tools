@@ -37,6 +37,23 @@ async function load(loader: DefaultLoader, url: string): Promise<LoadResult> {
 }
 
 describe('remote content', () => {
+  it('comes only from the allowed hosts', async () => {
+    const content = 'domains: {}\n';
+    const { fetch, asked } = server({ [remote]: () => new Response(content) });
+    for (const hosts of [['models.example.com'], ['*.example.com'], ['MODELS.example.com.']]) {
+      const loader = new DefaultLoader({ lockfile: lockOf(content), fetch, allowedHosts: hosts });
+      expect((await load(loader, remote)).ok, hosts.join()).toBe(true);
+    }
+    for (const hosts of [[], ['example.com'], ['other.example.com'], ['*.models.example.com']]) {
+      const loader = new DefaultLoader({ lockfile: lockOf(content), fetch, allowedHosts: hosts });
+      expect(await load(loader, remote), hosts.join()).toMatchObject({
+        ok: false,
+        code: 'include-not-allowed',
+      });
+    }
+    expect(asked).toHaveLength(3);
+  });
+
   it('follows redirects on the same origin', async () => {
     const content = 'domains: {}\n';
     const { fetch, asked } = server({
