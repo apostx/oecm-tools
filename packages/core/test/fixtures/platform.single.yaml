@@ -245,6 +245,7 @@ models:
         security: [[{ scheme: oauth, scopes: [orders.read] }]]
         formats:
           avro: { protocol: Orders }
+          backstage: { apiType: openapi }
       orders-events:
         name: Order events
         provider: orders-api

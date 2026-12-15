@@ -212,6 +212,9 @@
       "formats": {
         "avro": {
           "protocol": "Orders"
+        },
+        "backstage": {
+          "apiType": "openapi"
         }
       },
       "name": "Orders HTTP API",

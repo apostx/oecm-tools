@@ -2,7 +2,7 @@
 // interface with gRPC requests becomes a service; a message whose payload is not a message type
 // becomes a message too. spec/formats/protobuf.md has the coverage matrix.
 
-import { kindOf, pascalCase, type DiagnosticCode } from '@oecm/core';
+import { kindOf, pascalCase, type DiagnosticCode, type ModelResult } from '@oecm/core';
 import type { ExportFile, Exporter } from './index.ts';
 import {
   compare,
@@ -454,6 +454,16 @@ export const protobuf: Exporter = {
   },
 };
 
+/** The files of a model, and the path of the file that holds the service of each interface. */
+export function protobufServices(result: ModelResult): {
+  files: ExportFile[];
+  services: Map<string, string>;
+} {
+  const builder = new Builder(new View(result));
+  const files = builder.build();
+  return { files, services: builder.services };
+}
+
 /** The protobuf block of an entity, a type expression, a field or an enum value. */
 function blockOf(value: Json | undefined): Json {
   return record(record(value?.['formats'])?.[BLOCK]) ?? {};
@@ -637,6 +647,8 @@ interface Dependency {
 
 class Builder {
   readonly #view: View;
+  /** After build: the path of the file that holds the service of each interface. */
+  readonly services = new Map<string, string>();
   /** The files, by package; "" for the definitions without one. */
   readonly #files = new Map<string, File>();
   /** What references to each type are written as; undefined for a type written as its expression. */
@@ -670,6 +682,11 @@ class Builder {
     this.#paths();
     this.#name();
     this.#dependencies();
+    for (const file of this.#files.values()) {
+      for (const service of file.services) {
+        if (service.place.id !== undefined) this.services.set(service.place.id, file.path);
+      }
+    }
     return [...this.#files.values()]
       .sort((a, b) => compare(a.path, b.path))
       .map((file) => ({ path: file.path, content: this.#render(file) }));

@@ -1,8 +1,13 @@
-// Backstage Software Catalog: catalog-info.yaml with Domain, System, Component, Resource, Group and
-// User entities (backstage.io/v1alpha1). spec/formats/backstage.md has the coverage matrix.
+// Backstage Software Catalog: catalog-info.yaml with Domain, System, Component, Resource, Group,
+// User and API entities (backstage.io/v1alpha1). spec/formats/backstage.md has the coverage matrix.
 
+import type { ModelResult } from '@oecm/core';
 import { stringify } from 'yaml';
+import { asyncapi } from './asyncapi.ts';
+import { graphql } from './graphql.ts';
 import type { Exporter } from './index.ts';
+import { openapi } from './openapi.ts';
+import { protobufServices } from './protobuf.ts';
 import { compare, list, record, splitId, text, texts, View, type Json } from './view.ts';
 
 const API_VERSION = 'backstage.io/v1alpha1';
@@ -14,6 +19,7 @@ const KINDS: Record<string, string> = {
   resource: 'Resource',
   group: 'Group',
   person: 'User',
+  interface: 'API',
 };
 const KIND_ORDER = Object.values(KINDS);
 
@@ -52,20 +58,74 @@ export const backstage: Exporter = {
   export(result) {
     const view = new View(result);
     view.checkBlocks('backstage', 'Backstage', (type) =>
-      type !== undefined && KINDS[type] ? ['annotations', 'labels'] : [],
+      type === 'interface'
+        ? ['annotations', 'labels', 'apiType']
+        : type !== undefined && KINDS[type]
+          ? ['annotations', 'labels']
+          : [],
     );
-    const entities = new BackstageWriter(view).write();
+    const entities = new BackstageWriter(view, definitions(result)).write();
     const content = entities.map((entity) => stringify(entity, { lineWidth: 0 })).join('---\n');
     return { files: [{ path: 'catalog-info.yaml', content }], diagnostics: view.diagnostics };
   },
 };
 
+interface Definition {
+  type: string;
+  definition: string;
+}
+
+/**
+ * The definitions of the interfaces that the contract exporters write: an OpenAPI, AsyncAPI or
+ * GraphQL document of the interface, or the protobuf file that holds its service.
+ */
+function definitions(result: ModelResult): Map<string, Definition[]> {
+  const found = new Map<string, Definition[]>();
+  const add = (id: string, type: string, definition: string): void => {
+    found.set(id, [...(found.get(id) ?? []), { type, definition }]);
+  };
+  const byPath = (exporter: Exporter, suffix: string, type: string): void => {
+    const files = new Map(exporter.export(result).files.map((file) => [file.path, file.content]));
+    for (const id of result.entities.keys()) {
+      if (result.entities.get(id)?.type !== 'interface') continue;
+      const { namespace, localId } = splitId(id);
+      const content = files.get(
+        `${namespace === undefined ? '' : `${namespace}/`}${localId}${suffix}`,
+      );
+      if (content !== undefined) add(id, type, content);
+    }
+  };
+  byPath(openapi, '.openapi.yaml', 'openapi');
+  byPath(asyncapi, '.asyncapi.yaml', 'asyncapi');
+  byPath(graphql, '.graphql', 'graphql');
+  const { files, services } = protobufServices(result);
+  const contents = new Map(files.map((file) => [file.path, file.content]));
+  for (const [id, path] of services) {
+    const content = contents.get(path);
+    if (content !== undefined) add(id, 'grpc', content);
+  }
+  return found;
+}
+
+/** The API types of Backstage for the formats of documents. */
+const DOCUMENT_TYPES: Record<string, string> = {
+  openapi: 'openapi',
+  asyncapi: 'asyncapi',
+  graphql: 'graphql',
+  protobuf: 'grpc',
+  grpc: 'grpc',
+};
+
 class BackstageWriter {
   readonly #view: View;
   readonly #namespaces = new Map<string, string>();
+  readonly #definitions: Map<string, Definition[]>;
+  /** The interfaces written as APIs. */
+  readonly #apis = new Set<string>();
 
-  constructor(view: View) {
+  constructor(view: View, definitions: Map<string, Definition[]>) {
     this.#view = view;
+    this.#definitions = definitions;
   }
 
   write(): Json[] {
@@ -90,6 +150,23 @@ class BackstageWriter {
         }),
       );
     }
+    const apis: Json[] = [];
+    for (const [id, value] of view.all('interfaces')) {
+      const definition = this.#definition(id, value);
+      if (definition === undefined) continue;
+      this.#apis.add(id);
+      const provider = text(value['provider']);
+      apis.push(
+        this.#entity('API', id, value, {
+          type: definition.type,
+          lifecycle: lifecycle(value),
+          owner: this.#owner(id, value),
+          system: this.#ref(provider === undefined ? undefined : this.#systemOf(provider)),
+          definition: definition.definition,
+        }),
+      );
+    }
+    entities.push(...apis);
     for (const [id, component] of view.all('components')) {
       entities.push(
         this.#entity('Component', id, component, {
@@ -98,6 +175,11 @@ class BackstageWriter {
           owner: this.#owner(id, component),
           system: this.#ref(this.#systemOf(id)),
           subcomponentOf: this.#ref(component['parent']),
+          providesApis: view
+            .all('interfaces')
+            .filter(([api, value]) => this.#apis.has(api) && value['provider'] === id)
+            .map(([api]) => this.#ref(api)!),
+          consumesApis: this.#consumed(id),
           dependsOn: this.#dependencies(id),
         }),
       );
@@ -250,7 +332,8 @@ class BackstageWriter {
     for (let current: Json | undefined = entity; current;) {
       const owner = this.#ref(current['owner']);
       if (owner) return owner;
-      const next: string | undefined = text(current['parent']) ?? text(current['system']);
+      const next: string | undefined =
+        text(current['parent']) ?? text(current['system']) ?? text(current['provider']);
       current = next === undefined ? undefined : this.#view.get(next);
     }
     this.#view.report(
@@ -284,6 +367,73 @@ class BackstageWriter {
       current = parent === undefined ? undefined : this.#view.get(parent);
     }
     return undefined;
+  }
+
+  /**
+   * The definition of an API: the one a contract exporter writes, else the content of a document
+   * in `documentation`. An interface with none is left out.
+   */
+  #definition(id: string, value: Json): Definition | undefined {
+    const written = this.#definitions.get(id) ?? [];
+    const wanted = text(this.#view.block(id, 'backstage')['apiType']);
+    const chosen = written.find((definition) => definition.type === wanted);
+    if (wanted !== undefined && chosen === undefined) {
+      this.#view.reportIn(
+        'export-ignored-member',
+        `the interface has no ${wanted} definition, so "apiType" is left out`,
+        id,
+        ['formats', 'backstage', 'apiType'],
+      );
+    }
+    if (chosen !== undefined) return chosen;
+    if (written.length > 1) {
+      const rest = written.slice(1).map((definition) => definition.type);
+      this.#view.report(
+        'export-left-out',
+        `a Backstage API has one definition: the ${written[0]!.type} one is written, and the ${rest.join(' and ')} one is left out; "apiType" of the backstage block chooses`,
+        id,
+      );
+    }
+    if (written[0] !== undefined) return written[0];
+    for (const locator of list(value['documentation'])) {
+      const document = this.#view.get(String(locator['document']));
+      const content = text(document?.['content']);
+      const type = DOCUMENT_TYPES[text(document?.['format']) ?? ''];
+      if (content !== undefined && content !== '' && type !== undefined) {
+        return { type, definition: content };
+      }
+    }
+    this.#view.report(
+      'export-left-out',
+      'a Backstage API needs a definition: give the interface operations or messages, or name a document with its content in "documentation"; the interface is left out',
+      id,
+    );
+    return undefined;
+  }
+
+  /** The APIs a component consumes: those its interactions target or use. */
+  #consumed(id: string): string[] {
+    const view = this.#view;
+    const consumed = new Set<string>();
+    for (const [, interaction] of view.all('interactions')) {
+      if (interaction['source'] !== id) continue;
+      const target = String(interaction['target']);
+      if (view.type(target) === 'interface') consumed.add(target);
+      for (const used of texts(interaction['uses'])) {
+        for (const [operationId, operation] of view.all('operations')) {
+          const named =
+            used === operation['channel'] ||
+            texts(operation['messages']).includes(used) ||
+            used === operationId;
+          const owner = text(operation['interface']);
+          if (named && owner !== undefined) consumed.add(owner);
+        }
+      }
+    }
+    return [...consumed]
+      .filter((api) => this.#apis.has(api))
+      .map((api) => this.#ref(api)!)
+      .sort(compare);
   }
 
   /** What an entity depends on: interaction targets, the resources it runs on, depends-on links. */

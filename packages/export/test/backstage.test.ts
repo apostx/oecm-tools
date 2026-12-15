@@ -1,4 +1,5 @@
 import {
+  apiEntityV1alpha1Validator,
   componentEntityV1alpha1Validator,
   DefaultNamespaceEntityPolicy,
   domainEntityV1alpha1Validator,
@@ -18,6 +19,7 @@ import { backstage } from '../src/index.ts';
 import { expectGolden, loadExample, messages, modelOf } from './helpers.ts';
 
 const validators: Record<string, { check(entity: Entity): Promise<boolean> }> = {
+  API: apiEntityV1alpha1Validator,
   Component: componentEntityV1alpha1Validator,
   Domain: domainEntityV1alpha1Validator,
   Group: groupEntityV1alpha1Validator,
@@ -63,6 +65,8 @@ describe('Backstage exporter', () => {
       'Group',
       'Group',
       'User',
+      'API',
+      'API',
     ]);
     for (const entity of exported) {
       await expect(policy.enforce(structuredClone(entity))).resolves.toBeDefined();
@@ -172,6 +176,95 @@ actors: { customer: { formats: { backstage: { annotations: { a: b } } } } }
     expect(messages(backstage.export(model))).toEqual([
       'export-invalid-name: the namespace "a_b" becomes the Backstage namespace "a-b", which "a.b" also becomes',
       'export-invalid-name: the namespace "default" becomes the Backstage namespace "default", which holds the root namespace',
+    ]);
+  });
+
+  it('writes interfaces as APIs with their definitions, providers and consumers', async () => {
+    const model = await modelOf(`groups: { team: { kind: team } }
+systems: { shop: { owner: team } }
+components:
+  api: { kind: service, system: shop }
+  web: { kind: website, system: shop }
+  worker: { kind: service, system: shop }
+interfaces:
+  http: { provider: api, protocol: https, version: v1 }
+  both: { provider: api, formats: { backstage: { apiType: asyncapi } } }
+  legacy: { provider: api, documentation: [{ document: legacy-spec }] }
+  bare: { provider: api }
+types:
+  order: { fields: [{ name: id, scalar: string }] }
+messages:
+  placed: { payload: { type: order } }
+channels:
+  orders: { address: orders, messages: [placed] }
+operations:
+  get-order:
+    interface: http
+    input: { fields: [{ name: id, scalar: string, required: true }] }
+    output: { type: order }
+    bindings: { http: { method: get, path: '/orders/{id}' } }
+  list-orders:
+    interface: both
+    output: { type: order }
+    bindings: { http: { method: get, path: /orders } }
+  publish-placed: { interface: both, action: send, channel: orders, messages: [placed] }
+documents:
+  legacy-spec: { format: graphql, content: 'type Query { ping: String }' }
+interactions:
+  web-calls: { source: web, target: http }
+  worker-hears: { source: worker, target: api, uses: [placed] }
+`);
+    const result = backstage.export(model);
+    expect(messages(result)).toEqual([
+      'export-left-out: a Backstage API needs a definition: give the interface operations or messages, or name a document with its content in "documentation"; the interface is left out',
+    ]);
+    const exported = entities(result.files[0]!.content);
+    for (const entity of exported) {
+      await expect(policy.enforce(structuredClone(entity))).resolves.toBeDefined();
+      await expect(validators[entity.kind]!.check(entity)).resolves.toBe(true);
+    }
+    const byName = (name: string): Entity => exported.find((e) => e.metadata.name === name)!;
+    expect(
+      exported.filter((e) => e.kind === 'API').map((e) => [e.metadata.name, e.spec?.['type']]),
+    ).toEqual([
+      ['both', 'asyncapi'],
+      ['http', 'openapi'],
+      ['legacy', 'graphql'],
+    ]);
+    expect(byName('legacy').spec?.['definition']).toBe('type Query { ping: String }');
+    expect(byName('http').spec?.['owner']).toBe('group:default/team');
+    expect(byName('http').spec?.['system']).toBe('system:default/shop');
+    expect(String(byName('http').spec?.['definition'])).toMatch(/^openapi: 3\.1/);
+    expect(byName('api').spec?.['providesApis']).toEqual([
+      'api:default/both',
+      'api:default/http',
+      'api:default/legacy',
+    ]);
+    expect(byName('web').spec?.['consumesApis']).toEqual(['api:default/http']);
+    expect(byName('worker').spec?.['consumesApis']).toEqual(['api:default/both']);
+  });
+
+  it('reports an API type the interface has no definition of, and definitions left out', async () => {
+    const model = await modelOf(`groups: { team: { kind: team } }
+components: { api: { kind: service, owner: team } }
+interfaces:
+  both: { provider: api, formats: { backstage: { apiType: grpc } } }
+types:
+  order: { fields: [{ name: id, scalar: string }] }
+messages:
+  placed: { payload: { type: order } }
+channels:
+  orders: { address: orders, messages: [placed] }
+operations:
+  list-orders:
+    interface: both
+    output: { type: order }
+    bindings: { http: { method: get, path: /orders } }
+  publish-placed: { interface: both, action: send, channel: orders, messages: [placed] }
+`);
+    expect(messages(backstage.export(model))).toEqual([
+      'export-ignored-member: the interface has no grpc definition, so "apiType" is left out',
+      'export-left-out: a Backstage API has one definition: the openapi one is written, and the asyncapi one is left out; "apiType" of the backstage block chooses',
     ]);
   });
 });
