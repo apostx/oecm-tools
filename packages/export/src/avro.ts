@@ -3,7 +3,15 @@
 // schema of their expression where they are used. spec/formats/avro.md has the coverage matrix.
 
 import { isDeepStrictEqual } from 'node:util';
-import { kindOf, pascalCase, type DiagnosticCode } from '@oecm/core';
+import {
+  formatPointer,
+  kindOf,
+  parsePointer,
+  pascalCase,
+  type Diagnostic,
+  type DiagnosticCode,
+  type ModelResult,
+} from '@oecm/core';
 import type { ExportFile, Exporter } from './index.ts';
 import {
   compare,
@@ -233,6 +241,8 @@ interface SchemaFile {
   /** Else the namespace and the name of the file. */
   readonly namespace: string | undefined;
   readonly name: string;
+  /** The message whose payload the file is of. */
+  readonly payloadOf?: string;
 }
 
 /** How the model has a type written. */
@@ -276,6 +286,34 @@ export const avro: Exporter = {
     return { files, diagnostics: uniqueDiagnostics(view.diagnostics) };
   },
 };
+
+/**
+ * The Avro schemas of the payloads of some messages, as the Avro export writes them, by message,
+ * such as for the Multi Format Schema Objects of AsyncAPI, with what the export reports about
+ * those messages and the types they refer to, `related`.
+ */
+export function avroPayloads(
+  result: ModelResult,
+  messages: ReadonlySet<string>,
+  related: ReadonlySet<string>,
+): { schemas: Map<string, unknown>; diagnostics: Diagnostic[] } {
+  const view = new View(result);
+  view.checkBlocks(BLOCK, 'Avro', (type) => BLOCK_MEMBERS[type ?? ''] ?? []);
+  const schemas = new AvroExport(view, messages).payloads();
+  const owners = new Map([...result.entities.values()].map((entity) => [entity.path, entity.id]));
+  // A diagnostic about an entity is kept for the related ones; one about a model, such as its
+  // namespace, is about the names of what was written.
+  const kept = view.diagnostics.filter((diagnostic) => {
+    if (diagnostic.path === undefined) return true;
+    const tokens = parsePointer(diagnostic.path);
+    for (let length = tokens.length; length > 0; length--) {
+      const owner = owners.get(formatPointer(tokens.slice(0, length)));
+      if (owner !== undefined) return related.has(owner);
+    }
+    return true;
+  });
+  return { schemas, diagnostics: uniqueDiagnostics(kept) };
+}
 
 /** The Avro block of an entity, a type expression or a field. */
 function blockOf(value: Json | undefined): Json {
@@ -599,9 +637,31 @@ class AvroExport {
   readonly #protocols: Protocol[] = [];
   readonly #namespaces = new Map<string, string>();
   readonly #unnamedReported = new Set<string>();
+  /** The messages to write the payloads of, alone; all files when left out. */
+  readonly #only: ReadonlySet<string> | undefined;
 
-  constructor(view: View) {
+  constructor(view: View, only?: ReadonlySet<string>) {
     this.#view = view;
+    this.#only = only;
+  }
+
+  /** The schemas of the payloads of the messages given to the constructor, by message. */
+  payloads(): Map<string, unknown> {
+    this.#checkTypes();
+    for (const [id, message] of this.#view.all('messages')) {
+      if (this.#only?.has(id)) this.#messageFiles(id, message, false);
+    }
+    this.#fallBack();
+    this.#name();
+    this.#checkAliases();
+    this.#finish();
+    const schemas = new Map<string, unknown>();
+    for (const file of this.#files) {
+      if (file.payloadOf !== undefined) {
+        schemas.set(file.payloadOf, this.#schemaJson(file.root, new Set()));
+      }
+    }
+    return schemas;
   }
 
   build(): ExportFile[] {
@@ -1317,7 +1377,7 @@ class AvroExport {
 
   // Messages of the model.
 
-  #messageFiles(id: string, message: Json): void {
+  #messageFiles(id: string, message: Json, withKey = true): void {
     const ns = this.#namespaceOf(id);
     const name = this.#view.contractName(id);
     const payload = record(message['payload']);
@@ -1338,10 +1398,16 @@ class AvroExport {
           ),
         },
       });
-      this.#files.push({ root, definition: this.#made.get(placeKey(place)), namespace: ns, name });
+      this.#files.push({
+        root,
+        definition: this.#made.get(placeKey(place)),
+        namespace: ns,
+        name,
+        payloadOf: id,
+      });
     }
     const key = record(message['key']);
-    if (key !== undefined) {
+    if (key !== undefined && withKey) {
       const place: Place = { id, tokens: ['key'] };
       const root = this.#value(key, place, `${name}Key`, {
         ns,

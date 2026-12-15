@@ -306,6 +306,13 @@ class DocumentWriter {
   readonly #schemeKeys = new Map<string, string>();
   readonly #usedSchemes = new Set<string>();
   readonly #operationIds = new Set<string>();
+  /** The keys that responses want in components: the names of their outcomes, else the status. */
+  readonly #responseKeys = new WeakMap<Json, string>();
+  /** Parameters and responses that several operations of the document have, by key. */
+  readonly #shared: Record<'parameters' | 'responses', Array<[string, Json]>> = {
+    parameters: [],
+    responses: [],
+  };
 
   constructor(
     view: View,
@@ -330,6 +337,7 @@ class DocumentWriter {
     this.#keySchemes(entity);
     const paths = this.#paths();
     const webhooks = this.#webhooks();
+    this.#share([paths, webhooks]);
     const security = this.#security(entity['security'], { id: this.#id, tokens: ['security'] });
     const document: Json = { openapi: VERSION, info: this.#info(entity) };
     if (block['jsonSchemaDialect'] !== undefined) {
@@ -431,6 +439,13 @@ class DocumentWriter {
     const sorted = [...this.#keys].sort(([, a], [, b]) => compare(a, b));
     for (const [id, key] of sorted) put(schemas, key, this.#schemas.type(id));
     if (sorted.length > 0) components['schemas'] = schemas;
+    for (const kind of ['responses', 'parameters'] as const) {
+      const shared = [...this.#shared[kind]].sort(([a], [b]) => compare(a, b));
+      if (shared.length === 0) continue;
+      const written: Json = {};
+      for (const [key, value] of shared) put(written, key, value);
+      components[kind] = written;
+    }
     const schemes: Json = {};
     const used = [...this.#usedSchemes]
       .map((id) => [id, this.#schemeKeys.get(id) ?? id] as const)
@@ -438,6 +453,78 @@ class DocumentWriter {
     for (const [id, key] of used) put(schemes, key, this.#scheme(id));
     if (used.length > 0) components['securitySchemes'] = schemes;
     return components;
+  }
+
+  /**
+   * Writes the parameters, and the responses with content or headers, that two or more operations
+   * of the document have alike once, in components, and refers to them there: in the order of the
+   * paths, then of the webhooks, each operation before its callbacks.
+   */
+  #share(roots: Json[]): void {
+    const operations: Json[] = [];
+    const visit = (items: Json): void => {
+      for (const item of Object.values(items)) {
+        for (const method of METHODS) {
+          const operation = record(record(item)?.[method]);
+          if (operation === undefined) continue;
+          operations.push(operation);
+          for (const callback of Object.values(record(operation['callbacks']) ?? {})) {
+            visit(record(callback) ?? {});
+          }
+        }
+      }
+    };
+    roots.forEach(visit);
+    const counts = new Map<string, number>();
+    const count = (value: Json): void => {
+      const key = JSON.stringify(value);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    };
+    for (const operation of operations) {
+      list(operation['parameters']).forEach(count);
+      Object.values(record(operation['responses']) ?? {}).forEach((value) => count(value as Json));
+    }
+    const keys = new Map<string, string>();
+    const used = { parameters: new Set<string>(), responses: new Set<string>() };
+    const refer = (value: Json, kind: 'parameters' | 'responses', wanted: string[]): Json => {
+      const canonical = JSON.stringify(value);
+      if ((counts.get(canonical) ?? 0) < 2) return value;
+      // A response of a description alone is as short in place.
+      if (
+        kind === 'responses' &&
+        value['content'] === undefined &&
+        value['headers'] === undefined
+      ) {
+        return value;
+      }
+      let key = keys.get(`${kind} ${canonical}`);
+      if (key === undefined) {
+        const names = wanted.map((name) => name.replace(/[^a-zA-Z0-9.\-_]/g, '_'));
+        key = names.find((name) => !used[kind].has(name));
+        for (let number = 2; key === undefined; number++) {
+          if (!used[kind].has(`${names[0]}_${number}`)) key = `${names[0]}_${number}`;
+        }
+        used[kind].add(key);
+        keys.set(`${kind} ${canonical}`, key);
+        this.#shared[kind].push([key, value]);
+      }
+      return { $ref: `#/components/${kind}/${fragmentToken(key)}` };
+    };
+    for (const operation of operations) {
+      if (Array.isArray(operation['parameters'])) {
+        operation['parameters'] = list(operation['parameters']).map((parameter) =>
+          refer(parameter, 'parameters', [
+            String(parameter['name']),
+            `${String(parameter['name'])}.${String(parameter['in'])}`,
+          ]),
+        );
+      }
+      const responses = record(operation['responses']);
+      for (const [status, response] of Object.entries(responses ?? {})) {
+        const value = response as Json;
+        responses![status] = refer(value, 'responses', [this.#responseKeys.get(value) ?? status]);
+      }
+    }
   }
 
   /** The operation object of a request with an HTTP binding. */
@@ -674,13 +761,16 @@ class DocumentWriter {
       const status = String(response['status']);
       if (Object.hasOwn(responses, status)) return;
       const outcomes = this.#outcomes(id, operation, response);
-      responses[status] = this.#response(
+      const written = this.#response(
         status,
         response,
         outcomes,
         examples.filter((example) => target(example) === index),
         { id, tokens: ['bindings', 'http', 'responses', index] },
       );
+      const names = texts(response['outcomes']);
+      if (names.length > 0) this.#responseKeys.set(written, names.join('.'));
+      responses[status] = written;
     });
     return responses;
   }
@@ -988,7 +1078,20 @@ class DocumentWriter {
         continue;
       }
       for (const [key, value] of Object.entries(record(members) ?? {})) {
-        if (Object.hasOwn(object, key)) {
+        const existing = record(object[key]);
+        const added = record(value);
+        if (pointer === '/components' && existing && added && Object.hasOwn(object, key)) {
+          // Components of a kind that the document shares already, such as parameters.
+          for (const [name, component] of Object.entries(added)) {
+            if (Object.hasOwn(existing, name)) {
+              this.#report(
+                'export-left-out',
+                `the document has "${name}" in its ${key} already; the one to add is left out`,
+                { ...place, tokens: [...place.tokens, key, name] },
+              );
+            } else put(existing, name, component);
+          }
+        } else if (Object.hasOwn(object, key)) {
           this.#report(
             'export-left-out',
             `the object at "${pointer}" has "${key}" already; the one to add is left out`,

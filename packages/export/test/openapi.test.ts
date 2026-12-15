@@ -17,7 +17,66 @@ async function loadConstructs(): Promise<ModelResult> {
 }
 
 function documents(result: ExportResult): Map<string, Json> {
-  return new Map(result.files.map((file) => [file.path, parse(file.content) as Json]));
+  return new Map(
+    result.files.map((file) => [file.path, inlineShared(parse(file.content) as Json)]),
+  );
+}
+
+/**
+ * A document with its shared parameters and responses in place of the references to them, after
+ * checking that each is referred to by two operations at least, and is not a description alone.
+ */
+function inlineShared(document: Json): Json {
+  const components: Json = document['components'] ?? {};
+  const uses = new Map<string, number>();
+  const take = (value: Json, kind: string): Json => {
+    // Each shared object is checked in place, where the model gives it.
+    const ref: unknown = value?.['$ref'];
+    const prefix = `#/components/${kind}/`;
+    if (typeof ref !== 'string' || !ref.startsWith(prefix)) return value;
+    uses.set(ref, (uses.get(ref) ?? 0) + 1);
+    const shared = components[kind]?.[ref.slice(prefix.length)];
+    expect(shared, ref).toBeDefined();
+    return structuredClone(shared);
+  };
+  const items = (map: Json | undefined): void => {
+    for (const item of Object.values(map ?? {})) {
+      for (const method of METHODS) {
+        const operation: Json | undefined = (item as Json)[method];
+        if (operation === undefined) continue;
+        if (operation['parameters'] !== undefined) {
+          operation['parameters'] = operation['parameters'].map((parameter: Json) =>
+            take(parameter, 'parameters'),
+          );
+        }
+        for (const [status, response] of Object.entries(operation['responses'] ?? {})) {
+          operation['responses'][status] = take(response as Json, 'responses');
+        }
+        for (const callback of Object.values(operation['callbacks'] ?? {})) items(callback as Json);
+      }
+    }
+  };
+  items(document['paths']);
+  items(document['webhooks']);
+  // The shared ones; others are those that the block adds.
+  for (const kind of ['parameters', 'responses']) {
+    for (const [key, shared] of Object.entries(components[kind] ?? {})) {
+      const ref = `#/components/${kind}/${key.replace(/~/g, '~0').replace(/\//g, '~1')}`;
+      if (!uses.has(ref)) continue;
+      expect(uses.get(ref), ref).toBeGreaterThanOrEqual(2);
+      if (kind === 'responses') {
+        expect(
+          Object.keys(shared as Json).some((member) => member !== 'description'),
+          ref,
+        ).toBe(true);
+      }
+      delete components[kind][key];
+    }
+    if (components[kind] !== undefined && Object.keys(components[kind]).length === 0) {
+      delete components[kind];
+    }
+  }
+  return document;
 }
 
 /** Validates every document against the schema of the OpenAPI 3.1 specification. */
@@ -147,6 +206,7 @@ const REASONS: Json = {
   '201': 'Created',
   '202': 'Accepted',
   '204': 'No Content',
+  '404': 'Not Found',
   '410': 'Gone',
   '4XX': 'Client error',
   default: 'Other responses',
@@ -1016,6 +1076,74 @@ operations:
       c: { type: 'oauth2' },
       d: { type: 'openIdConnect' },
     });
+  });
+
+  it('writes the parameters and responses that operations share once, in components', async () => {
+    const model = await modelOf(`components: { api: {} }
+interfaces:
+  i:
+    provider: api
+    version: '1'
+    formats:
+      openapi:
+        add: { /components: { responses: { Gone: { description: Gone. } }, parameters: { page: {} } } }
+types:
+  problem: { fields: [{ name: title, scalar: string, required: true }] }
+operations:
+  get-a:
+    interface: i
+    input: { fields: [{ name: id, scalar: int64, required: true }, { name: page, scalar: int32 }] }
+    errors: [{ name: not-found, type: problem }]
+    bindings:
+      http:
+        method: get
+        path: /a/{id}
+        parameters: { page: { in: query } }
+        responses: [{ status: 200 }, { status: 404, outcomes: [not-found] }]
+  get-b:
+    interface: i
+    input: { fields: [{ name: id, scalar: int64, required: true }, { name: page, scalar: int32 }] }
+    errors: [{ name: not-found, type: problem }]
+    bindings:
+      http:
+        method: get
+        path: /b/{id}
+        parameters: { page: { in: query } }
+        responses: [{ status: 200 }, { status: 404, outcomes: [not-found] }]
+  get-c:
+    interface: i
+    input: { fields: [{ name: id, scalar: string, required: true }] }
+    bindings: { http: { method: get, path: '/c/{id}' } }
+`);
+    const result = openapi.export(model);
+    expect(messages(result)).toEqual([
+      'export-left-out: the document has "page" in its parameters already; the one to add is left out',
+    ]);
+    await validateAll(result);
+    const document = parse(result.files[0]!.content) as Json;
+    expect(document['paths']['/a/{id}']['get']['parameters']).toEqual([
+      { $ref: '#/components/parameters/id' },
+      { $ref: '#/components/parameters/page' },
+    ]);
+    expect(document['paths']['/b/{id}']['get']['responses']).toEqual({
+      '200': { description: 'OK' },
+      '404': { $ref: '#/components/responses/not-found' },
+    });
+    // The id of /c is another parameter, under its name and location.
+    expect(document['paths']['/c/{id}']['get']['parameters'][0]['schema']).toEqual({
+      type: 'string',
+    });
+    expect(Object.keys(document['components']['parameters'])).toEqual(['id', 'page']);
+    expect(document['components']['responses']).toEqual({
+      Gone: { description: 'Gone.' },
+      'not-found': {
+        description: 'Not Found',
+        content: {
+          'application/json': { schema: { $ref: '#/components/schemas/Problem' } },
+        },
+      },
+    });
+    readBack(model, result);
   });
 
   it('writes keys that objects already have, and names that need escaping, as members', async () => {

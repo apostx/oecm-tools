@@ -350,12 +350,7 @@ paths:
     delete:
       operationId: deleteItem
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+        - $ref: "#/components/parameters/id"
       responses:
         "200":
           description: OK
@@ -370,12 +365,7 @@ paths:
     post:
       operationId: uploadImage
       parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-            format: int64
+        - $ref: "#/components/parameters/id"
       requestBody:
         content:
           multipart/form-data:
@@ -679,6 +669,14 @@ components:
           format: int32
       required:
         - title
+  parameters:
+    id:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
   securitySchemes:
     bearer:
       type: http

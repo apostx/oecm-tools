@@ -3,7 +3,8 @@
 // messages, those of the channels; the named types the messages use are component schemas.
 // spec/formats/asyncapi.md has the coverage matrix.
 
-import { parsePointer } from '@oecm/core';
+import { parsePointer, type Diagnostic, type ModelResult } from '@oecm/core';
+import { avroPayloads } from './avro.ts';
 import type { ExportFile, Exporter } from './index.ts';
 import {
   asyncapiExtension,
@@ -73,6 +74,19 @@ const SCHEME_TYPES: Readonly<Record<string, string>> = {
   gssapi: 'gssapi',
 };
 
+/** The schema format of Avro schemas in AsyncAPI documents. */
+const AVRO_SCHEMA_FORMAT = 'application/vnd.apache.avro;version=1.9.0';
+
+/** Whether a media type of messages is Avro, such as avro/binary or application/vnd.apache.avro. */
+function isAvro(mediaType: string): boolean {
+  const essence = mediaType.split(';')[0]!.trim().toLowerCase();
+  return (
+    essence === 'avro/binary' ||
+    essence === 'application/avro' ||
+    essence.startsWith('application/vnd.apache.avro')
+  );
+}
+
 /** The members of objects in the order of the AsyncAPI Specification, before extensions. */
 const CONTACT = ['name', 'url', 'email'];
 const LICENSE = ['name', 'url'];
@@ -95,21 +109,51 @@ export const asyncapi: Exporter = {
       if (owner === undefined || text(operation['channel']) === undefined) continue;
       exchanges.set(owner, [...(exchanges.get(owner) ?? []), id]);
     }
+    const avro: Diagnostic[] = [];
     const files = [...exchanges.keys()]
       .filter((id) => view.get(id) !== undefined)
       .sort(compare)
-      .map((id) => documentFile(view, id, exchanges.get(id) ?? [], report));
-    return { files, diagnostics: uniqueDiagnostics(view.diagnostics) };
+      .map((id) => documentFile(view, result, id, exchanges.get(id) ?? [], report, avro));
+    return { files, diagnostics: uniqueDiagnostics([...view.diagnostics, ...avro]) };
   },
 };
 
-function documentFile(view: View, id: string, operations: string[], report: Report): ExportFile {
+function documentFile(
+  view: View,
+  result: ModelResult,
+  id: string,
+  operations: string[],
+  report: Report,
+  avroDiagnostics: Diagnostic[],
+): ExportFile {
   const quiet: Report = () => undefined;
+  let avroMessages = new Set<string>();
   const referenced = referencedTypes(
     view,
-    (schemas) => new DocumentWriter(view, id, operations, schemas, quiet, new Map()).write(),
+    (schemas) => {
+      const writer = new DocumentWriter(view, id, operations, schemas, quiet, new Map(), new Map());
+      avroMessages = writer.avroMessages;
+      writer.write();
+    },
     { asyncapi: true },
   );
+  // The payloads of Avro messages are Avro schemas, as the Avro export writes them.
+  let avroSchemas = new Map<string, unknown>();
+  if (avroMessages.size > 0) {
+    const related = referencedTypes(
+      view,
+      (schemas) => {
+        for (const message of avroMessages) {
+          const payload = record(view.get(message)?.['payload']);
+          if (payload) schemas.expression(payload, { id: message, tokens: ['payload'] });
+        }
+      },
+      { asyncapi: true },
+    );
+    const avro = avroPayloads(result, avroMessages, new Set([...avroMessages, ...related]));
+    avroSchemas = avro.schemas;
+    avroDiagnostics.push(...avro.diagnostics);
+  }
   const keys = componentKeys(definitionKeys(view, referenced), report, 'AsyncAPI', 'schemas');
   const schemas = new SchemaWriter(
     view,
@@ -117,7 +161,15 @@ function documentFile(view: View, id: string, operations: string[], report: Repo
     report,
     { asyncapi: true },
   );
-  const document = new DocumentWriter(view, id, operations, schemas, report, keys).write();
+  const document = new DocumentWriter(
+    view,
+    id,
+    operations,
+    schemas,
+    report,
+    keys,
+    avroSchemas,
+  ).write();
   const { namespace, localId } = splitId(id);
   return {
     path: `${namespace === undefined ? '' : `${namespace}/`}${localId}.asyncapi.yaml`,
@@ -194,6 +246,10 @@ class DocumentWriter {
   readonly #tagDefinitions: Array<[string, Json, number]> = [];
   readonly #usedSchemes = new Set<string>();
   readonly #kafka: boolean;
+  /** The messages of the document whose content type is Avro. */
+  readonly avroMessages = new Set<string>();
+  /** Their payloads as Avro schemas. */
+  readonly #avro: Map<string, unknown>;
 
   constructor(
     view: View,
@@ -202,8 +258,10 @@ class DocumentWriter {
     schemas: SchemaWriter,
     report: Report,
     schemaKeys: Map<string, string>,
+    avro: Map<string, unknown>,
   ) {
     this.#view = view;
+    this.#avro = avro;
     this.#id = id;
     this.#entity = view.get(id) ?? {};
     this.#operations = operations;
@@ -227,6 +285,11 @@ class DocumentWriter {
       for (const message of texts(view.get(channel)?.['messages'])) {
         if (view.get(message)) messages.add(message);
       }
+    }
+    const defaultType = text(view.block(id, BLOCK)['defaultContentType']);
+    for (const message of messages) {
+      const type = text(view.get(message)?.['contentType']) ?? defaultType;
+      if (type !== undefined && isAvro(type)) this.avroMessages.add(message);
     }
     this.#messageKeys = componentKeys(
       definitionKeys(view, messages),
@@ -587,7 +650,11 @@ class DocumentWriter {
     const headers = record(message['headers']);
     if (headers) written['headers'] = this.#schemas.expression(headers, at(place, 'headers'));
     const payload = record(message['payload']);
-    if (payload) written['payload'] = this.#schemas.expression(payload, at(place, 'payload'));
+    if (payload && this.avroMessages.has(id)) {
+      written['payload'] = { schemaFormat: AVRO_SCHEMA_FORMAT, schema: this.#avro.get(id) ?? {} };
+    } else if (payload) {
+      written['payload'] = this.#schemas.expression(payload, at(place, 'payload'));
+    }
     const correlationId = record(message['correlationId']);
     if (correlationId) {
       const where = at(place, 'correlationId');

@@ -1,10 +1,11 @@
 import { join } from 'node:path';
+import { AvroSchemaParser } from '@asyncapi/avro-schema-parser';
 import { Parser } from '@asyncapi/parser';
 import { Ajv } from 'ajv';
 import { camelCase, loadModel, pascalCase, type ModelResult } from '@oecm/core';
 import { describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
-import { asyncapi, type ExportResult } from '../src/index.ts';
+import { asyncapi, avro, type ExportResult } from '../src/index.ts';
 import { expectGolden, loadExample, messages, modelOf, repository } from './helpers.ts';
 import {
   ASYNCAPI_EXTENSION,
@@ -901,6 +902,64 @@ describe('AsyncAPI export', () => {
     expect(contents(asyncapi.export(await loadConstructs()))).toEqual(
       contents(asyncapi.export(await loadConstructs())),
     );
+  });
+
+  it('writes the payloads of Avro messages as Avro schemas, as the Avro export does', async () => {
+    const model = await modelOf(`components: { shop: {} }
+interfaces:
+  events:
+    provider: shop
+    protocol: kafka
+    version: v1
+    formats: { asyncapi: { defaultContentType: application/vnd.apache.avro } }
+types:
+  item:
+    description: An item of the shop.
+    fields:
+      - { name: sku, scalar: string, required: true }
+      - { name: added, scalar: date-time, required: true }
+      - { name: kind, type: kind }
+  kind: { enum: [{ name: book }, { name: game }] }
+  note: { fields: [{ name: text, scalar: string, required: true }] }
+  odd: { formats: { avro: { aliases: [Old] } }, scalar: string }
+messages:
+  item-added: { payload: { type: item }, key: { scalar: string } }
+  note-posted: { contentType: application/json, payload: { type: note } }
+channels: { items: { address: items, messages: [item-added, note-posted] } }
+operations:
+  publish-items: { interface: events, action: send, channel: items }
+`);
+    const result = asyncapi.export(model);
+    // The Avro block of "odd", which no Avro message refers to, is not reported here.
+    expect(messages(result)).toEqual([]);
+    const document = documents(result).get('events.asyncapi.yaml')!;
+    const added = document['components']['messages']['ItemAdded'];
+    const avroFile = avro.export(model).files.find((file) => file.path === 'ItemAdded.avsc');
+    expect(added['payload']).toEqual({
+      schemaFormat: 'application/vnd.apache.avro;version=1.9.0',
+      schema: JSON.parse(avroFile!.content),
+    });
+    expect(added['payload']['schema']['fields'].map((field: Json) => field['name'])).toEqual([
+      'sku',
+      'added',
+      'kind',
+    ]);
+    expect(added['bindings']['kafka']['key']).toEqual({ type: 'string' });
+    expect(document['components']['messages']['NotePosted']['payload']).toEqual({
+      $ref: '#/components/schemas/Note',
+    });
+    // Types that only Avro payloads refer to are not AsyncAPI schemas of the document.
+    expect(Object.keys(document['components']['schemas'])).toEqual(['Note']);
+    const parser = new Parser();
+    parser.registerSchemaParser(AvroSchemaParser());
+    const parsed = await parser.parse(result.files[0]!.content);
+    expect(
+      parsed.diagnostics
+        .filter((diagnostic) => diagnostic.code !== 'asyncapi-latest-version')
+        .map((diagnostic) => diagnostic.message),
+    ).toEqual([]);
+    const payload = parsed.document?.messages().get('ItemAdded')?.payload();
+    expect(Object.keys(payload?.properties() ?? {})).toEqual(['sku', 'added', 'kind']);
   });
 
   it('reports what AsyncAPI needs and the model lacks, and writes the rest', async () => {
