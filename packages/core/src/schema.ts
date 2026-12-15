@@ -17,6 +17,7 @@ const SCHEMA_FILES = [
   'formats/json-schema.schema.json',
   'formats/openapi.schema.json',
   'formats/protobuf.schema.json',
+  'formats/skos.schema.json',
   'formats/structurizr.schema.json',
   'modules/business.schema.json',
   'modules/architecture.schema.json',

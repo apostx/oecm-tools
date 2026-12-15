@@ -1,0 +1,125 @@
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix oecm: <https://apostx.github.io/open-enterprise-context-model/vocab/0.1/> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://currencies.example.com/EUR>
+  a skos:Concept ;
+  oecm:abbreviation "EUR"@en ;
+  skos:altLabel "EUR"@en ;
+  skos:broader <https://glossary.example.com/currency> ;
+  skos:inScheme <https://glossary.example.com/payments-glossary> ;
+  skos:notation "978" ;
+  skos:prefLabel "Euro"@en .
+
+<https://glossary.example.com/ada>
+  oecm:entityType "person" ;
+  rdfs:label "Ada Example"@en .
+
+<https://glossary.example.com/balance>
+  a skos:Concept ;
+  oecm:antonym <https://glossary.example.com/debt> ;
+  skos:broader <https://glossary.example.com/wallet> ;
+  skos:inScheme <https://glossary.example.com/payments-glossary> ;
+  skos:prefLabel "Balance"@en .
+
+<https://glossary.example.com/currency>
+  a skos:Concept ;
+  oecm:level "basic" ;
+  oecm:scope "common" ;
+  oecm:validValue <https://currencies.example.com/EUR> ;
+  skos:closeMatch <https://other.example.com/money#Currency> ;
+  skos:definition "A system of money in use in a country, such as the euro."@en ;
+  skos:exactMatch <https://ontology.example.com/Currency> ;
+  skos:inScheme <https://glossary.example.com/payments-glossary> ;
+  skos:narrower <https://currencies.example.com/EUR> ;
+  skos:prefLabel "Currency"@en ;
+  skos:topConceptOf <https://glossary.example.com/payments-glossary> .
+
+<https://glossary.example.com/debt>
+  a skos:Concept ;
+  dct:isReplacedBy <https://glossary.example.com/balance> ;
+  oecm:lifecycle "retired" ;
+  oecm:status "deprecated" ;
+  owl:deprecated "true"^^xsd:boolean ;
+  skos:prefLabel "Debt"@en .
+
+<https://glossary.example.com/finance>
+  oecm:entityType "group" ;
+  rdfs:label "Finance"@en .
+
+<https://glossary.example.com/money>
+  a skos:Collection ;
+  skos:inScheme <https://glossary.example.com/payments-glossary> ;
+  skos:member <https://glossary.example.com/wallet-topics>, <https://glossary.example.com/currency> ;
+  skos:prefLabel "Money"@en .
+
+<https://glossary.example.com/payments-glossary>
+  a skos:ConceptScheme ;
+  dct:abstract "The words of payments."@en ;
+  oecm:domain <https://glossary.example.com/payments> ;
+  oecm:exclusive "false"^^xsd:boolean ;
+  oecm:lifecycle "active" ;
+  oecm:owner <https://glossary.example.com/finance> ;
+  oecm:reviewer <https://glossary.example.com/ada> ;
+  skos:hasTopConcept <https://glossary.example.com/currency>, <https://glossary.example.com/wallet> ;
+  skos:prefLabel "Payments glossary"@en .
+
+<https://glossary.example.com/payments>
+  oecm:entityType "domain" ;
+  rdfs:label "Payments"@en .
+
+<https://glossary.example.com/production>
+  oecm:entityType "environment" ;
+  rdfs:label "Production"@en .
+
+<https://glossary.example.com/wallet-topics>
+  a skos:Collection ;
+  skos:inScheme <https://glossary.example.com/payments-glossary> ;
+  skos:member <https://glossary.example.com/wallet> ;
+  skos:prefLabel "Wallets"@en .
+
+<https://glossary.example.com/wallet>
+  a skos:Concept ;
+  dct:description "The \"wallets\" of customers.\nOne for each currency."@en ;
+  oecm:environment <https://glossary.example.com/production> ;
+  oecm:level "intermediate" ;
+  oecm:owner <https://glossary.example.com/finance> ;
+  oecm:part <https://glossary.example.com/balance> ;
+  oecm:properties "{\"confidential\":false,\"weight\":2}"^^rdf:JSON ;
+  oecm:reviewer <https://glossary.example.com/ada> ;
+  oecm:scope "company" ;
+  oecm:status "approved" ;
+  oecm:tag "core" ;
+  oecm:x-team-code "W1" ;
+  rdfs:seeAlso <https://wiki.example.com/Wallet> ;
+  skos:altLabel "Porte-monnaie"@fr ;
+  skos:definition "The money a customer keeps with us, in one currency."@en ;
+  skos:editorialNote "Check the definition with legal."@en ;
+  skos:example "The customer topped up the wallet."@en ;
+  skos:hiddenLabel "portefeuile"@fr ;
+  skos:historyNote "Called purse until 2024."@en ;
+  skos:inScheme <https://glossary.example.com/payments-glossary> ;
+  skos:narrower <https://glossary.example.com/balance> ;
+  skos:prefLabel "Portefeuille"@fr, "Wallet"@en ;
+  skos:related <https://glossary.example.com/currency> ;
+  skos:scopeNote "Not a payment card."@en ;
+  skos:topConceptOf <https://glossary.example.com/payments-glossary> .
+
+<https://glossary.example.com/wallets>
+  dct:subject <https://glossary.example.com/wallet> ;
+  oecm:entityType "table" ;
+  rdfs:label "portefeuilles"@fr .
+
+<https://ontology.example.com/Currency>
+  oecm:vocabulary "Example ontology" .
+
+<https://other.example.com/money#Currency>
+  oecm:x-score "0.9"^^xsd:double .
+
+<https://wiki.example.com/Wallet>
+  dct:title "Wallet page" ;
+  dct:type "wiki" .

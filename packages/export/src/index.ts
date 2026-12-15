@@ -10,6 +10,7 @@ import { graphql } from './graphql.ts';
 import { jsonSchema } from './json-schema.ts';
 import { openapi } from './openapi.ts';
 import { protobuf } from './protobuf.ts';
+import { skos } from './skos.ts';
 import { structurizr } from './structurizr.ts';
 
 export interface ExportFile {
@@ -44,6 +45,7 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   'json-schema': jsonSchema,
   openapi,
   protobuf,
+  skos,
   structurizr,
 };
 
@@ -57,5 +59,6 @@ export {
   jsonSchema,
   openapi,
   protobuf,
+  skos,
   structurizr,
 };
