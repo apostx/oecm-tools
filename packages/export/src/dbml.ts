@@ -218,11 +218,25 @@ class DbmlWriter {
     return `${text(table['schema']) ?? 'public'}.${text(table['name']) ?? splitId(id).localId}`;
   }
 
+  /** The background of the last element style, by identifier, for a tag or the kind of the table. */
+  #headerColor(table: Json): string | undefined {
+    const tags = [...texts(table['tags']), ...texts([table['kind']])];
+    let color: string | undefined;
+    for (const [, style] of this.#view.all('styles')) {
+      const background = text(style['background']);
+      if (style['target'] !== 'element' || background === undefined) continue;
+      if (tags.includes(String(style['tag']))) color = background;
+    }
+    return color;
+  }
+
   #table(id: string, table: Json): void {
     const described = this.#note(table, new Set());
     const used = new Set([...TABLE_MEMBERS, ...described.used]);
+    const color = this.#headerColor(table);
     const settings = [
       ...(described.note === undefined ? [] : [`note: ${quote(described.note)}`]),
+      ...(color === undefined ? [] : [`headercolor: ${color}`]),
       ...this.#custom(id, [], table, used, SETTINGS.table),
     ];
     const lines = [`Table ${this.#names.get(id)!}${bracket(settings)} {`];

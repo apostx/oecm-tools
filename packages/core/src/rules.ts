@@ -4,6 +4,7 @@
 import { checkContracts } from './contracts.ts';
 import { checkFlows } from './flows.ts';
 import { checkGlossary } from './glossary.ts';
+import { checkViews } from './views.ts';
 import { checkKnowledge } from './knowledge.ts';
 import type { DiagnosticCode } from './diagnostics.ts';
 import { isPlainObject } from './parse.ts';
@@ -62,6 +63,7 @@ export function checkRules(context: RuleContext): void {
   checkKnowledge(context);
   checkGlossary(context);
   checkFlows(context);
+  checkViews(context);
 }
 
 /** The places in documents that are named one way only. */

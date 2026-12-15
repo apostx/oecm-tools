@@ -1130,3 +1130,64 @@ flows:
     ]);
   });
 });
+
+describe('the views module', () => {
+  const architecture = `actors: { user: { name: User } }
+systems: { shop: { name: Shop } }
+components:
+  web: { name: Web, system: shop }
+  db: { name: DB, system: shop }
+interactions:
+  user-orders: { source: user, target: web, tags: [http] }
+environments: { prod: { name: Production } }
+flows: { order: { steps: [{ kind: interaction, interaction: user-orders }] } }
+`;
+
+  it('accepts views of every kind and styles', async () => {
+    const result = await check({
+      'oecm.yaml': model(`${architecture}views:
+  everything:
+    kind: landscape
+    name: Everything
+    include: { all: true }
+    exclude: { elementTags: [legacy], relationshipTags: [batch] }
+    layout: { automatic: false }
+    positions: [{ element: user, x: 0, y: 0 }, { element: shop, x: 300, y: 0, width: 450, height: 300 }]
+    vertices: [{ relationship: user-orders, points: [{ x: 150, y: 50 }] }]
+    animation: [[user], [shop]]
+  shop-context: { kind: context, scope: shop, layout: { direction: left-right, rankSeparation: 300, nodeSeparation: 300 } }
+  shop-inside: { kind: container, scope: shop, include: { elements: [user], relationships: [user-orders], around: [db] } }
+  web-inside: { kind: component, scope: web }
+  prod-view: { kind: deployment, environment: prod, scope: shop }
+  ordering: { kind: dynamic, flow: order, scope: shop }
+  no-http: { kind: filtered, base: everything, filter: { mode: exclude, tags: [http] } }
+styles:
+  databases: { target: element, tag: database, shape: cylinder, background: '#438dd5', color: '#ffffff', border: dashed, showMetadata: false }
+  http: { target: relationship, tag: http, line: dotted, thickness: 2, routing: orthogonal, position: 50, opacity: 80 }
+`),
+    });
+    expect(messages(result)).toEqual([]);
+  });
+
+  it('reports members of other kinds, missing members, scopes, bases and repeated positions', async () => {
+    const result = await check({
+      'oecm.yaml': model(`${architecture}views:
+  a: { kind: landscape, flow: order }
+  b: { kind: context, scope: web }
+  c: { kind: dynamic }
+  d: { kind: filtered, base: c, filter: { mode: include, tags: [x] } }
+  e: { kind: container, scope: shop, positions: [{ element: user, x: 0, y: 0 }, { element: user, x: 1, y: 1 }] }
+styles:
+  s: { target: relationship, tag: http, shape: box }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'unknown-member: "flow" is not a member of a landscape view',
+      'wrong-reference-type: the scope of a context view is a system, not a component',
+      'missing-member: a dynamic view needs the member "flow"',
+      'invalid-value: a filtered view filters a static or deployment view, not a dynamic one',
+      'duplicate-name: the view gives the position of "user" already',
+      'unknown-member: "shape" is not a member of a style of relationships',
+    ]);
+  });
+});

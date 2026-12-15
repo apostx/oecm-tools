@@ -672,6 +672,14 @@
       "name": "OAuth 2.0"
     }
   },
+  "styles": {
+    "databases": {
+      "background": "#438dd5",
+      "shape": "cylinder",
+      "tag": "database",
+      "target": "element"
+    }
+  },
   "systems": {
     "payment-provider": {
       "external": true,
@@ -915,6 +923,22 @@
         }
       ],
       "summary": "An error, as RFC 9457 describes it."
+    }
+  },
+  "views": {
+    "order-placing": {
+      "flow": "orders/ordering-flow",
+      "kind": "dynamic",
+      "name": "Placing an order"
+    },
+    "shop-inside": {
+      "description": "The parts of the shop and who uses them.",
+      "kind": "container",
+      "layout": {
+        "direction": "left-right"
+      },
+      "name": "Inside the shop",
+      "scope": "shop"
     }
   },
   "x-example-review": "2026-01"

@@ -103,51 +103,34 @@ workspace "Example platform" "The platform of Example Corp.\n\nIt covers payment
     }
 
     views {
-        systemLandscape "landscape" {
-            include *
-            autoLayout
-        }
-        systemContext shop "shop-context" {
-            include *
-            autoLayout
-        }
-        container shop "shop-containers" {
-            include *
-            autoLayout
-        }
-        component orders__orders-api "orders__orders-api-components" {
-            include *
-            autoLayout
-        }
-        deployment * production "production-deployment" {
-            include *
-            autoLayout
-        }
-        deployment * staging "staging-deployment" {
-            include *
-            autoLayout
-        }
-        dynamic shop "orders__ordering-flow" "Place order" {
+        dynamic shop "order-placing" {
             customer -> orders__orders-api "The customer sends the order to the orders API."
             orders__orders-api -> customer "The orders API tells the customer what is wrong."
             orders__orders-api -> orders__orders-db "The orders API stores the order."
             orders__orders-api -> payment-provider "The orders API asks the payment provider to charge the card."
             orders__orders-api -> customer "The orders API tells the customer that the payment failed."
             orders__orders-api -> customer "The orders API confirms the order to the customer."
+            title "Placing an order"
             autoLayout
+        }
+        container shop "shop-inside" "The parts of the shop and who uses them." {
+            include *
+            title "Inside the shop"
+            autoLayout lr
         }
         styles {
             element "Person" {
                 shape person
-            }
-            element "database" {
-                shape cylinder
             }
             element "queue" {
                 shape pipe
             }
             element "website" {
                 shape webbrowser
+            }
+            element "database" {
+                shape cylinder
+                background #438dd5
             }
         }
     }

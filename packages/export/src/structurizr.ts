@@ -111,6 +111,8 @@ class StructurizrWriter {
   #nested = false;
   /** The interactions and relationships between whose ends the DSL has a relationship. */
   readonly #connected = new Set<string>();
+  /** The interactions and relationships written, which views can name. */
+  readonly #related = new Set<string>();
 
   constructor(view: View) {
     this.#view = view;
@@ -524,6 +526,7 @@ class StructurizrWriter {
       }
       seen.add(key);
       this.#connected.add(id);
+      this.#related.add(id);
       this.#relationship(id, source, target, entity);
     }
   }
@@ -693,38 +696,68 @@ class StructurizrWriter {
   // Views
 
   /**
-   * A dynamic view of a flow. Its scope is the one software system whose containers or components
-   * the flow names, with the elements of that system as containers and the others as software
-   * systems; else every element as a software system, in an unscoped view.
+   * A dynamic view of a flow: the flow's own generated one, or a view of the model. Without a
+   * scope of its own, its scope is the one software system whose containers or components the
+   * flow names; else it is unscoped. Elements become the level that the scope shows: inside a
+   * container scope components, inside a system scope containers, and elsewhere software systems.
    */
-  #dynamic(id: string, flow: Json): void {
+  #dynamic(flowId: string, flow: Json, own?: { id: string; entity: Json }): boolean {
     const view = this.#view;
-    const steps = this.#flowSteps(flow['steps'], new Set([id]));
+    const at = own?.id ?? flowId;
+    const steps = this.#flowSteps(flow['steps'], new Set([flowId]));
     const ends = flatten(steps).flatMap((step) => [step.source, step.target]);
-    const inner = new Set(
-      ends
-        .filter((end) => {
-          const keyword = this.#elements.get(end)?.keyword;
-          return keyword === 'container' || keyword === 'component';
-        })
-        .map((end) => this.#systemOf(end)),
-    );
-    const [only] = inner;
-    const scope = inner.size === 1 && !ends.includes(String(only)) ? only : undefined;
+    let scope = own === undefined ? undefined : text(own.entity['scope']);
+    if (scope !== undefined) {
+      const keyword = this.#elements.get(scope)?.keyword;
+      if (keyword !== 'softwareSystem' && keyword !== 'container') {
+        const message =
+          'Structurizr scopes dynamic views to software systems and containers: the scope is neither, so the view is left out';
+        view.report('export-left-out', message, at, 'scope');
+        return false;
+      }
+    } else {
+      const inner = new Set(
+        ends
+          .filter((end) => {
+            const keyword = this.#elements.get(end)?.keyword;
+            return keyword === 'container' || keyword === 'component';
+          })
+          .map((end) => this.#systemOf(end)),
+      );
+      const [only] = inner;
+      scope = inner.size === 1 && !ends.includes(String(only)) ? only : undefined;
+    }
+    const scoped = scope === undefined ? undefined : this.#elements.get(scope);
+    const scopeSystem = scope === undefined ? undefined : this.#systemOf(scope);
     const lift = (end: string): string => {
       const element = this.#elements.get(end);
       if (element === undefined || element.keyword === 'person') return end;
       const system = this.#systemOf(end);
-      if (system !== scope) return system;
+      if (scoped === undefined || system !== scopeSystem) return system;
+      if (element.keyword === 'component' && element.parent === scope) return end;
       return element.keyword === 'component' ? String(element.parent) : end;
     };
+    const isWritten = (step: FlowLine): boolean => {
+      const [source, target] = [lift(step.source), lift(step.target)];
+      return source !== target && source !== scope && target !== scope;
+    };
+    if (!flatten(steps).some(isWritten)) {
+      const message =
+        'a Structurizr dynamic view needs interactions between elements: the flow has none, so it has no view';
+      view.report('export-left-out', message, at, own === undefined ? 'steps' : 'flow');
+      return false;
+    }
+    if (own !== undefined && !flatten(steps).every(isWritten)) {
+      const message =
+        'Structurizr shows no interactions in a dynamic view with its scope, or inside one element of it; they are left out';
+      view.report('export-left-out', message, at, 'scope');
+    }
     const out = this.#out;
-    const write = (items: FlowItem[]): boolean => {
-      let written = false;
+    const write = (items: FlowItem[]): void => {
       for (const item of items) {
         if ('branches' in item) {
           const branches = item.branches.filter((branch) => flatten(branch).some(isWritten));
-          if (branches.length === 1) written = write(branches[0]!) || written;
+          if (branches.length === 1) write(branches[0]!);
           if (branches.length < 2) continue;
           out.open();
           for (const branch of branches) {
@@ -733,7 +766,6 @@ class StructurizrWriter {
             out.close();
           }
           out.close();
-          written = true;
         } else if (isWritten(item)) {
           out.line(
             this.#identifier(lift(item.source)),
@@ -741,29 +773,23 @@ class StructurizrWriter {
             this.#identifier(lift(item.target)),
             quote(item.description),
           );
-          written = true;
         }
       }
-      return written;
     };
-    const isWritten = (step: FlowLine): boolean => lift(step.source) !== lift(step.target);
-    if (!flatten(steps).some(isWritten)) {
-      const message =
-        'a Structurizr dynamic view needs interactions between elements: the flow has none, so it has no view';
-      view.report('export-left-out', message, id, 'steps');
-      return;
+    const scopeToken = scope === undefined ? '*' : this.#identifier(scope);
+    if (own === undefined) {
+      const identifier = this.#identifier(flowId);
+      out.open('dynamic', scopeToken, quote(identifier), quote(text(flow['name']) ?? identifier));
+      write(steps);
+      out.line('autoLayout');
+      out.close();
+    } else {
+      out.open('dynamic', scopeToken, ...this.#viewHeader(own.id, own.entity));
+      write(steps);
+      this.#viewBody(own.id, own.entity, new Set(['scope', 'flow']));
+      out.close();
     }
-    const identifier = this.#identifier(id);
-    const description = text(flow['name']) ?? identifier;
-    out.open(
-      'dynamic',
-      scope === undefined ? '*' : this.#identifier(scope),
-      quote(identifier),
-      quote(description),
-    );
-    write(steps);
-    out.line('autoLayout');
-    out.close();
+    return true;
   }
 
   /**
@@ -816,12 +842,22 @@ class StructurizrWriter {
     return current;
   }
 
-  /** Generated views: the landscape, a context and container view per system, a component view
-   * per container with components, and a deployment view per environment. */
+  /** The views of the model, or else generated ones; then the styles. */
   #views(): void {
-    const view = this.#view;
     const out = this.#out;
     out.open('views');
+    const own = this.#view.all('views');
+    if (own.length === 0) this.#generatedViews();
+    else this.#ownViews(own);
+    this.#styles();
+    out.close();
+  }
+
+  /** Generated views: the landscape, a context and container view per system, a component view
+   * per container with components, a deployment view per environment and a dynamic view per flow. */
+  #generatedViews(): void {
+    const view = this.#view;
+    const out = this.#out;
     const autoLayout = (...header: string[]): void => {
       out.open(...header);
       out.line('include', '*');
@@ -850,21 +886,276 @@ class StructurizrWriter {
       autoLayout('deployment', '*', identifier, quote(`${identifier}-deployment`));
     }
     for (const [id, flow] of view.all('flows')) this.#dynamic(id, flow);
+  }
+
+  /** The views of the model; filtered views after the others, as they name their base. */
+  #ownViews(views: Array<[string, Json]>): void {
+    const written = new Set<string>();
+    const ordered = [
+      ...views.filter(([, entity]) => entity['kind'] !== 'filtered'),
+      ...views.filter(([, entity]) => entity['kind'] === 'filtered'),
+    ];
+    for (const [id, entity] of ordered) {
+      if (this.#ownView(id, entity, written)) written.add(id);
+    }
+  }
+
+  #ownView(id: string, entity: Json, written: ReadonlySet<string>): boolean {
+    const view = this.#view;
+    const out = this.#out;
+    const kind = text(entity['kind']);
+    const scope = text(entity['scope']);
+    const keyword = scope === undefined ? undefined : this.#elements.get(scope)?.keyword;
+    const leaveOut = (message: string, member: string): false => {
+      view.report('export-left-out', `${message}, so the view is left out`, id, member);
+      return false;
+    };
+    switch (kind) {
+      case 'landscape':
+        return this.#staticView(id, entity, ['systemLandscape']);
+      case 'context':
+      case 'container':
+        if (keyword !== 'softwareSystem') {
+          return leaveOut('the scope is not a software system in Structurizr', 'scope');
+        }
+        return this.#staticView(id, entity, [
+          kind === 'context' ? 'systemContext' : 'container',
+          this.#identifier(String(scope)),
+        ]);
+      case 'component':
+        if (keyword !== 'container') {
+          return leaveOut(
+            'the scope is not a container in Structurizr: a component with a "system"',
+            'scope',
+          );
+        }
+        return this.#staticView(id, entity, ['component', this.#identifier(String(scope))]);
+      case 'deployment': {
+        if (scope !== undefined && keyword !== 'softwareSystem') {
+          return leaveOut('the scope is not a software system in Structurizr', 'scope');
+        }
+        const environment = String(entity['environment']);
+        return this.#staticView(id, entity, [
+          'deployment',
+          scope === undefined ? '*' : this.#identifier(scope),
+          this.#identifier(environment),
+        ]);
+      }
+      case 'dynamic': {
+        const flow = text(entity['flow']);
+        const value = flow === undefined ? undefined : view.get(flow);
+        if (flow === undefined || value === undefined)
+          return leaveOut('the flow is not in the model', 'flow');
+        return this.#dynamic(flow, value, { id, entity });
+      }
+      case 'filtered': {
+        const base = text(entity['base']);
+        if (base === undefined || !written.has(base)) {
+          return leaveOut('its base view is not written', 'base');
+        }
+        if (record(view.get(base)?.['layout'])?.['automatic'] !== false) {
+          return leaveOut('Structurizr filters only views without automatic layout', 'base');
+        }
+        const filter = record(entity['filter']) ?? {};
+        const tags = texts(filter['tags']);
+        const used = new Set(['kind', 'base', 'filter', 'description', 'formats']);
+        const header = this.#viewHeader(id, entity);
+        for (const member of ['name', 'title']) used.add(member);
+        this.#ignored(id, entity, used, 'filtered views');
+        out.line(
+          'filtered',
+          quote(this.#identifier(base)),
+          String(filter['mode']),
+          quote(tags.join(',')),
+          ...header,
+        );
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
+
+  /** The key, and the description if there is one, of a view. */
+  #viewHeader(id: string, entity: Json): string[] {
+    const description = text(entity['description']);
+    return [
+      quote(this.#identifier(id)),
+      ...(description === undefined ? [] : [quote(description)]),
+    ];
+  }
+
+  /** A view that shows elements: what it includes and excludes, then the rest of its body. */
+  #staticView(id: string, entity: Json, header: string[]): true {
+    const out = this.#out;
+    out.open(...header, ...this.#viewHeader(id, entity));
+    const include = record(entity['include']);
+    out.line('include', ...(include === undefined ? ['*'] : this.#expressions(include)));
+    const exclude = record(entity['exclude']);
+    if (exclude !== undefined) out.line('exclude', ...this.#expressions(exclude));
+    this.#viewBody(id, entity, new Set(['scope', 'environment', 'include', 'exclude']));
+    out.close();
+    return true;
+  }
+
+  /** The DSL expressions of a selection; elements and relationships that are not written drop out. */
+  #expressions(selection: Json): string[] {
+    const written = (id: string): boolean => this.#elements.has(id) || this.#nodes.has(id);
+    return [
+      ...(selection['all'] === true ? ['*'] : []),
+      ...texts(selection['elements'])
+        .filter(written)
+        .map((id) => this.#identifier(id)),
+      ...texts(selection['relationships'])
+        .filter((id) => this.#related.has(id))
+        .map((id) => this.#identifier(id)),
+      ...texts(selection['elementTags']).map((tag) => quote(`element.tag==${tag}`)),
+      ...texts(selection['relationshipTags']).map((tag) => quote(`relationship.tag==${tag}`)),
+      ...texts(selection['around'])
+        .filter(written)
+        .map((id) => `->${this.#identifier(id)}->`),
+    ];
+  }
+
+  /** The title, animation, layout and properties of a view. */
+  #viewBody(id: string, entity: Json, used: Set<string>): void {
+    const out = this.#out;
+    for (const member of ['kind', 'name', 'title', 'description', 'layout', 'animation']) {
+      used.add(member);
+    }
+    const title = text(entity['title']) ?? text(entity['name']);
+    if (title !== undefined) out.line('title', quote(title));
+    const animation = Array.isArray(entity['animation']) ? entity['animation'] : [];
+    const steps = animation
+      .map((step) =>
+        texts(step).filter((element) => this.#elements.has(element) || this.#nodes.has(element)),
+      )
+      .filter((step) => step.length > 0);
+    if (steps.length > 0) {
+      out.open('animation');
+      for (const step of steps) out.line(...step.map((element) => this.#identifier(element)));
+      out.close();
+    }
+    const layout = record(entity['layout']) ?? {};
+    if (layout['automatic'] !== false) {
+      const direction = DIRECTIONS[text(layout['direction']) ?? ''];
+      const rank = layout['rankSeparation'];
+      const node = layout['nodeSeparation'];
+      const numbers = [
+        ...(typeof rank === 'number' || typeof node === 'number' ? [String(rank ?? 300)] : []),
+        ...(typeof node === 'number' ? [String(node)] : []),
+      ];
+      out.line(
+        'autoLayout',
+        ...(direction !== undefined || numbers.length > 0 ? [direction ?? 'tb'] : []),
+        ...numbers,
+      );
+    }
+    this.#ignored(id, entity, used, 'views');
+    const properties = this.#properties(
+      entity,
+      new Set([...used, 'positions', 'vertices', 'links', 'formats']),
+      list(entity['links']),
+    );
+    if (properties.length > 0) {
+      out.open('properties');
+      for (const [key, value] of properties) out.line(quote(key), quote(value));
+      out.close();
+    }
+  }
+
+  /** Positions and vertices, which the DSL has no place for; and anything a filtered view has. */
+  #ignored(id: string, entity: Json, used: ReadonlySet<string>, what: string): void {
+    for (const member of what === 'views' ? ['positions', 'vertices'] : Object.keys(entity)) {
+      if (
+        entity[member] === undefined ||
+        used.has(member) ||
+        MODEL_RECORD_MEMBERS.includes(member)
+      ) {
+        continue;
+      }
+      const message = `the Structurizr DSL has no place for "${member}" of ${what}; it is left out`;
+      this.#view.report('export-ignored-member', message, id, member);
+    }
+  }
+
+  /** The styles of the model, and default shapes for the tags that no element style names. */
+  #styles(): void {
+    const out = this.#out;
+    const styles = this.#view.all('styles');
     out.open('styles');
-    for (const [tag, shape] of [
-      ['Person', 'person'],
-      ['database', 'cylinder'],
-      ['queue', 'pipe'],
-      ['website', 'webbrowser'],
-    ]) {
-      out.open('element', quote(tag!));
-      out.line('shape', shape!);
+    const named = new Set(
+      styles
+        .filter(([, style]) => style['target'] === 'element')
+        .map(([, style]) => String(style['tag'])),
+    );
+    for (const [tag, shape] of DEFAULT_SHAPES) {
+      if (named.has(tag)) continue;
+      out.open('element', quote(tag));
+      out.line('shape', shape);
+      out.close();
+    }
+    for (const [, style] of styles) {
+      const element = style['target'] === 'element';
+      out.open(element ? 'element' : 'relationship', quote(String(style['tag'])));
+      for (const [member, keyword] of element ? ELEMENT_STYLE : RELATIONSHIP_STYLE) {
+        const value = style[member];
+        if (value === undefined) continue;
+        const written =
+          member === 'shape'
+            ? String(value).replace(/-/g, '')
+            : member === 'icon'
+              ? quote(String(value))
+              : String(value);
+        out.line(keyword, written);
+      }
       out.close();
     }
     out.close();
-    out.close();
   }
 }
+
+/** The DSL's automatic layout directions. */
+const DIRECTIONS: Record<string, string> = {
+  'top-bottom': 'tb',
+  'bottom-top': 'bt',
+  'left-right': 'lr',
+  'right-left': 'rl',
+};
+
+/** The shapes of the tags that the exporter writes, unless a style names the tag. */
+const DEFAULT_SHAPES: ReadonlyArray<[string, string]> = [
+  ['Person', 'person'],
+  ['database', 'cylinder'],
+  ['queue', 'pipe'],
+  ['website', 'webbrowser'],
+];
+
+/** Members of styles, with their DSL keywords, in the order the exporter writes them. */
+const ELEMENT_STYLE: ReadonlyArray<[string, string]> = [
+  ['shape', 'shape'],
+  ['icon', 'icon'],
+  ['width', 'width'],
+  ['height', 'height'],
+  ['background', 'background'],
+  ['color', 'color'],
+  ['stroke', 'stroke'],
+  ['strokeWidth', 'strokeWidth'],
+  ['border', 'border'],
+  ['opacity', 'opacity'],
+  ['fontSize', 'fontSize'],
+  ['showMetadata', 'metadata'],
+  ['showDescription', 'description'],
+];
+const RELATIONSHIP_STYLE: ReadonlyArray<[string, string]> = [
+  ['thickness', 'thickness'],
+  ['color', 'color'],
+  ['line', 'style'],
+  ['routing', 'routing'],
+  ['position', 'position'],
+  ['opacity', 'opacity'],
+  ['fontSize', 'fontSize'],
+];
 
 /** A line of a dynamic view, or parallel branches. */
 interface FlowLine {

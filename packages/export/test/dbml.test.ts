@@ -336,6 +336,25 @@ describe('DBML export', () => {
     ]);
   });
 
+  it('writes the background of table styles as the header colour', async () => {
+    const model = await modelOf(`dataStores: { s: { kind: postgresql } }
+tables:
+  a: { store: s, tags: [core], columns: [{ name: id, type: int }] }
+  b: { store: s, columns: [{ name: id, type: int }] }
+styles:
+  core: { target: element, tag: core, background: '#112233' }
+  core-later: { target: element, tag: core, background: '#445566' }
+  lines: { target: relationship, tag: core, color: '#000000' }
+`);
+    const result = dbml.export(model);
+    expect(messages(result)).toEqual([]);
+    const tables = values(parse(result.files[0]!.content)['tables']);
+    expect(tables.map((table) => [table['name'], table['headerColor']])).toEqual([
+      ['a', '#445566'],
+      ['b', undefined],
+    ]);
+  });
+
   it('writes the same bytes for the same model', async () => {
     const contents = (result: ExportResult): string[] => result.files.map((file) => file.content);
     expect(contents(dbml.export(await loadExample()))).toEqual(

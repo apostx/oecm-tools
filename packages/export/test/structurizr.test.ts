@@ -55,6 +55,40 @@ flows:
   inside: { steps: [{ kind: interaction, interaction: web-checks }] }
 `;
 
+/** Views and styles of every kind, over the flows model. */
+const views = `${flows}environments: { prod: { name: Production } }
+resources: { node: { kind: kubernetes-cluster, environment: prod } }
+deployments: { web-prod: { component: web, resources: [node] } }
+views:
+  all:
+    kind: landscape
+    name: Everything
+    description: All of it.
+    owner: team
+    include: { all: true }
+    exclude: { elementTags: [legacy], relationshipTags: [batch] }
+    animation: [[user], [shop, pay]]
+    positions: [{ element: user, x: 0, y: 0 }]
+    layout: { automatic: false }
+  all-automatic: { kind: landscape }
+  shop-context: { kind: context, scope: shop, layout: { direction: left-right } }
+  shop-inside:
+    kind: container
+    scope: shop
+    include: { elements: [user], relationships: [user-orders], around: [db] }
+    layout: { direction: top-bottom, rankSeparation: 200, nodeSeparation: 100 }
+  web-inside: { kind: component, scope: web, layout: { automatic: false } }
+  prod-view: { kind: deployment, environment: prod, scope: shop }
+  ordering: { kind: dynamic, flow: order, scope: web }
+  no-batch: { kind: filtered, base: all, filter: { mode: exclude, tags: [batch, legacy] }, tags: [x] }
+  not-filtered: { kind: filtered, base: all-automatic, filter: { mode: include, tags: [x] } }
+  wrong: { kind: component, scope: ctl }
+groups: { team: {} }
+styles:
+  databases: { target: element, tag: database, shape: rounded-box, background: '#438dd5', showMetadata: false, icon: 'https://example.com/db.png' }
+  http: { target: relationship, tag: Synchronous, line: dotted, routing: orthogonal, thickness: 2 }
+`;
+
 function dsl(result: ExportResult): string {
   expect(result.files.map((file) => file.path)).toEqual(['workspace.dsl']);
   return result.files[0]!.content;
@@ -175,6 +209,82 @@ systems:
             autoLayout
         }
         styles {
+`);
+  });
+
+  it('writes the views and styles of the model instead of generated ones', async () => {
+    const result = structurizr.export(await modelOf(views));
+    expect(messages(result)).toEqual([
+      'export-left-out: Structurizr has no relationships between an element and an element inside it',
+      'export-ignored-member: the Structurizr DSL has no place for "positions" of views; it is left out',
+      'export-left-out: Structurizr shows no interactions in a dynamic view with its scope, or inside one element of it; they are left out',
+      'export-left-out: the scope is not a container in Structurizr: a component with a "system", so the view is left out',
+      'export-ignored-member: the Structurizr DSL has no place for "tags" of filtered views; it is left out',
+      'export-left-out: Structurizr filters only views without automatic layout, so the view is left out',
+    ]);
+    const content = dsl(result);
+    expect(content.slice(content.indexOf('    views {'))).toBe(`    views {
+        systemLandscape "all" "All of it." {
+            include *
+            exclude "element.tag==legacy" "relationship.tag==batch"
+            title "Everything"
+            animation {
+                user
+                shop pay
+            }
+            properties {
+                "owner" "team"
+            }
+        }
+        systemLandscape "all-automatic" {
+            include *
+            autoLayout
+        }
+        dynamic web "ordering" {
+            ctl -> db "Stores"
+            user -> pay "Pays"
+            autoLayout
+        }
+        deployment shop prod "prod-view" {
+            include *
+            autoLayout
+        }
+        systemContext shop "shop-context" {
+            include *
+            autoLayout lr
+        }
+        container shop "shop-inside" {
+            include user user-orders ->db->
+            autoLayout tb 200 100
+        }
+        component web "web-inside" {
+            include *
+        }
+        filtered "all" exclude "batch,legacy" "no-batch"
+        styles {
+            element "Person" {
+                shape person
+            }
+            element "queue" {
+                shape pipe
+            }
+            element "website" {
+                shape webbrowser
+            }
+            element "database" {
+                shape roundedbox
+                icon "https://example.com/db.png"
+                background #438dd5
+                metadata false
+            }
+            relationship "Synchronous" {
+                thickness 2
+                style dotted
+                routing orthogonal
+            }
+        }
+    }
+}
 `);
   });
 
@@ -373,6 +483,27 @@ describe.skipIf(classpath === undefined)('Structurizr export, read by the offici
       ['3', 'Confirms.', true],
       ['4', 'Charges', false],
       ['4', 'Pays', false],
+    ]);
+  });
+
+  it('writes views and styles that the parser reads', async () => {
+    const workspace = parse(dsl(structurizr.export(await modelOf(views))));
+    const all = workspace['views'];
+    expect(all['systemLandscapeViews'][0]['title']).toBe('Everything');
+    expect(all['systemLandscapeViews'][0]['animations']).toHaveLength(2);
+    expect(all['containerViews'][0]['automaticLayout']['rankSeparation']).toBe(200);
+    expect(all['componentViews'][0]['automaticLayout']).toBeUndefined();
+    expect(all['filteredViews'][0]).toMatchObject({
+      baseViewKey: 'all',
+      mode: 'Exclude',
+      tags: ['batch', 'legacy'],
+    });
+    expect(all['dynamicViews'].map((view: Json) => view['key'])).toEqual(['ordering']);
+    expect(all['configuration']['styles']['elements']).toContainEqual(
+      expect.objectContaining({ tag: 'database', shape: 'RoundedBox', metadata: false }),
+    );
+    expect(all['configuration']['styles']['relationships']).toEqual([
+      { tag: 'Synchronous', thickness: 2, style: 'Dotted', routing: 'Orthogonal' },
     ]);
   });
 });
