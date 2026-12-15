@@ -403,17 +403,9 @@ spec:
             required: true
           responses:
             "201":
-              description: Created
-              content:
-                application/json:
-                  schema:
-                    $ref: "#/components/schemas/Order"
+              $ref: "#/components/responses/Order"
             "422":
-              description: The order cannot be placed as given.
-              content:
-                application/problem+json:
-                  schema:
-                    $ref: "#/components/schemas/Problem"
+              $ref: "#/components/responses/Problem"
           security:
             - oauth:
                 - orders.write
@@ -432,17 +424,11 @@ spec:
                 format: uuid
           responses:
             "200":
+              $ref: "#/components/responses/Order"
               description: OK
-              content:
-                application/json:
-                  schema:
-                    $ref: "#/components/schemas/Order"
             "404":
+              $ref: "#/components/responses/Problem"
               description: No order has the id.
-              content:
-                application/problem+json:
-                  schema:
-                    $ref: "#/components/schemas/Problem"
     components:
       schemas:
         Money:
@@ -536,6 +522,19 @@ spec:
               type: string
           required:
             - title
+      responses:
+        Order:
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Order"
+        Problem:
+          description: The order cannot be placed as given.
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/Problem"
       securitySchemes:
         oauth:
           type: oauth2

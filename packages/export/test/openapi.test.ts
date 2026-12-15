@@ -37,7 +37,10 @@ function inlineShared(document: Json): Json {
     uses.set(ref, (uses.get(ref) ?? 0) + 1);
     const shared = components[kind]?.[ref.slice(prefix.length)];
     expect(shared, ref).toBeDefined();
-    return structuredClone(shared);
+    // A Reference Object's description overrides that of the object it refers to.
+    const inPlace = structuredClone(shared);
+    if (value['description'] !== undefined) inPlace['description'] = value['description'];
+    return inPlace;
   };
   const items = (map: Json | undefined): void => {
     for (const item of Object.values(map ?? {})) {
@@ -1142,6 +1145,61 @@ operations:
           'application/json': { schema: { $ref: '#/components/schemas/Problem' } },
         },
       },
+    });
+    readBack(model, result);
+  });
+
+  it('shares objects that differ only in their descriptions, which references then give', async () => {
+    const operation = (name: string, page: string, size?: string) => `  ${name}:
+    interface: i
+    input:
+      fields:
+        - { name: page, scalar: int32, description: ${page} }
+        - { name: size, scalar: int32${size === undefined ? '' : `, description: ${size}`} }
+    output: { type: order }
+    bindings:
+      http:
+        method: get
+        path: /${name}
+        parameters: { page: { in: query }, size: { in: query } }
+        responses: [{ status: 200, description: ${name} found. }]
+`;
+    const model = await modelOf(`components: { api: {} }
+interfaces: { i: { provider: api, version: '1' } }
+types:
+  order: { fields: [{ name: id, scalar: string }] }
+operations:
+${operation('a', 'The page.', 'Rows a page.')}${operation('b', 'The page.')}${operation('c', 'The page of c.', 'Rows a page of c.')}`);
+    const result = openapi.export(model);
+    expect(messages(result)).toEqual([]);
+    await validateAll(result);
+    const document = parse(result.files[0]!.content) as Json;
+    const parameters = (path: string) => document['paths'][path]['get']['parameters'];
+    // The most common description is the shared one; none, when an object has none.
+    expect(document['components']['parameters']).toEqual({
+      page: {
+        name: 'page',
+        in: 'query',
+        description: 'The page.',
+        schema: { type: 'integer', format: 'int32' },
+      },
+      size: { name: 'size', in: 'query', schema: { type: 'integer', format: 'int32' } },
+    });
+    expect(parameters('/a')).toEqual([
+      { $ref: '#/components/parameters/page' },
+      { $ref: '#/components/parameters/size', description: 'Rows a page.' },
+    ]);
+    expect(parameters('/b')).toEqual([
+      { $ref: '#/components/parameters/page' },
+      { $ref: '#/components/parameters/size' },
+    ]);
+    expect(parameters('/c')).toEqual([
+      { $ref: '#/components/parameters/page', description: 'The page of c.' },
+      { $ref: '#/components/parameters/size', description: 'Rows a page of c.' },
+    ]);
+    expect(document['paths']['/c']['get']['responses']['200']).toEqual({
+      $ref: '#/components/responses/200',
+      description: 'c found.',
     });
     readBack(model, result);
   });

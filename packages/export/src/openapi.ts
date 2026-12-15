@@ -457,8 +457,10 @@ class DocumentWriter {
 
   /**
    * Writes the parameters, and the responses with content or headers, that two or more operations
-   * of the document have alike once, in components, and refers to them there: in the order of the
-   * paths, then of the webhooks, each operation before its callbacks.
+   * of the document have alike, but for their descriptions, once, in components, and refers to them
+   * there: in the order of the paths, then of the webhooks, each operation before its callbacks.
+   * The shared object has the description most of them have, unless one of them has none; a
+   * reference whose object has another description gives it beside `$ref`.
    */
   #share(roots: Json[]): void {
     const operations: Json[] = [];
@@ -475,20 +477,54 @@ class DocumentWriter {
       }
     };
     roots.forEach(visit);
-    const counts = new Map<string, number>();
-    const count = (value: Json): void => {
-      const key = JSON.stringify(value);
-      counts.set(key, (counts.get(key) ?? 0) + 1);
+    /** An object without its description, which references can give. */
+    const shapeOf = (value: Json): string => {
+      const { description: _description, ...rest } = value;
+      return JSON.stringify(rest);
+    };
+    /** The descriptions of the objects of each shape, in order; undefined for none. */
+    const descriptions = new Map<string, Array<string | undefined>>();
+    /** The keys that the objects of each shape would have, by their outcomes or statuses. */
+    const names = new Map<string, Set<string>>();
+    const count = (value: Json, name?: string): void => {
+      const key = shapeOf(value);
+      descriptions.set(key, [...(descriptions.get(key) ?? []), text(value['description'])]);
+      if (name !== undefined) names.set(key, (names.get(key) ?? new Set()).add(name));
     };
     for (const operation of operations) {
-      list(operation['parameters']).forEach(count);
-      Object.values(record(operation['responses']) ?? {}).forEach((value) => count(value as Json));
+      list(operation['parameters']).forEach((value) => count(value));
+      for (const [status, value] of Object.entries(record(operation['responses']) ?? {})) {
+        count(value as Json, this.#responseKeys.get(value as Json) ?? status);
+      }
     }
+    /** The key of shared responses that go by other names: the name of their one schema. */
+    const contentKey = (value: Json): string | undefined => {
+      const schemas = Object.values(record(value['content']) ?? {}).map(
+        (media) => record(record(media)?.['schema'])?.['$ref'],
+      );
+      const first = schemas[0];
+      if (typeof first !== 'string' || schemas.some((schema) => schema !== first)) return undefined;
+      return decodeURIComponent(first.slice(first.lastIndexOf('/') + 1))
+        .replace(/~1/g, '/')
+        .replace(/~0/g, '~');
+    };
+    /** The description of the shared object of a shape: the most common one, if all have one. */
+    const sharedDescription = (shape: string): string | undefined => {
+      const all = descriptions.get(shape) ?? [];
+      if (all.includes(undefined)) return undefined;
+      const tally = new Map<string, number>();
+      for (const description of all) tally.set(description!, (tally.get(description!) ?? 0) + 1);
+      let best: string | undefined;
+      for (const [description, number] of tally) {
+        if (best === undefined || number > tally.get(best)!) best = description;
+      }
+      return best;
+    };
     const keys = new Map<string, string>();
     const used = { parameters: new Set<string>(), responses: new Set<string>() };
     const refer = (value: Json, kind: 'parameters' | 'responses', wanted: string[]): Json => {
-      const canonical = JSON.stringify(value);
-      if ((counts.get(canonical) ?? 0) < 2) return value;
+      const canonical = shapeOf(value);
+      if ((descriptions.get(canonical)?.length ?? 0) < 2) return value;
       // A response of a description alone is as short in place.
       if (
         kind === 'responses' &&
@@ -499,16 +535,31 @@ class DocumentWriter {
       }
       let key = keys.get(`${kind} ${canonical}`);
       if (key === undefined) {
-        const names = wanted.map((name) => name.replace(/[^a-zA-Z0-9.\-_]/g, '_'));
-        key = names.find((name) => !used[kind].has(name));
+        const byContent = (names.get(canonical)?.size ?? 0) > 1 ? contentKey(value) : undefined;
+        if (byContent !== undefined) wanted = [byContent, ...wanted];
+        const candidates = wanted.map((name) => name.replace(/[^a-zA-Z0-9.\-_]/g, '_'));
+        key = candidates.find((name) => !used[kind].has(name));
         for (let number = 2; key === undefined; number++) {
-          if (!used[kind].has(`${names[0]}_${number}`)) key = `${names[0]}_${number}`;
+          if (!used[kind].has(`${candidates[0]}_${number}`)) key = `${candidates[0]}_${number}`;
         }
         used[kind].add(key);
         keys.set(`${kind} ${canonical}`, key);
-        this.#shared[kind].push([key, value]);
+        const shared = sharedDescription(canonical);
+        const { description: _description, ...rest } = value;
+        const object: Json = {};
+        // The members in the order the object has them, with the shared description.
+        for (const member of Object.keys(value)) {
+          if (member === 'description') {
+            if (shared !== undefined) object['description'] = shared;
+          } else object[member] = rest[member];
+        }
+        if (shared !== undefined && !('description' in object)) object['description'] = shared;
+        this.#shared[kind].push([key, object]);
       }
-      return { $ref: `#/components/${kind}/${fragmentToken(key)}` };
+      const reference: Json = { $ref: `#/components/${kind}/${fragmentToken(key)}` };
+      const own = text(value['description']);
+      if (own !== undefined && own !== sharedDescription(canonical)) reference['description'] = own;
+      return reference;
     };
     for (const operation of operations) {
       if (Array.isArray(operation['parameters'])) {
