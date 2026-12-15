@@ -23,22 +23,52 @@ const localId = (id: string): string => id.slice(id.indexOf('/') + 1);
 const values = (map: Json | undefined): Json[] => Object.values(map ?? {});
 
 /**
- * Parses every file with @dbml/core and checks that it holds what the model gives: the store,
- * enums, tables, columns, keys, indexes, checks, records, relations, groups and lineage. Tables in
- * `leftOut` are not expected. Returns the number of tables checked.
+ * The tables of a snapshot file, as the model gives them: the structures with columns, with the
+ * name, schema and describing members of the model's table; keyed by the table, else by position.
+ */
+function snapshotTables(normalized: Json, id: string, snapshot: Json): Array<[string, Json]> {
+  return (snapshot['tables'] as Json[]).flatMap((structure, index) => {
+    if (structure['columns'] === undefined) return [];
+    const { table: tableId, ...members } = structure;
+    const table: Json = tableId === undefined ? {} : normalized['tables'][tableId];
+    const merged: Json = {
+      name: structure['name'] ?? table['name'] ?? (tableId && localId(tableId)),
+      schema: structure['schema'] ?? table['schema'],
+      description: table['description'],
+      summary: table['summary'],
+      domain: table['domain'],
+      ...members,
+    };
+    for (const key of Object.keys(merged)) if (merged[key] === undefined) delete merged[key];
+    return [[tableId ?? `${id}#${index}`, merged] as [string, Json]];
+  });
+}
+
+/**
+ * Parses every file with @dbml/core and checks that it holds what the model gives: the store or
+ * snapshot, enums, tables, columns, keys, indexes, checks, records, relations, groups and lineage.
+ * Tables in `leftOut` are not expected. Returns the number of tables checked.
  */
 function expectReadBack(model: ModelResult, result: ExportResult, leftOut: string[] = []): number {
   const normalized = model.normalized as Json;
-  const tables = Object.entries(normalized['tables'] ?? {}) as Array<[string, Json]>;
   let checked = 0;
   for (const file of result.files) {
-    const storeId = file.path.replace(/\.dbml$/, '');
+    const fileId = file.path.replace(/\.dbml$/, '');
+    const snapshot = normalized['dataSnapshots']?.[fileId] as Json | undefined;
+    const storeId = snapshot === undefined ? fileId : (snapshot['store'] as string);
     const store = normalized['dataStores'][storeId] as Json;
+    const described = snapshot ?? store;
+    const tables = (
+      snapshot === undefined
+        ? Object.entries(normalized['tables'] ?? {})
+        : snapshotTables(normalized, fileId, snapshot)
+    ) as Array<[string, Json]>;
+    const tableById = new Map(tables);
     const db = parse(file.content);
     const database = values(db['database'])[0]!;
-    expect(database['name']).toBe(store['name'] ?? localId(storeId));
+    expect(database['name']).toBe(described['name'] ?? localId(fileId));
     expect(database['databaseType'] ?? undefined).toBe(store['engine']);
-    expect(database['note'] ?? undefined).toBe(store['description'] ?? store['summary']);
+    expect(database['note'] ?? undefined).toBe(described['description'] ?? described['summary']);
 
     const schemaOf = (item: Json): string => db['schemas'][item['schemaId']]['name'];
     expect(
@@ -52,10 +82,11 @@ function expectReadBack(model: ModelResult, result: ExportResult, leftOut: strin
             : { name: value['name'], description: value['note'] };
         }),
       })),
-    ).toEqual(store['enums'] ?? []);
+    ).toEqual(described['enums'] ?? []);
 
     const written = tables.filter(
-      ([id, table]) => table['store'] === storeId && !leftOut.includes(id),
+      ([id, table]) =>
+        (snapshot !== undefined || table['store'] === storeId) && !leftOut.includes(id),
     );
     expect(values(db['tables'])).toHaveLength(written.length);
     const tableOf = new Map<string, Json>();
@@ -79,7 +110,7 @@ function expectReadBack(model: ModelResult, result: ExportResult, leftOut: strin
     const unenforced = new Set<string>();
     for (const [id, table] of written) {
       for (const relation of table['relations'] ?? []) {
-        const target = normalized['tables'][relation['table']];
+        const target = tableById.get(relation['table'])!;
         if (!tableOf.has(relation['table'])) continue;
         const targetColumns = relation['targetColumns'] ?? target['primaryKey']['columns'];
         const ends = [
@@ -267,6 +298,8 @@ describe('DBML export', () => {
       'archive.dbml',
       'empty-store.dbml',
       'legacy/old-db.dbml',
+      'shop-db-expected.dbml',
+      'shop-db-production.dbml',
       'shop-db.dbml',
     ]);
     expect(messages(result)).toEqual([
@@ -275,6 +308,8 @@ describe('DBML export', () => {
       'export-left-out: DBML allows one relation between the same columns',
       'export-left-out: a DBML file holds one data store, and table "archived-orders" is in another one',
       'export-left-out: DBML allows one lineage edge between the same ends; edges that an earlier step has are left out',
+      'export-left-out: DBML needs at least one column in a table',
+      'export-left-out: the snapshot does not give table "labels", so the DBML file leaves this out',
     ]);
     expect(result.diagnostics.map((diagnostic) => diagnostic.path)).toEqual([
       '/tables/archived-orders/relations/0',
@@ -282,8 +317,10 @@ describe('DBML export', () => {
       '/tables/order-lines/relations/1',
       '/tables/daily-sales/lineage/1/from/2',
       '/tables/daily-sales/lineage/1',
+      '/dataSnapshots/shop-db-production/tables/3',
+      '/dataSnapshots/shop-db-production/tables/1/relations/1',
     ]);
-    expect(expectReadBack(model, result, ['empty'])).toBe(8);
+    expect(expectReadBack(model, result, ['empty'])).toBe(12);
   });
 
   it('writes the members of stores and tables without a DBML place as front matter and properties', async () => {

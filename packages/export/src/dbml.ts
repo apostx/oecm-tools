@@ -1,6 +1,6 @@
 // DBML: one file for each data store, with its enums, tables, the relations and lineage between
-// its tables, and table groups for the domains of the tables. spec/formats/dbml.md has the
-// coverage matrix.
+// its tables, and table groups for the domains of the tables; and one file for each data snapshot,
+// with the structure it gives. spec/formats/dbml.md has the coverage matrix.
 
 import { MODEL_RECORD_MEMBERS } from '@oecm/core';
 import type { Exporter } from './index.ts';
@@ -48,6 +48,9 @@ const ACTIONS: Record<string, string> = {
 
 /** Members that the exporter writes in their own place. */
 const STORE_MEMBERS = ['name', 'engine', 'enums'];
+const SNAPSHOT_MEMBERS = ['name', 'enums', 'tables'];
+/** Members of a table that a snapshot file takes from the model, beside the snapshot's structure. */
+const DESCRIBING_MEMBERS = ['description', 'summary', 'domain', 'kind'];
 const TABLE_MEMBERS = [
   'name',
   'store',
@@ -99,15 +102,81 @@ export const dbml: Exporter = {
       byStore.set(store, [...(byStore.get(store) ?? []), [id, table]]);
     }
     const files = view.all('dataStores').map(([id, store]) => {
-      const { namespace, localId } = splitId(id);
-      return {
-        path: namespace === undefined ? `${localId}.dbml` : `${namespace}/${localId}.dbml`,
-        content: new DbmlWriter(view, id, store, byStore.get(id) ?? []).write(),
-      };
+      const tables = (byStore.get(id) ?? []).map(([key, table]) => ({ key, table }));
+      const file = { id, entity: store, used: STORE_MEMBERS, store: id, engine: store['engine'] };
+      return { path: pathOf(id), content: new DbmlWriter(view, file, tables).write() };
     });
+    for (const [id, snapshot] of view.all('dataSnapshots')) {
+      const store = String(snapshot['store']);
+      const tables = list(snapshot['tables']).map((structure, index) =>
+        tableOfStructure(view, id, structure, index),
+      );
+      const file = {
+        id,
+        entity: snapshot,
+        used: SNAPSHOT_MEMBERS,
+        store,
+        engine: view.get(store)?.['engine'],
+        snapshot: true,
+      };
+      files.push({ path: pathOf(id), content: new DbmlWriter(view, file, tables).write() });
+    }
+    files.sort((a, b) => compare(a.path, b.path));
     return { files, diagnostics: view.diagnostics };
   },
 };
+
+function pathOf(id: string): string {
+  const { namespace, localId } = splitId(id);
+  return namespace === undefined ? `${localId}.dbml` : `${namespace}/${localId}.dbml`;
+}
+
+/** What a file writes: a data store, or a data snapshot of one. */
+interface FileSource {
+  id: string;
+  entity: Json;
+  /** Members of the entity written in their own place. */
+  used: readonly string[];
+  store: string;
+  engine: unknown;
+  snapshot?: boolean;
+}
+
+/** A table that a file writes, by the key that relations name it by. */
+interface TableSource {
+  key: string;
+  table: Json;
+  /** Where its members are in the model, when not in the table entity of the key. */
+  entity?: string;
+  at?: Array<string | number>;
+}
+
+/**
+ * A table as a snapshot gives it: the snapshot's structure, with the name, schema and describing
+ * members of the model's table. A structure of a table that the model does not have is keyed by
+ * the snapshot and its position, which no relation names.
+ */
+function tableOfStructure(
+  view: View,
+  snapshot: string,
+  structure: Json,
+  index: number,
+): TableSource {
+  const id = text(structure['table']);
+  const model = id === undefined ? {} : (view.get(id) ?? {});
+  const table: Json = {};
+  for (const member of ['name', 'schema']) {
+    const value = structure[member] ?? model[member];
+    if (value !== undefined) table[member] = value;
+  }
+  for (const member of DESCRIBING_MEMBERS) {
+    if (model[member] !== undefined) table[member] = model[member];
+  }
+  for (const [member, value] of Object.entries(structure)) {
+    if (member !== 'table') table[member] = value;
+  }
+  return { key: id ?? `${snapshot}#${index}`, table, entity: snapshot, at: ['tables', index] };
+}
 
 interface Edge {
   upstream: string;
@@ -118,18 +187,39 @@ class DbmlWriter {
   readonly #view: View;
   readonly #id: string;
   readonly #store: Json;
+  readonly #file: FileSource;
   readonly #tables: Array<[string, Json]>;
+  readonly #sources = new Map<string, TableSource>();
   /** How the file names each written table, by identifier. */
   readonly #names = new Map<string, string>();
   /** The written tables by the schema and name that DBML reads. */
   readonly #keys = new Map<string, string>();
   readonly #sections: string[][] = [];
 
-  constructor(view: View, id: string, store: Json, tables: Array<[string, Json]>) {
+  constructor(view: View, file: FileSource, tables: TableSource[]) {
     this.#view = view;
-    this.#id = id;
-    this.#store = store;
-    this.#tables = tables;
+    this.#id = file.id;
+    this.#store = file.entity;
+    this.#file = file;
+    this.#tables = tables.map((source) => [source.key, source.table]);
+    for (const source of tables) this.#sources.set(source.key, source);
+  }
+
+  /** Reports a problem at a member of a written table, or of another entity. */
+  #report(
+    code: 'export-left-out' | 'export-invalid-name',
+    message: string,
+    id: string,
+    at: Array<string | number>,
+  ): void {
+    const source = this.#sources.get(id);
+    if (source?.entity === undefined) {
+      if (at.length <= 1) this.#view.report(code, message, id, at[0] as string | undefined);
+      else this.#view.reportIn(code, message, id, at);
+      return;
+    }
+    const inner = at.length === 1 && !Object.hasOwn(source.table, at[0]!) ? [] : at;
+    this.#view.reportIn(code, message, source.entity, [...source.at!, ...inner]);
   }
 
   write(): string {
@@ -148,7 +238,7 @@ class DbmlWriter {
 
   /** The members of the store that DBML has no field for, and its properties. */
   #frontMatter(): void {
-    const used = new Set([...STORE_MEMBERS, ...this.#note(this.#store, new Set()).used]);
+    const used = new Set([...this.#file.used, ...this.#note(this.#store, new Set()).used]);
     const lines: string[] = [];
     for (const [key, value] of extras(this.#store, used)) {
       const problem = frontMatterProblem(key, value);
@@ -163,7 +253,7 @@ class DbmlWriter {
 
   #project(): void {
     const lines = [`Project ${name(this.#view.name(this.#id))} {`];
-    const engine = text(this.#store['engine']);
+    const engine = text(this.#file.engine);
     if (engine !== undefined) lines.push(`${INDENT}database_type: ${quote(engine)}`);
     const note = this.#note(this.#store, new Set()).note;
     if (note !== undefined) lines.push(`${INDENT}Note: ${quote(note)}`);
@@ -197,7 +287,7 @@ class DbmlWriter {
   /** Whether the table can be written; records how the file names it. */
   #claim(id: string, table: Json): boolean {
     if (list(table['columns']).length === 0) {
-      this.#view.report('export-left-out', 'DBML needs at least one column in a table', id);
+      this.#report('export-left-out', 'DBML needs at least one column in a table', id, []);
       return false;
     }
     const tableName = text(table['name']) ?? splitId(id).localId;
@@ -206,7 +296,7 @@ class DbmlWriter {
     const other = this.#keys.get(key);
     if (other !== undefined) {
       const message = `DBML reads table "${tableName}" as "${key}", which table "${other}" also is`;
-      this.#view.report('export-invalid-name', message, id, 'name');
+      this.#report('export-invalid-name', message, id, ['name']);
       return false;
     }
     this.#keys.set(key, id);
@@ -216,7 +306,7 @@ class DbmlWriter {
 
   /** The schema and name that DBML reads for a written table. */
   #key(id: string): string {
-    const table = this.#view.get(id) ?? {};
+    const table = this.#sources.get(id)?.table ?? this.#view.get(id) ?? {};
     return `${text(table['schema']) ?? 'public'}.${text(table['name']) ?? splitId(id).localId}`;
   }
 
@@ -394,14 +484,14 @@ class DbmlWriter {
         const target = String(relation['table']);
         const targetName = this.#names.get(target);
         if (targetName === undefined) {
-          this.#view.reportIn('export-left-out', this.#absent(target), id, at);
+          this.#report('export-left-out', this.#absent(target), id, at);
           return;
         }
         const columns = texts(relation['columns']);
         const targetColumns =
           relation['targetColumns'] !== undefined
             ? texts(relation['targetColumns'])
-            : texts(record(this.#view.get(target)?.['primaryKey'])?.['columns']);
+            : texts(record(this.#tableOf(target)?.['primaryKey'])?.['columns']);
         const source = endpoint(this.#names.get(id)!, columns);
         const destination = endpoint(targetName, targetColumns);
         const ends = [
@@ -411,7 +501,7 @@ class DbmlWriter {
         const key = JSON.stringify(ends);
         if (seen.has(key)) {
           const message = 'DBML allows one relation between the same columns';
-          this.#view.reportIn('export-left-out', message, id, at);
+          this.#report('export-left-out', message, id, at);
           return;
         }
         seen.add(key);
@@ -497,11 +587,7 @@ class DbmlWriter {
           const from = String(source['table']);
           const upstreamName = this.#names.get(from);
           if (upstreamName === undefined) {
-            this.#view.reportIn('export-left-out', this.#absent(from), id, [
-              ...at,
-              'from',
-              position,
-            ]);
+            this.#report('export-left-out', this.#absent(from), id, [...at, 'from', position]);
             return;
           }
           const upstreams =
@@ -529,7 +615,7 @@ class DbmlWriter {
         if (dropped) {
           const message =
             'DBML allows one lineage edge between the same ends; edges that an earlier step has are left out';
-          this.#view.reportIn('export-left-out', message, id, at);
+          this.#report('export-left-out', message, id, at);
         }
         const described = this.#note(derivation, new Set());
         const used = new Set([...DERIVATION_MEMBERS, ...described.used]);
@@ -550,12 +636,20 @@ class DbmlWriter {
     }
   }
 
+  /** A table as the file has it: as written, else as the model has it. */
+  #tableOf(id: string): Json | undefined {
+    return this.#sources.get(id)?.table ?? this.#view.get(id);
+  }
+
   /** Why a table the file needs is not in it. */
   #absent(table: string): string {
     const store = this.#view.get(table)?.['store'];
-    return store === this.#id
-      ? `the DBML file leaves out table "${table}", so it leaves this out too`
-      : `a DBML file holds one data store, and table "${table}" is in another one`;
+    if (store !== this.#file.store) {
+      return `a DBML file holds one data store, and table "${table}" is in another one`;
+    }
+    return this.#file.snapshot === true && !this.#sources.has(table)
+      ? `the snapshot does not give table "${table}", so the DBML file leaves this out`
+      : `the DBML file leaves out table "${table}", so it leaves this out too`;
   }
 
   // Values
@@ -591,7 +685,7 @@ class DbmlWriter {
         const message = settings.includes(lower)
           ? `DBML reads the property "${property}" as its setting "${lower}"; "${key}" is left out`
           : `"${key}" and "${other}" become the same DBML property "${lower}"; "${key}" is left out`;
-        this.#view.reportIn('export-left-out', message, id, [...at, ...member]);
+        this.#report('export-left-out', message, id, [...at, ...member]);
         continue;
       }
       written.set(lower, key);
@@ -604,7 +698,7 @@ class DbmlWriter {
   #expression(id: string, at: Array<string | number>, expression: string): string | undefined {
     if (!expression.includes('`')) return `\`${expression}\``;
     const message = 'DBML cannot write an expression with a backtick; it is left out';
-    this.#view.reportIn('export-left-out', message, id, at);
+    this.#report('export-left-out', message, id, at);
     return undefined;
   }
 }

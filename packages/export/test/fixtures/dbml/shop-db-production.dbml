@@ -1,0 +1,47 @@
+---
+capturedAt: 2026-10-05
+origin: captured
+revision: 0042
+store: shop-db
+---
+
+Project "shop-db-production" {
+  database_type: 'PostgreSQL 16'
+  Note: 'As read from the production database.'
+}
+
+enum status {
+  new
+  paid
+}
+
+Table shop.orders [note: 'One row for each order.', kind: 'table', summary: 'Orders'] {
+  id bigint [pk, not null]
+  status status [default: 'new']
+  created_at timestamptz [default: `now()`]
+
+  indexes {
+    (created_at) [unique, name: 'orders_created_key']
+    (status) [name: 'orders_status_idx']
+  }
+}
+
+Table shop.order_lines {
+  order_id bigint
+  line int
+
+  indexes {
+    (order_id, line) [pk]
+  }
+}
+
+Table ops.audit_log [kind: 'table'] {
+  at timestamptz
+}
+
+Ref: shop.order_lines.order_id > shop.orders.id [inactive]
+
+TableGroup Sales [note: 'What customers buy: "orders" and their lines.', kind: 'subdomain', owner: 'data-team', sla_hours: 24, tags: 'core'] {
+  shop.orders
+  shop.order_lines
+}

@@ -26,7 +26,7 @@ const SCOPE: Record<string, readonly string[]> = {
     ...['actors', 'systems', 'components', 'environments', 'resources', 'deployments'],
     ...['interactions', 'relationships', 'flows'],
   ],
-  dbml: ['dataStores', 'tables'],
+  dbml: ['dataStores', 'tables', 'dataSnapshots'],
   graphql: ['interfaces', 'operations', 'types'],
   'json-schema': ['types'],
   openapi: ['interfaces', 'operations', 'types', 'securitySchemes'],

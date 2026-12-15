@@ -108,17 +108,15 @@ describe('Structurizr export', () => {
     const result = structurizr.export(await loadConstructs());
     await expectGolden('structurizr', result);
     expect(messages(result)).toEqual([
-      'export-left-out: Structurizr has no place for a component outside a system: set "system", or "parent" for an inner component',
       'export-left-out: Structurizr places deployment nodes in deployment environments: set "environment"',
       'export-left-out: Structurizr has no relationships between an element and an element inside it',
       'export-left-out: Structurizr allows one relationship with the same description between two elements',
-      'export-left-out: Structurizr deploys containers only: components with a "system"',
+      'export-left-out: Structurizr deploys containers and software systems only, not inner components',
       'export-left-out: Structurizr places instances in deployment nodes: set "resources"',
       'export-ignored-member: Structurizr has no place for "infrastructureNode" of a resource that is not inside another one, or that holds resources or deployments; it is left out',
       'export-left-out: Structurizr has no relationships between an element and an element inside it',
     ]);
     expect(result.diagnostics.map((diagnostic) => diagnostic.path)).toEqual([
-      '/components/loose',
       '/resources/orphan',
       '/interactions/core-to-web',
       '/interactions/web-calls-ledger-again',
@@ -376,7 +374,7 @@ function contents(workspace: Json) {
 const KINDS: Record<string, string[]> = {
   actor: ['person'],
   system: ['softwareSystem'],
-  component: ['container', 'component'],
+  component: ['softwareSystem', 'container', 'component'],
   resource: ['deploymentNode', 'infrastructureNode'],
 };
 
@@ -467,7 +465,7 @@ describe.skipIf(classpath === undefined)('Structurizr export, read by the offici
     const model = await loadConstructs();
     const result = structurizr.export(model);
     const workspace = parse(dsl(result));
-    expectReadBack(model, result, workspace, 24);
+    expectReadBack(model, result, workspace, 27);
     // Values as the parser reads them, after quoting.
     expect(workspace['name']).toBe('Bank "core"');
     const { elements, instances } = contents(workspace);

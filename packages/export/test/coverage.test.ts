@@ -90,6 +90,9 @@ const PROBES: Record<string, Record<string, Probe>> = {
   },
   dbml: {
     'A file': /^Table /m,
+    'A file of a snapshot': /^origin: (expected|captured|documented|inferred)$/m,
+    'Front matter of a snapshot': /^---\n([\w-]+: [^\n]*\n)*origin: /m,
+    '`Table` of a snapshot': /^---\n([\w-]+: [^\n]*\n)*origin: [\s\S]*^Table /m,
     'Front matter: `key: value` lines': /^---\n\w+: /m,
     'Schemas: `schema.table`, `schema.enum`': /^Table \w+\.\w+/m,
     'Custom properties of a table': /^Table [^\n]*\[[^\n]*\bowner: '/m,

@@ -44,7 +44,9 @@ components:
     properties: { tier: 1, critical: true }
   posting: { name: Posting, kind: module, parent: ledger }
   rules: { name: Rules, kind: module, parent: posting, tags: [pure, tested] }
-  loose: { name: Loose }
+  loose: { name: Loose, technologies: [Go] }
+  loose-part: { name: Loose part, parent: loose }
+  loose-detail: { name: Loose detail, parent: loose-part }
 interfaces:
   ledger-api: { provider: ledger, protocol: grpc }
 interactions:

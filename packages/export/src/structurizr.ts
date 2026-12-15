@@ -164,8 +164,9 @@ class StructurizrWriter {
 
   /**
    * The C4 elements: actors are people, systems are software systems, components with a system are
-   * containers, and the components inside them are components. Then the resources that become
-   * deployment or infrastructure nodes.
+   * containers, and the components inside them are components. A component outside any system is
+   * a software system of its own, with the components inside it as its containers. Then the
+   * resources that become deployment or infrastructure nodes.
    */
   #collect(): void {
     const view = this.#view;
@@ -181,13 +182,17 @@ class StructurizrWriter {
     for (const [id] of view.all('components')) {
       if (this.#elements.has(id)) continue;
       const container = this.#containerOf(id);
-      if (container === undefined) {
-        const message =
-          'Structurizr has no place for a component outside a system: set "system", or "parent" for an inner component';
-        view.report('export-left-out', message, id, 'parent');
-      } else {
+      if (container !== undefined) {
         this.#elements.set(id, { id, keyword: 'component', parent: container });
+        continue;
       }
+      // Outside any system: the outermost component is a system, those inside it containers.
+      const chain = this.#parents(id);
+      const root = chain[chain.length - 1];
+      if (root === undefined) this.#elements.set(id, { id, keyword: 'softwareSystem' });
+      else if (chain.length === 1)
+        this.#elements.set(id, { id, keyword: 'container', parent: root });
+      else this.#elements.set(id, { id, keyword: 'component', parent: chain[chain.length - 2]! });
     }
     for (const [id, resource] of view.all('resources')) {
       if (text(resource['environment']) === undefined && text(resource['parent']) === undefined) {
@@ -211,6 +216,17 @@ class StructurizrWriter {
       current = text(resource?.['parent']);
     }
     return false;
+  }
+
+  /** The components that a component is inside, from its parent outwards. */
+  #parents(id: string): string[] {
+    const chain: string[] = [];
+    for (let current = text(this.#view.get(id)?.['parent']); current !== undefined;) {
+      if (chain.includes(current) || current === id) break;
+      chain.push(current);
+      current = text(this.#view.get(current)?.['parent']);
+    }
+    return chain;
   }
 
   /** The nearest component above an inner component that has a system: its C4 container. */
@@ -272,10 +288,18 @@ class StructurizrWriter {
     return this.#identifiers.get(id) ?? id;
   }
 
-  /** Systems by the domain of their group: their own domain, or that of the nearest parent. */
+  /**
+   * Software systems by the domain of their group: their own domain, or that of the nearest parent;
+   * components that are software systems by their own domain.
+   */
   #groups(): Map<string | undefined, string[]> {
     const view = this.#view;
     const groups = new Map<string | undefined, string[]>();
+    for (const [id] of view.all('components')) {
+      if (this.#elements.get(id)?.keyword !== 'softwareSystem') continue;
+      const domain = text(view.get(id)?.['domain']);
+      groups.set(domain, [...(groups.get(domain) ?? []), id]);
+    }
     for (const [id] of view.all('systems')) {
       let domain: string | undefined;
       const seen = new Set<string>();
@@ -287,6 +311,7 @@ class StructurizrWriter {
       }
       groups.set(domain, [...(groups.get(domain) ?? []), id]);
     }
+    for (const ids of groups.values()) ids.sort(compare);
     // Parent domains hold the groups of their subdomains, even without systems of their own.
     for (const domain of [...groups.keys()]) {
       for (let current = domain; current !== undefined;) {
@@ -330,7 +355,13 @@ class StructurizrWriter {
 
   #system(id: string): void {
     const system = this.#view.get(id) ?? {};
-    const extra = text(system['parent']) === undefined ? [] : ['parent'];
+    // A component as a system keeps its technologies and domain as properties; a system its parent.
+    const extra =
+      this.#view.type(id) === 'component'
+        ? ['technologies']
+        : text(system['parent']) === undefined
+          ? []
+          : ['parent'];
     this.#element('softwareSystem', id, system, extra, () => {
       for (const container of this.#children(id, 'container')) {
         const component = this.#view.get(container) ?? {};
@@ -589,8 +620,10 @@ class StructurizrWriter {
         view.report('export-left-out', message, id, 'resources');
       }
       const component = text(deployment['component']);
-      if (component !== undefined && this.#elements.get(component)?.keyword !== 'container') {
-        const message = 'Structurizr deploys containers only: components with a "system"';
+      const keyword = component === undefined ? undefined : this.#elements.get(component)?.keyword;
+      if (component !== undefined && keyword !== 'container' && keyword !== 'softwareSystem') {
+        const message =
+          'Structurizr deploys containers and software systems only, not inner components';
         view.report('export-left-out', message, id, 'component');
       }
     }
@@ -660,8 +693,12 @@ class StructurizrWriter {
     const system = text(deployment['system']);
     let keyword: string;
     let element: string;
-    if (component !== undefined) {
-      if (this.#elements.get(component)?.keyword !== 'container') return; // reported
+    const written = component === undefined ? undefined : this.#elements.get(component)?.keyword;
+    if (component !== undefined && written === 'softwareSystem') {
+      keyword = 'softwareSystemInstance';
+      element = component;
+    } else if (component !== undefined) {
+      if (written !== 'container') return; // reported
       keyword = 'containerInstance';
       element = component;
     } else {
@@ -878,8 +915,12 @@ class StructurizrWriter {
       out.close();
     };
     if (this.#elements.size > 0) autoLayout('systemLandscape', quote('landscape'));
-    for (const [id, system] of view.all('systems')) {
-      if (system['external'] === true) continue;
+    const systems = [...this.#elements.values()]
+      .filter((element) => element.keyword === 'softwareSystem')
+      .map((element) => element.id)
+      .sort(compare);
+    for (const id of systems) {
+      if (view.get(id)?.['external'] === true) continue;
       const identifier = this.#identifier(id);
       autoLayout('systemContext', identifier, quote(`${identifier}-context`));
       if (this.#children(id, 'container').length > 0) {

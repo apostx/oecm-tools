@@ -14,6 +14,14 @@ workspace "Bank \"core\"" "A made-up bank for the export tests." {
             }
         }
 
+        loose = softwareSystem "Loose" {
+            properties {
+                "technologies" "Go"
+            }
+            loose-part = container "Loose part" {
+                loose-detail = component "Loose detail"
+            }
+        }
         other = softwareSystem "Bank (other)"
 
         group "Banking" {
@@ -164,11 +172,23 @@ workspace "Bank \"core\"" "A made-up bank for the export tests." {
             include *
             autoLayout
         }
+        systemContext loose "loose-context" {
+            include *
+            autoLayout
+        }
+        container loose "loose-containers" {
+            include *
+            autoLayout
+        }
         systemContext other "other-context" {
             include *
             autoLayout
         }
         component ledger "ledger-components" {
+            include *
+            autoLayout
+        }
+        component loose-part "loose-part-components" {
             include *
             autoLayout
         }

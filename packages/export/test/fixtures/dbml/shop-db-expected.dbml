@@ -1,0 +1,16 @@
+---
+origin: expected
+store: shop-db
+---
+
+Project "shop-db-expected" {
+  database_type: 'PostgreSQL 16'
+}
+
+Table shop."stock-items" {
+  sku text
+}
+
+TableGroup stock [note: 'Goods in the warehouse.'] {
+  shop."stock-items"
+}

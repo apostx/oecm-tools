@@ -204,6 +204,39 @@ tables:
       - { name: why, type: reason }
     relations:
       - { columns: [id], table: orders }
+dataSnapshots:
+  shop-db-production:
+    store: shop-db
+    origin: captured
+    capturedAt: 2026-10-05
+    revision: '0042'
+    description: As read from the production database.
+    enums: [{ name: status, values: [{ name: new }, { name: paid }] }]
+    tables:
+      - table: orders
+        columns:
+          - { name: id, type: bigint, nullable: false }
+          - { name: status, type: status, default: new }
+          - { name: created_at, type: timestamptz, defaultExpression: now() }
+        primaryKey: { columns: [id] }
+        uniqueKeys: [{ columns: [created_at], name: orders_created_key }]
+        indexes: [{ columns: [status], name: orders_status_idx }]
+      - table: order-lines
+        name: order_lines
+        columns: [{ name: order_id, type: bigint }, { name: line, type: int }]
+        primaryKey: { columns: [order_id, line] }
+        relations:
+          - { columns: [order_id], table: orders, enforced: false }
+          - { columns: [line], table: labels }
+      - name: audit_log
+        schema: ops
+        kind: table
+        columns: [{ name: at, type: timestamptz }]
+      - table: invoices
+  shop-db-expected:
+    store: shop-db
+    origin: expected
+    tables: [{ table: stock-items, columns: [{ name: sku, type: text }] }]
 models:
   - namespace: legacy
     dataStores:
