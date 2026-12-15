@@ -12,6 +12,7 @@ import {
   fragmentToken,
   put,
   referencedTypes,
+  withTypes,
   SchemaWriter,
   type ObjectShape,
   type PlacedField,
@@ -39,7 +40,7 @@ const RETIRING = new Set(['deprecated', 'retired']);
 
 /** The members of the openapi block, by entity type. */
 const BLOCK_MEMBERS: Readonly<Record<string, readonly string[]>> = {
-  interface: ['jsonSchemaDialect', 'add'],
+  interface: ['jsonSchemaDialect', 'types', 'add'],
   type: ['xml'],
 };
 
@@ -139,9 +140,15 @@ export const openapi: Exporter = {
 
 function documentFile(view: View, id: string, index: Index, report: Report): ExportFile {
   const quiet: Report = () => undefined;
-  const referenced = referencedTypes(
+  const referenced = withTypes(
     view,
-    (schemas) => new DocumentWriter(view, id, index, schemas, quiet, new Map()).write(),
+    id,
+    referencedTypes(
+      view,
+      (schemas) => new DocumentWriter(view, id, index, schemas, quiet, new Map()).write(),
+      { openapi: true },
+    ),
+    BLOCK,
     { openapi: true },
   );
   const keys = componentKeys(definitionKeys(view, referenced), report, 'OpenAPI', 'schemas');

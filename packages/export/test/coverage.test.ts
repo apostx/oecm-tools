@@ -1,7 +1,8 @@
 // Every row of the coverage matrix of every format is exercised (spec/conformance.md#format-support):
 // what the exporter writes appears in the expected files of its tests, and a row of what it does not
 // write starts with one of a few reasons (spec/formats/README.md#page-of-a-format). A row cannot
-// mix the two. Rows of what the model does not cover yet are allowed only on partial formats.
+// mix the two. Rows of what the model does not hold, presentation and other data than the model's
+// included, are allowed only on partial formats.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,11 +11,11 @@ import { parseAllDocuments } from 'yaml';
 import { repository } from './helpers.ts';
 import { names, rows } from './matrix.ts';
 
-/** A row that the model does not cover yet, which makes the format partial. */
-const GAP = /^Not covered yet\b/;
+/** A row that the model does not hold, which makes the format partial. */
+const GAP = /^(Not covered yet|Presentation|Not model data)\b/;
 /** The reasons that a row of what the exporter does not write starts with. */
 const UNWRITTEN =
-  /^(Presentation\b|Not model data\b|Derived by \S|Deprecated by \S|Another way of writing\b|Outside the document\b)/;
+  /^(Derived by \S|Deprecated by \S|Another way of writing\b|Outside the document\b)/;
 /** Words that say a construct is not written, which only the reasons may use. */
 const NOT_WRITTEN =
   /not written|not model data|does not hold|does not write|presentation|derived by|deprecated by|another way of writing|outside version|not covered|outside the document/i;
@@ -130,6 +131,7 @@ const PROBES: Record<string, Record<string, Probe>> = {
     'Custom scalars': /^scalar \w+/m,
     Locations: /^directive @[\s\S]*? on [A-Z_]+/m,
     Uses: /@\w+\(\w+: /,
+    'Types of no request': { inline: /graphql: \{ types: \[extra\] \}/ },
   },
   'json-schema': {
     'Other keywords': /"x-[a-z]/,

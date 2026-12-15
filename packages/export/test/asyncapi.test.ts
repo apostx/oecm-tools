@@ -729,6 +729,27 @@ function readBack(model: ModelResult, result: ExportResult): ReadBack {
 }
 
 describe('AsyncAPI export', () => {
+  it('writes the types that the interface adds, and the types they refer to', async () => {
+    const model = await modelOf(`components: { shop: {} }
+interfaces:
+  events: { provider: shop, protocol: kafka, version: v1, formats: { asyncapi: { types: [extra] } } }
+types:
+  extra: { description: Not in any message., fields: [{ name: part, type: part }] }
+  part: { fields: [{ name: n, scalar: int32, required: true }] }
+  unused: { scalar: string }
+messages: { ping: { payload: { scalar: string } } }
+channels: { pings: { address: pings, messages: [ping] } }
+operations: { send-pings: { interface: events, action: send, channel: pings } }
+`);
+    const result = asyncapi.export(model);
+    expect(messages(result)).toEqual([]);
+    await validateAll(result);
+    const schemas = documents(result).get('events.asyncapi.yaml')!['components']['schemas'];
+    expect(Object.keys(schemas)).toEqual(['Extra', 'Part']);
+    expect(schemas['Extra']['description']).toBe('Not in any message.');
+    expect(schemas['Extra']['properties']['part']).toEqual({ $ref: '#/components/schemas/Part' });
+  });
+
   it('exports the example as expected', async () => {
     const model = await loadExample();
     const result = asyncapi.export(model);

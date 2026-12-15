@@ -1330,6 +1330,30 @@ function paths(result: ExportResult): Array<string | undefined> {
 }
 
 describe('GraphQL export', () => {
+  it('writes the types that the interface adds, with the requests on them', async () => {
+    const model = await modelOf(`components: { api: {} }
+interfaces: { i: { provider: api, formats: { graphql: { types: [extra] } } } }
+types:
+  extra: { description: Not reached by a request., fields: [{ name: part, type: part }] }
+  part: { fields: [{ name: n, scalar: int32, required: true }] }
+  unused: { scalar: string }
+operations:
+  ping: { interface: i, output: { scalar: string }, bindings: { graphql: {} } }
+  more: { interface: i, output: { scalar: int32 }, bindings: { graphql: { parent: extra } } }
+`);
+    const result = graphql.export(model);
+    expect(messages(result)).toEqual([]);
+    const schema = build(contentOf(result, 'i.graphql'));
+    const extra = schema.getType('Extra') as GraphQLObjectType;
+    expect(extra.description).toBe('Not reached by a request.');
+    expect(Object.keys(extra.getFields())).toEqual(['part', 'more']);
+    expect(String(extra.getFields()['part']!.type)).toBe('Part');
+    expect(String((schema.getType('Part') as GraphQLObjectType).getFields()['n']!.type)).toBe(
+      'Int!',
+    );
+    expect(schema.getType('Unused')).toBeUndefined();
+  });
+
   it('exports the example as expected', async () => {
     const model = await loadExample();
     const result = graphql.export(model);

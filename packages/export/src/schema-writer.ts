@@ -3,7 +3,7 @@
 // coverage matrix.
 
 import { kindOf, NUMERIC_SCALARS, type DiagnosticCode } from '@oecm/core';
-import { compare, record, text, type Json, type View } from './view.ts';
+import { compare, record, text, texts, type Json, type View } from './view.ts';
 
 /** Where a type expression is in the model: its entity, and the steps inside the entity. */
 export interface Place {
@@ -857,6 +857,29 @@ export function referencedTypes(
     new SchemaWriter(view, collect, quiet, options).type(next);
   }
   return found;
+}
+
+/**
+ * The types that a document refers to, with those that `types` of the interface's block adds and
+ * the types that they refer to.
+ */
+export function withTypes(
+  view: View,
+  id: string,
+  referenced: Set<string>,
+  block: string,
+  options: SchemaOptions = {},
+): Set<string> {
+  const added = texts(view.block(id, block)['types']).filter(
+    (type) => view.get(type) !== undefined,
+  );
+  if (added.length === 0) return referenced;
+  const reached = referencedTypes(
+    view,
+    (writer) => added.forEach((type) => writer.type(type)),
+    options,
+  );
+  return new Set([...referenced, ...added, ...reached]);
 }
 
 /**

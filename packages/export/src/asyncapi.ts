@@ -14,6 +14,7 @@ import {
   fragmentToken,
   put,
   referencedTypes,
+  withTypes,
   SchemaWriter,
   type Place,
   type Report,
@@ -53,7 +54,7 @@ const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]*$/;
 
 /** The members of the asyncapi block, by entity type. */
 const BLOCK_MEMBERS: Readonly<Record<string, readonly string[]>> = {
-  interface: ['id', 'defaultContentType', 'add'],
+  interface: ['id', 'defaultContentType', 'types', 'add'],
   channel: ['bindings'],
   operation: ['bindings'],
   message: ['bindings'],
@@ -197,10 +198,16 @@ function documentFile(
     avroDiagnostics.push(...protobuf.diagnostics);
   }
   // The types that the schemas of the document need, with the payloads in other formats.
-  const referenced = referencedTypes(
+  const referenced = withTypes(
     view,
-    (schemas) =>
-      new DocumentWriter(view, id, operations, schemas, quiet, new Map(), payloads).write(),
+    id,
+    referencedTypes(
+      view,
+      (schemas) =>
+        new DocumentWriter(view, id, operations, schemas, quiet, new Map(), payloads).write(),
+      { asyncapi: true },
+    ),
+    BLOCK,
     { asyncapi: true },
   );
 

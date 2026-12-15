@@ -23,7 +23,7 @@ const INDENT = '  ';
 const BLOCK_MEMBERS: Readonly<Record<string, readonly string[]>> = {
   '': ['directiveDefinitions', 'scalars'],
   type: ['kind', 'type', 'inputName', 'specifiedBy', 'directives'],
-  interface: ['query', 'mutation', 'subscription', 'directives'],
+  interface: ['query', 'mutation', 'subscription', 'directives', 'types'],
   operation: ['directives'],
 };
 
@@ -710,6 +710,9 @@ class Schema {
         continue;
       }
       this.#roots.get(root)?.fields.push(this.#operationField(id, operation));
+    }
+    for (const type of texts(block['types'])) {
+      if (this.#view.get(type) !== undefined) this.#typeForm(type, 'output');
     }
     this.#implementations();
     this.#unplacedRequests();

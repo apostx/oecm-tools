@@ -925,6 +925,26 @@ function readBack(model: ModelResult, result: ExportResult): ReadBack {
 }
 
 describe('OpenAPI export', () => {
+  it('writes the types that the interface adds, and the types they refer to', async () => {
+    const model = await modelOf(`components: { api: {} }
+interfaces: { i: { provider: api, version: '1', formats: { openapi: { types: [extra] } } } }
+types:
+  extra: { description: Not in any request., fields: [{ name: part, type: part }] }
+  part: { fields: [{ name: n, scalar: int32, required: true }] }
+  unused: { scalar: string }
+operations:
+  op: { interface: i, output: { scalar: string }, bindings: { http: { method: get, path: /x } } }
+`);
+    const result = openapi.export(model);
+    expect(messages(result)).toEqual([]);
+    await validateAll(result);
+    const schemas = documents(result).get('i.openapi.yaml')!['components']['schemas'];
+    expect(Object.keys(schemas)).toEqual(['Extra', 'Part']);
+    expect(schemas['Extra']['description']).toBe('Not in any request.');
+    expect(schemas['Extra']['properties']['part']).toEqual({ $ref: '#/components/schemas/Part' });
+    expect(schemas['Part']['required']).toEqual(['n']);
+  });
+
   it('exports the example as expected', async () => {
     const model = await loadExample();
     const result = openapi.export(model);
