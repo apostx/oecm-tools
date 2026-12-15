@@ -34,7 +34,7 @@ export function checkRules(context: RuleContext): void {
   for (const entity of context.entities.values()) {
     if (entity.type === 'data-store') checkDataStore(context, entity);
     if (entity.type === 'table') {
-      checkTable(context, entity);
+      if (isPlainObject(entity.value)) checkTable(context, entity.value, parsePointer(entity.path));
       const store = context.referenced(`${entity.path}/store`);
       if (store) {
         const list = tablesByStore.get(store.id) ?? [];
@@ -43,6 +43,7 @@ export function checkRules(context: RuleContext): void {
       }
     }
     if (entity.type === 'relationship') checkRelationship(context, entity);
+    if (entity.type === 'data-snapshot') checkSnapshot(context, entity);
     checkPresence(context, entity.value, parsePointer(entity.path));
   }
   for (const tables of tablesByStore.values()) {
@@ -100,10 +101,16 @@ function checkDataStore(context: RuleContext, store: Entity): void {
   checkUnique(context, named, (name) => `another enum of the data store is named "${name}"`);
 }
 
-function checkTable(context: RuleContext, table: Entity): void {
-  if (!isPlainObject(table.value)) return;
-  const value = table.value;
-  const base = parsePointer(table.path);
+/**
+ * Checks the names in the structure of a table: of a table entity, or of a table in a snapshot.
+ * `structureOf` gives the structure to check the columns of a related table against.
+ */
+function checkTable(
+  context: RuleContext,
+  value: Record<string, unknown>,
+  base: string[],
+  structureOf: (table: Entity) => unknown = (table) => table.value,
+): void {
   const columns = columnNames(value);
   if (Array.isArray(value['columns'])) {
     const named = value['columns'].flatMap((column, index) =>
@@ -113,33 +120,45 @@ function checkTable(context: RuleContext, table: Entity): void {
     );
     checkUnique(context, named, (name) => `another column of the table is named "${name}"`);
   }
-  /** Reports a column name that `has` lacks. */
-  const known = (name: unknown, tokens: string[], where = 'the table', has = columns): void => {
-    if (typeof name === 'string' && !has.has(name)) {
+  const own = 'the table';
+  /** Reports a column name that `has` lacks; `has` is undefined when the columns are unknown. */
+  const known = (
+    name: unknown,
+    tokens: string[],
+    where: string,
+    has: Set<string> | undefined,
+  ): void => {
+    if (typeof name === 'string' && has !== undefined && !has.has(name)) {
       context.report('unknown-name', `${where} has no column "${name}"`, tokens);
     }
   };
-  const allKnown = (names: unknown, tokens: string[], where?: string, has?: Set<string>): void => {
+  const allKnown = (
+    names: unknown,
+    tokens: string[],
+    where: string,
+    has: Set<string> | undefined,
+  ): void => {
     if (!Array.isArray(names)) return;
     names.forEach((name, index) => known(name, [...tokens, String(index)], where, has));
   };
   const primaryKey = value['primaryKey'];
   if (isPlainObject(primaryKey))
-    allKnown(primaryKey['columns'], [...base, 'primaryKey', 'columns']);
+    allKnown(primaryKey['columns'], [...base, 'primaryKey', 'columns'], own, columns);
   each(value['indexes'], (index, at) => {
     if (!Array.isArray(index['columns'])) return;
     index['columns'].forEach((part, position) => {
       const tokens = [...base, 'indexes', at, 'columns', String(position)];
-      if (typeof part === 'string') known(part, tokens);
-      else if (isPlainObject(part)) known(part['column'], [...tokens, 'column']);
+      if (typeof part === 'string') known(part, tokens, own, columns);
+      else if (isPlainObject(part)) known(part['column'], [...tokens, 'column'], own, columns);
     });
   });
   each(value['relations'], (relation, at) => {
     const tokens = [...base, 'relations', at];
-    allKnown(relation['columns'], [...tokens, 'columns']);
+    allKnown(relation['columns'], [...tokens, 'columns'], own, columns);
     const target = context.referenced(formatPointer([...tokens, 'table']));
-    if (!target || !isPlainObject(target.value)) return;
-    const targetColumns = columnNames(target.value);
+    const structure = target ? structureOf(target) : undefined;
+    if (!target || !isPlainObject(structure)) return;
+    const targetColumns = columnNames(structure);
     const where = `table "${target.id}"`;
     allKnown(relation['targetColumns'], [...tokens, 'targetColumns'], where, targetColumns);
     const count = Array.isArray(relation['columns']) ? relation['columns'].length : undefined;
@@ -153,7 +172,7 @@ function checkTable(context: RuleContext, table: Entity): void {
       }
       return;
     }
-    const key = target.value['primaryKey'];
+    const key = structure['primaryKey'];
     const keyColumns =
       isPlainObject(key) && Array.isArray(key['columns']) ? key['columns'] : undefined;
     if (keyColumns === undefined) {
@@ -174,7 +193,7 @@ function checkTable(context: RuleContext, table: Entity): void {
   each(value['lineage'], (derivation, at) => {
     each(derivation['from'], (source, position) => {
       const tokens = [...base, 'lineage', at, 'from', position];
-      allKnown(source['columns'], [...tokens, 'columns']);
+      allKnown(source['columns'], [...tokens, 'columns'], own, columns);
       const from = context.referenced(formatPointer([...tokens, 'table']));
       if (!from || !isPlainObject(from.value)) return;
       const where = `table "${from.id}"`;
@@ -190,12 +209,59 @@ function checkTable(context: RuleContext, table: Entity): void {
   if (isPlainObject(records)) {
     each(records['rows'], (row, at) => {
       for (const key of Object.keys(row)) {
-        if (columns.has(key)) continue;
+        if (columns === undefined || columns.has(key)) continue;
         const tokens = [...base, 'records', 'rows', at, key];
         context.report('unknown-name', `the table has no column "${key}"`, tokens, 'key');
       }
     });
   }
+}
+
+/**
+ * A snapshot describes tables of its own data store, each once, and its structures follow the rules
+ * of tables; relations are checked against the structure the snapshot gives, if any.
+ */
+function checkSnapshot(context: RuleContext, snapshot: Entity): void {
+  if (!isPlainObject(snapshot.value) || !Array.isArray(snapshot.value['tables'])) return;
+  const base = [...parsePointer(snapshot.path), 'tables'];
+  const store = context.referenced(`${snapshot.path}/store`);
+  const structures = new Map<string, Record<string, unknown>>();
+  const named: Named[] = [];
+  each(snapshot.value['tables'], (structure, at) => {
+    const tokens = [...base, at];
+    const table = context.referenced(formatPointer([...tokens, 'table']));
+    if (table) {
+      const owner = context.referenced(`${table.path}/store`);
+      if (store && owner && owner.id !== store.id) {
+        context.report(
+          'invalid-value',
+          `table "${table.id}" is in data store "${owner.id}", not in "${store.id}"`,
+          [...tokens, 'table'],
+        );
+      }
+      if (!structures.has(table.id)) structures.set(table.id, structure);
+    }
+    const name = structureName(structure, table);
+    if (name !== undefined) named.push({ name, tokens: [...tokens, table ? 'table' : 'name'] });
+  });
+  checkUnique(context, named, (name) => `the snapshot describes table "${name}" already`);
+  each(snapshot.value['tables'], (structure, at) => {
+    checkTable(
+      context,
+      structure,
+      [...base, at],
+      (table) => structures.get(table.id) ?? table.value,
+    );
+  });
+}
+
+/** The name of a table in a snapshot: its own, or else that of the table it describes. */
+function structureName(
+  structure: Record<string, unknown>,
+  table: Entity | undefined,
+): string | undefined {
+  if (structure['name'] !== undefined) return qualifiedName(structure['schema'], structure['name']);
+  return table ? tableName(table) : undefined;
 }
 
 function checkRelationship(context: RuleContext, relationship: Entity): void {
@@ -241,7 +307,9 @@ function each(value: unknown, visit: (item: Record<string, unknown>, index: stri
   });
 }
 
-function columnNames(table: Record<string, unknown>): Set<string> {
+/** The names of the columns of a table; undefined when it does not list them, so they are unknown. */
+function columnNames(table: Record<string, unknown>): Set<string> | undefined {
+  if (!Array.isArray(table['columns'])) return undefined;
   const names = new Set<string>();
   each(table['columns'], (column) => {
     if (typeof column['name'] === 'string') names.add(column['name']);

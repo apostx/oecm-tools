@@ -343,6 +343,65 @@ tables:
     ]);
   });
 
+  it('takes snapshots of the structure of a data store', async () => {
+    const result = await check({
+      'oecm.yaml': model(`environments: { production: {} }
+dataStores: { s: {} }
+tables:
+  orders: { store: s, columns: [{ name: id, type: int }], primaryKey: { columns: [id] } }
+  lines: { store: s }
+dataSnapshots:
+  expected: { store: s, origin: expected, revision: V12, tables: [{ table: orders }, { table: lines }] }
+  production-2026-11:
+    store: s
+    origin: captured
+    environment: production
+    capturedAt: '2026-11-30T08:00:00Z'
+    tables:
+      - table: orders
+        columns: [{ name: id, type: bigint }, { name: note, type: text }]
+        primaryKey: { columns: [id] }
+      - name: orders_archive
+        schema: public
+        columns: [{ name: id, type: bigint }, { name: order_id, type: bigint }]
+        relations: [{ columns: [order_id], table: orders }]
+      - table: lines
+        indexes: [{ columns: [anything] }]
+`),
+    });
+    expect(codes(result)).toEqual([]);
+  });
+
+  it('reports snapshots of tables of another store, twice, or with unknown columns', async () => {
+    const result = await check({
+      'oecm.yaml': model(`dataStores: { s: {}, t: {} }
+tables:
+  a: { store: s, columns: [{ name: id, type: int }], primaryKey: { columns: [id] } }
+  b: { store: t, name: orders }
+dataSnapshots:
+  now:
+    store: s
+    origin: inferred
+    tables:
+      - { table: a, columns: [{ name: key, type: int }], primaryKey: { columns: [id] } }
+      - { table: a }
+      - { table: b }
+      - name: orders
+        columns: [{ name: a_id, type: int }]
+        relations: [{ columns: [a_id], table: a, targetColumns: [id] }]
+  nothing: { store: s, origin: documented, tables: [{}] }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'unknown-name: the table has no column "id"',
+      'duplicate-name: the snapshot describes table "a" already',
+      'invalid-value: table "b" is in data store "t", not in "s"',
+      'duplicate-name: the snapshot describes table "orders" already',
+      'unknown-name: table "a" has no column "id"',
+      'invalid-value: "tables[0]" must match a schema in anyOf',
+    ]);
+  });
+
   it('checks the ends of reads and writes relationships', async () => {
     const result = await check({
       'oecm.yaml': model(`domains: { d: {} }
