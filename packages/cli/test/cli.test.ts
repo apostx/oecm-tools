@@ -85,7 +85,13 @@ describe('oecm validate', () => {
     const orders = join(repository, 'examples/platform/orders/oecm.yaml');
     expect(await oecm('validate', orders)).toBe(EXIT_INVALID);
     out = '';
-    expect(await oecm('validate', '--partial', orders)).toBe(EXIT_OK);
+    expect(await oecm('validate', '--partial', orders)).toBe(EXIT_INVALID);
+    expect(out).toMatch(
+      /error include-not-allowed: .*tags\.yaml is outside the allowed directories/,
+    );
+    out = '';
+    const platform = join(repository, 'examples/platform');
+    expect(await oecm('validate', '--partial', '--root', platform, orders)).toBe(EXIT_OK);
     expect(out).toMatch(/valid, 13 warnings\n$/);
   });
 

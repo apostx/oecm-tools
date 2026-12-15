@@ -41,6 +41,13 @@ const cases: Record<ModelCode, Parameters<typeof check>> = {
     { 'oecm.yaml': model(`models: ['${remote}']\n`) },
     { remote: new DefaultLoader({ lockfile: wrongLock, fetch }) },
   ],
+  'include-not-allowed': [
+    { 'oecm.yaml': model('name: { $includeText: ../secret.txt }\n'), '../secret.txt': 'secret' },
+  ],
+  'include-too-large': [
+    { 'oecm.yaml': model('name: { $includeText: ./a.txt }\n'), 'a.txt': 'a'.repeat(200) },
+    { maxDocumentBytes: 100 },
+  ],
   'model-too-large': [
     { 'oecm.yaml': model('domains: { a: { tags: [a, b, c] } }\n') },
     { maxNodes: 4 },

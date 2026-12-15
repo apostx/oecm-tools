@@ -3,7 +3,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
   assessReliability,
@@ -60,6 +60,8 @@ Options:
   --canonical           resolve: write the JSON Canonicalization Scheme (RFC 8785) form
   --strict              validate, export: fail on warnings too; export then writes nothing
   --partial             validate: references to entities that other models define are warnings
+  --root <dir>          a directory that local includes may read from
+                        (default: the directory of the model); repeat it for several
   --lockfile <file>     the lock file (default: oecm.lock.json next to the model)
   --offline             read remote content only from the cache
   --update              lock: fetch and pin all remote content again
@@ -75,6 +77,7 @@ const OPTIONS = {
   strict: { type: 'boolean' },
   partial: { type: 'boolean' },
   lockfile: { type: 'string' },
+  root: { type: 'string', multiple: true },
   offline: { type: 'boolean' },
   update: { type: 'boolean' },
   at: { type: 'string' },
@@ -85,19 +88,21 @@ const OPTIONS = {
 type OptionName = keyof typeof OPTIONS;
 
 const COMMAND_OPTIONS: Record<string, readonly OptionName[]> = {
-  validate: ['format', 'strict', 'partial', 'lockfile', 'offline'],
-  resolve: ['format', 'output', 'canonical', 'lockfile', 'offline'],
-  bundle: ['format', 'output', 'lockfile', 'offline'],
-  lock: ['lockfile', 'offline', 'update'],
-  export: ['format', 'output', 'strict', 'lockfile', 'offline'],
-  reliability: ['format', 'at', 'lockfile', 'offline'],
+  validate: ['format', 'strict', 'partial', 'root', 'lockfile', 'offline'],
+  resolve: ['format', 'output', 'canonical', 'root', 'lockfile', 'offline'],
+  bundle: ['format', 'output', 'root', 'lockfile', 'offline'],
+  lock: ['root', 'lockfile', 'offline', 'update'],
+  export: ['format', 'output', 'strict', 'root', 'lockfile', 'offline'],
+  reliability: ['format', 'at', 'root', 'lockfile', 'offline'],
 };
 
 class UsageError extends Error {}
 
 type Values = {
-  [K in OptionName]?: (typeof OPTIONS)[K]['type'] extends 'string' ? string : boolean;
-};
+  [K in Exclude<OptionName, 'root'>]?: (typeof OPTIONS)[K]['type'] extends 'string'
+    ? string
+    : boolean;
+} & { root?: string[] };
 
 /** Runs the command line `argv` (without the node and script arguments); returns the exit code. */
 export async function run(argv: readonly string[], io: Io): Promise<number> {
@@ -168,6 +173,8 @@ function loadOptions(values: Values, io: Io): LoadOptions {
   if (values.lockfile !== undefined) options.lockfile = resolvePath(io.cwd, values.lockfile);
   if (values.offline) options.offline = true;
   if (values.partial) options.partial = true;
+  if (values.root !== undefined)
+    options.roots = values.root.map((root) => resolvePath(io.cwd, root));
   if (io.fetch) options.fetch = io.fetch;
   return options;
 }
@@ -262,14 +269,20 @@ async function lock(file: string, values: Values, io: Io): Promise<number> {
     : join(base, LOCKFILE_NAME);
   const existing = await readLockfile(lockfilePath);
   const lockfile = values.update ? emptyLockfile() : structuredClone(existing);
+  const roots =
+    values.root?.map((root) => resolvePath(io.cwd, root)) ??
+    (uri.startsWith('file:') ? [base] : []);
   const loader = new DefaultLoader({
     lockfile,
     cacheDirectory: join(base, '.oecm', 'cache'),
+    roots,
     pinNew: true,
     ...(values.offline ? { offline: true } : {}),
     ...(io.fetch ? { fetch: io.fetch } : {}),
   });
-  const result = validateResolved(await resolveRoot(uri, { loader }));
+  const result = validateResolved(
+    await resolveRoot(uri, { loader, roots: roots.map((root) => pathToFileURL(root).href) }),
+  );
   for (const diagnostic of result.diagnostics)
     io.stdout(`${formatDiagnostic(diagnostic, io.cwd)}\n`);
   const resources = { ...(values.update ? existing.resources : {}), ...loader.lockfile.resources };

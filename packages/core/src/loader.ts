@@ -1,8 +1,9 @@
-// Reads included documents: local files freely, https content only when pinned in the lock file.
+// Reads included documents: local files inside the allowed directories, and https content only
+// when pinned in the lock file, within size and time limits.
 
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
+import { mkdir, open, readFile, realpath, writeFile } from 'node:fs/promises';
+import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { DiagnosticCode } from './diagnostics.ts';
 
@@ -19,6 +20,13 @@ export interface Lockfile {
 }
 
 export const LOCKFILE_NAME = 'oecm.lock.json';
+
+/** The largest document a loader reads by default: 16 MiB. */
+export const DEFAULT_MAX_DOCUMENT_BYTES = 16 * 1024 * 1024;
+/** How long a loader waits for remote content by default, in milliseconds. */
+export const DEFAULT_TIMEOUT = 30_000;
+/** How many redirects a loader follows by default. */
+export const DEFAULT_MAX_REDIRECTS = 5;
 
 export function emptyLockfile(): Lockfile {
   return { lockfileVersion: 1, resources: {} };
@@ -89,6 +97,17 @@ export interface DefaultLoaderOptions {
   /** Fetch and pin remote content that has no lock entry, instead of refusing it. */
   pinNew?: boolean;
   fetch?: typeof globalThis.fetch;
+  /**
+   * Directories that local files must be in, after symbolic links are followed. Without it, any
+   * local file can be read; the resolver also checks the directories, before links are followed.
+   */
+  roots?: readonly string[];
+  /** The largest document to read, in bytes. */
+  maxDocumentBytes?: number;
+  /** How long to wait for remote content, redirects included, in milliseconds. */
+  timeout?: number;
+  /** How many redirects to follow; each stays on the https origin it starts from. */
+  maxRedirects?: number;
 }
 
 /** Loads file: URLs from disk and https: URLs through the lock file. */
@@ -104,7 +123,7 @@ export class DefaultLoader implements Loader {
   }
 
   async load(url: URL): Promise<LoadResult> {
-    if (url.protocol === 'file:') return loadFile(url);
+    if (url.protocol === 'file:') return this.#loadFile(url);
     if (url.protocol === 'https:') return this.#loadRemote(url);
     return {
       ok: false,
@@ -169,21 +188,131 @@ export class DefaultLoader implements Loader {
         message: `${url.href} cannot be fetched offline`,
       };
     }
+    const fetch = this.#options.fetch ?? globalThis.fetch;
+    const signal = AbortSignal.timeout(this.#options.timeout ?? DEFAULT_TIMEOUT);
+    const maxRedirects = this.#options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
+    let current = url;
     try {
-      const response = await (this.#options.fetch ?? globalThis.fetch)(url, { redirect: 'follow' });
-      if (!response.ok) {
-        return {
-          ok: false,
-          code: 'include-not-found',
-          message: `${url.href} answered ${response.status}`,
-        };
+      for (let redirects = 0; ; redirects++) {
+        const response = await fetch(current, { redirect: 'manual', signal });
+        const location = response.headers.get('location');
+        if (response.status >= 300 && response.status < 400 && location !== null) {
+          await response.body?.cancel();
+          const next = new URL(location, current);
+          if (next.protocol !== 'https:' || next.origin !== url.origin) {
+            return {
+              ok: false,
+              code: 'include-not-allowed',
+              message: `${url.href} redirects to ${next.href}, outside ${url.origin}`,
+            };
+          }
+          if (redirects >= maxRedirects) {
+            return {
+              ok: false,
+              code: 'include-not-found',
+              message: `${url.href} redirects more than ${maxRedirects} times`,
+            };
+          }
+          current = next;
+          continue;
+        }
+        if (!response.ok) {
+          await response.body?.cancel();
+          return {
+            ok: false,
+            code: 'include-not-found',
+            message: `${url.href} answered ${response.status}`,
+          };
+        }
+        return await this.#readBody(url, response);
       }
-      return { ok: true, bytes: new Uint8Array(await response.arrayBuffer()) };
     } catch (error) {
+      const reason =
+        error instanceof Error && error.name === 'TimeoutError'
+          ? `took longer than ${this.#options.timeout ?? DEFAULT_TIMEOUT} ms`
+          : error instanceof Error
+            ? error.message
+            : String(error);
       return {
         ok: false,
         code: 'include-not-found',
-        message: `${url.href} cannot be fetched: ${error instanceof Error ? error.message : String(error)}`,
+        message: `${url.href} cannot be fetched: ${reason}`,
+      };
+    }
+  }
+
+  /** The body of a response, read up to the size limit. */
+  async #readBody(url: URL, response: Response): Promise<LoadResult> {
+    const limit = this.#options.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES;
+    const tooLarge: LoadResult = {
+      ok: false,
+      code: 'include-too-large',
+      message: `${url.href} is larger than ${limit} bytes`,
+    };
+    const declared = Number(response.headers.get('content-length') ?? '0');
+    if (declared > limit) {
+      await response.body?.cancel();
+      return tooLarge;
+    }
+    if (!response.body) return { ok: true, bytes: new Uint8Array() };
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    const reader = response.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        await reader.cancel();
+        return tooLarge;
+      }
+      chunks.push(value);
+    }
+    return { ok: true, bytes: new Uint8Array(Buffer.concat(chunks)) };
+  }
+
+  /** A local file inside the allowed directories, after symbolic links, up to the size limit. */
+  async #loadFile(url: URL): Promise<LoadResult> {
+    const path = fileURLToPath(url);
+    const limit = this.#options.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES;
+    try {
+      const roots = this.#options.roots;
+      if (roots !== undefined) {
+        const real = await realpath(path);
+        const inside = await Promise.all(
+          roots.map(async (root) => isInside(await realpath(root).catch(() => root), real)),
+        );
+        if (!inside.includes(true)) {
+          return {
+            ok: false,
+            code: 'include-not-allowed',
+            message: `${path} leads to ${real}, outside the allowed directories`,
+          };
+        }
+      }
+      const handle = await open(path, 'r');
+      try {
+        const { size } = await handle.stat();
+        if (size > limit) {
+          return {
+            ok: false,
+            code: 'include-too-large',
+            message: `${path} is larger than ${limit} bytes`,
+          };
+        }
+        return { ok: true, bytes: new Uint8Array(await handle.readFile()) };
+      } finally {
+        await handle.close();
+      }
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      return {
+        ok: false,
+        code: 'include-not-found',
+        message:
+          code === 'ENOENT'
+            ? `${path} does not exist`
+            : `${path} cannot be read (${code ?? String(error)})`,
       };
     }
   }
@@ -214,20 +343,10 @@ export class DefaultLoader implements Loader {
   }
 }
 
-async function loadFile(url: URL): Promise<LoadResult> {
-  try {
-    return { ok: true, bytes: new Uint8Array(await readFile(fileURLToPath(url))) };
-  } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    return {
-      ok: false,
-      code: 'include-not-found',
-      message:
-        code === 'ENOENT'
-          ? `${fileURLToPath(url)} does not exist`
-          : `${fileURLToPath(url)} cannot be read (${code ?? String(error)})`,
-    };
-  }
+/** Whether `path` is `directory` or inside it. */
+function isInside(directory: string, path: string): boolean {
+  const way = relative(directory, path);
+  return way === '' || (way !== '..' && !way.startsWith(`..${sep}`) && !isAbsolute(way));
 }
 
 /** Decodes UTF-8 text, removing a byte order mark and normalizing line endings to LF. */

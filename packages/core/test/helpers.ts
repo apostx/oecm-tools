@@ -16,7 +16,13 @@ export const BASE = 'file:///models/';
  */
 export async function check(
   files: Record<string, string | Uint8Array>,
-  options: ValidateOptions & { remote?: Loader; maxNodes?: number } = {},
+  options: ValidateOptions & {
+    remote?: Loader;
+    maxNodes?: number;
+    maxDocumentBytes?: number;
+    maxTotalBytes?: number;
+    roots?: string[];
+  } = {},
 ): Promise<ModelResult> {
   const names = Object.keys(files);
   const memory = new MemoryLoader(
@@ -29,6 +35,11 @@ export async function check(
   const resolution = await resolveRoot(new URL(names[0]!, BASE).href, {
     loader,
     ...(options.maxNodes === undefined ? {} : { maxNodes: options.maxNodes }),
+    ...(options.maxDocumentBytes === undefined
+      ? {}
+      : { maxDocumentBytes: options.maxDocumentBytes }),
+    ...(options.maxTotalBytes === undefined ? {} : { maxTotalBytes: options.maxTotalBytes }),
+    ...(options.roots === undefined ? {} : { roots: options.roots }),
   });
   return validateResolved(resolution, options);
 }

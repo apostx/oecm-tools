@@ -121,6 +121,12 @@ export interface LoadOptions extends ValidateOptions {
   offline?: boolean;
   /** Largest number of nodes of the resolved model, counted with repetitions. */
   maxNodes?: number;
+  /** Directories that local documents must be in; by default that of a local root document. */
+  roots?: readonly string[];
+  /** The largest document, in bytes. */
+  maxDocumentBytes?: number;
+  /** The largest total of the documents read, in bytes. */
+  maxTotalBytes?: number;
   fetch?: typeof globalThis.fetch;
 }
 
@@ -137,18 +143,30 @@ export async function loadModel(
   options: LoadOptions = {},
 ): Promise<ModelResult> {
   const rootUri = toUri(entry);
+  const local = rootUri.startsWith('file:');
+  const base = local ? dirname(fileURLToPath(rootUri)) : process.cwd();
+  const roots = options.roots?.map((root) => resolvePath(root)) ?? (local ? [base] : []);
+  const limits = {
+    ...(options.maxDocumentBytes === undefined
+      ? {}
+      : { maxDocumentBytes: options.maxDocumentBytes }),
+  };
   let loader = options.loader;
   if (!loader) {
-    const base = rootUri.startsWith('file:') ? dirname(fileURLToPath(rootUri)) : process.cwd();
     loader = new DefaultLoader({
       lockfile: await readLockfile(options.lockfile ?? join(base, LOCKFILE_NAME)),
       cacheDirectory: options.cacheDirectory ?? join(base, '.oecm', 'cache'),
+      roots,
+      ...limits,
       ...(options.offline === undefined ? {} : { offline: options.offline }),
       ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     });
   }
   const resolution = await resolveRoot(rootUri, {
     loader,
+    roots: roots.map((root) => pathToFileURL(root).href),
+    ...limits,
+    ...(options.maxTotalBytes === undefined ? {} : { maxTotalBytes: options.maxTotalBytes }),
     ...(options.maxNodes === undefined ? {} : { maxNodes: options.maxNodes }),
   });
   return validateResolved(resolution, options);

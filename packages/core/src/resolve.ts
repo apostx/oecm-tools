@@ -1,7 +1,8 @@
 // Resolves $include and $includeText, and the string shorthand of nested models.
 
 import { createDiagnostic, type Diagnostic, type Location } from './diagnostics.ts';
-import { decodeText, type Loader } from './loader.ts';
+import { fileURLToPath } from 'node:url';
+import { decodeText, DEFAULT_MAX_DOCUMENT_BYTES, type Loader, type LoadResult } from './loader.ts';
 import { LineCounter } from 'yaml';
 import {
   isContainer,
@@ -28,6 +29,15 @@ export interface ResolveOptions {
   loader: Loader;
   /** Largest number of nodes of the resolved model, counted with repetitions. */
   maxNodes?: number;
+  /**
+   * The directories, as file: URLs, that local documents must be in; by default the directory of
+   * a local root document. The root document itself is always read.
+   */
+  roots?: readonly string[];
+  /** The largest document, in bytes. */
+  maxDocumentBytes?: number;
+  /** The largest total of the documents read, in bytes. */
+  maxTotalBytes?: number;
 }
 
 export interface ResolveResult {
@@ -60,6 +70,8 @@ interface Position {
 }
 
 export const DEFAULT_MAX_NODES = 1_000_000;
+/** The largest total of the documents of a model by default: 256 MiB. */
+export const DEFAULT_MAX_TOTAL_BYTES = 256 * 1024 * 1024;
 
 export async function resolveRoot(
   rootUri: string,
@@ -91,12 +103,19 @@ class Resolver {
   readonly #walked = new WeakSet<object>();
   /** Positions of the containers being walked, innermost last. */
   readonly #active: Position[] = [];
+  /** The directories that local documents must be in, as file: URLs ending with "/". */
+  #roots: string[] = [];
+  /** The bytes read so far. */
+  #bytes = 0;
 
   constructor(options: ResolveOptions) {
     this.#options = options;
   }
 
   async resolveRoot(rootUri: string): Promise<Outcome> {
+    const roots =
+      this.#options.roots ?? (rootUri.startsWith('file:') ? [new URL('.', rootUri).href] : []);
+    this.#roots = roots.map((root) => (root.endsWith('/') ? root : `${root}/`));
     const loaded = await this.#document(rootUri);
     this.diagnostics.push(...loaded.diagnostics);
     loaded.diagnostics = [];
@@ -134,7 +153,7 @@ class Resolver {
   }
 
   async #loadDocument(uri: string): Promise<LoadedDocument> {
-    const result = await this.#options.loader.load(new URL(uri));
+    const result = await this.#load(uri);
     if (!result.ok)
       return { failure: { code: result.code, message: result.message }, diagnostics: [] };
     const parsed = parseSource(uri, decodeText(result.bytes), this.sourceMap);
@@ -142,9 +161,46 @@ class Resolver {
   }
 
   async #loadText(uri: string): Promise<{ text?: string; failure?: LoadedDocument['failure'] }> {
-    const result = await this.#options.loader.load(new URL(uri));
+    const result = await this.#load(uri);
     if (!result.ok) return { failure: { code: result.code, message: result.message } };
     return { text: decodeText(result.bytes) };
+  }
+
+  /** Loads a document within the size limits. */
+  async #load(uri: string): Promise<LoadResult> {
+    const result = await this.#options.loader.load(new URL(uri));
+    if (!result.ok) return result;
+    const limit = this.#options.maxDocumentBytes ?? DEFAULT_MAX_DOCUMENT_BYTES;
+    if (result.bytes.byteLength > limit) {
+      return {
+        ok: false,
+        code: 'include-too-large',
+        message: `${uri} is larger than ${limit} bytes`,
+      };
+    }
+    this.#bytes += result.bytes.byteLength;
+    const total = this.#options.maxTotalBytes ?? DEFAULT_MAX_TOTAL_BYTES;
+    if (this.#bytes > total) {
+      return {
+        ok: false,
+        code: 'model-too-large',
+        message: `the documents of the model are larger than ${total} bytes together`,
+      };
+    }
+    return result;
+  }
+
+  /**
+   * Whether a document may include `target`: remote content includes no local files, and local
+   * files are inside the allowed directories.
+   */
+  #refusal(target: URL, baseUri: string): string | undefined {
+    if (target.protocol !== 'file:') return undefined;
+    if (!baseUri.startsWith('file:'))
+      return `remote content cannot include the local file ${target.href}`;
+    if (this.#roots.some((root) => target.href.startsWith(root))) return undefined;
+    const allowed = this.#roots.map((root) => fileURLToPath(root)).join(', ');
+    return `${fileURLToPath(target)} is outside the allowed directories (${allowed})`;
   }
 
   /** Replaces the includes in `value`, which sits at `position` of its own document. */
@@ -227,6 +283,8 @@ class Resolver {
     } catch {
       return this.#fail('include-invalid', `"${reference}" is not a valid URI reference`, site);
     }
+    const refusal = this.#refusal(target, baseUri);
+    if (refusal !== undefined) return this.#fail('include-not-allowed', refusal, site);
     const fragment = target.hash === '' ? undefined : target.hash.slice(1);
     target.hash = '';
     const uri = target.href;

@@ -13,6 +13,8 @@ export const DIAGNOSTIC_SEVERITY = {
   'include-unsupported-scheme': 'error',
   'include-unpinned': 'error',
   'include-integrity-mismatch': 'error',
+  'include-not-allowed': 'error',
+  'include-too-large': 'error',
   'model-too-large': 'error',
   'missing-version': 'error',
   'unsupported-version': 'error',
