@@ -2,6 +2,7 @@
 // something, and the ends of relationship types that modules define. spec/modules has the rules.
 
 import { checkContracts } from './contracts.ts';
+import { checkGlossary } from './glossary.ts';
 import { checkKnowledge } from './knowledge.ts';
 import type { DiagnosticCode } from './diagnostics.ts';
 import { isPlainObject } from './parse.ts';
@@ -55,6 +56,7 @@ export function checkRules(context: RuleContext): void {
   }
   checkContracts(context);
   checkKnowledge(context);
+  checkGlossary(context);
 }
 
 /** Something is present only in some environments, or in all but some: not both. */

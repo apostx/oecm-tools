@@ -895,3 +895,68 @@ operations:
     expect(codes(result)).toEqual(['unknown-reference', 'unknown-reference']);
   });
 });
+
+describe('the glossary module', () => {
+  it('accepts glossaries, topics and terms', async () => {
+    const result = await check({
+      'oecm.yaml': model(`groups: { finance: { name: Finance } }
+people: { ada: { name: Ada Example } }
+domains: { payments: { name: Payments } }
+tables: { wallet-table: { store: s } }
+dataStores: { s: {} }
+glossaries:
+  payments-terms: { name: Payments glossary, domain: payments, owner: finance, reviewers: [ada], exclusive: false }
+topics:
+  money: { name: Money, glossary: payments-terms }
+  wallet-topic: { name: Wallets, glossary: payments-terms, parent: money }
+terms:
+  currency:
+    name: Currency
+    glossary: payments-terms
+    definition: A system of money in use in a country.
+    scope: common
+    level: basic
+    validValues: [huf]
+    matches: [{ uri: 'https://example.com/ontology/Currency', kind: exact, vocabulary: Example ontology }]
+  huf: { name: Hungarian forint, abbreviation: HUF, notation: '348', broader: [currency], glossary: payments-terms }
+  wallet:
+    name: Wallet
+    glossary: payments-terms
+    aliases: [Purse]
+    hiddenLabels: [walet]
+    definition: Where a customer keeps money with us.
+    usage: Not a physical wallet.
+    examples: [The customer topped up the wallet.]
+    topics: [wallet-topic]
+    scope: company
+    level: intermediate
+    status: approved
+    parts: [balance]
+    related: [currency]
+    about: [wallet-table]
+  balance: { name: Balance, glossary: payments-terms, antonyms: [debt] }
+  debt: { name: Debt, status: deprecated, replacedBy: [balance] }
+`),
+    });
+    expect(messages(result)).toEqual([]);
+  });
+
+  it('reports terms that name themselves, related broader terms and topics of other glossaries', async () => {
+    const result = await check({
+      'oecm.yaml': model(`glossaries: { g: {}, h: {} }
+topics: { t: { glossary: h } }
+terms:
+  a: { glossary: g, related: [a, b], broader: [b], topics: [t], antonyms: [a] }
+  b: { broader: [c] }
+  c: { broader: [b] }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'invalid-value: a term is not in its own "related"',
+      'invalid-value: "b" is broader than the term, so it is not related as well',
+      'invalid-value: topic "t" is in glossary "h", not in "g"',
+      'invalid-value: a term is not in its own "antonyms"',
+      'containment-cycle: "b" ends up inside itself: "b" → "c" → "b"',
+    ]);
+  });
+});
