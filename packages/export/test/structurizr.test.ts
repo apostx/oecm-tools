@@ -34,6 +34,7 @@ interactions:
 flows:
   order:
     name: Order
+    summary: A user orders.
     steps:
       - { kind: interaction, interaction: user-orders, description: Sends the order. }
       - { kind: interaction, interaction: ctl-stores }
@@ -178,7 +179,7 @@ systems:
       'export-left-out: a Structurizr dynamic view needs interactions between elements: the flow has none, so it has no view',
     ]);
     const content = dsl(result);
-    expect(content).toContain(`        dynamic shop "order" "Order" {
+    expect(content).toContain(`        dynamic shop "order" "A user orders." {
             user -> web "Sends the order."
             web -> db "Stores"
             {
@@ -197,9 +198,10 @@ systems:
                     web -> pay "Charges"
                 }
             }
+            title "Order"
             autoLayout
         }
-        dynamic shop "settle" "Settle" {
+        dynamic shop "settle" {
             {
                 {
                     user -> pay "Pays"
@@ -208,6 +210,7 @@ systems:
                     web -> pay "Charges"
                 }
             }
+            title "Settle"
             autoLayout
         }
         styles {
@@ -242,7 +245,7 @@ systems:
             include *
             autoLayout
         }
-        dynamic web "ordering" {
+        dynamic web "ordering" "A user orders." {
             ctl -> db "Stores"
             user -> pay "Pays"
             autoLayout

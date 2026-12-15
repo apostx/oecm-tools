@@ -103,7 +103,7 @@ workspace "Example platform" "The platform of Example Corp.\n\nIt covers payment
     }
 
     views {
-        dynamic shop "order-placing" {
+        dynamic shop "order-placing" "A customer orders and pays." {
             customer -> orders__orders-api "The customer sends the order to the orders API."
             orders__orders-api -> customer "The orders API tells the customer what is wrong."
             orders__orders-api -> orders__orders-db "The orders API stores the order."

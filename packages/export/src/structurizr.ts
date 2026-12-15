@@ -779,12 +779,23 @@ class StructurizrWriter {
     const scopeToken = scope === undefined ? '*' : this.#identifier(scope);
     if (own === undefined) {
       const identifier = this.#identifier(flowId);
-      out.open('dynamic', scopeToken, quote(identifier), quote(text(flow['name']) ?? identifier));
+      const summary = text(flow['summary']);
+      out.open(
+        'dynamic',
+        scopeToken,
+        quote(identifier),
+        ...(summary === undefined ? [] : [quote(summary)]),
+      );
       write(steps);
+      const name = text(flow['name']);
+      if (name !== undefined) out.line('title', quote(name));
       out.line('autoLayout');
       out.close();
     } else {
-      out.open('dynamic', scopeToken, ...this.#viewHeader(own.id, own.entity));
+      const header = this.#viewHeader(own.id, own.entity);
+      const summary = text(flow['summary']);
+      if (header.length === 1 && summary !== undefined) header.push(quote(summary));
+      out.open('dynamic', scopeToken, ...header);
       write(steps);
       this.#viewBody(own.id, own.entity, new Set(['scope', 'flow']));
       out.close();

@@ -1,6 +1,7 @@
 // Every row of the coverage matrix of every format is exercised (spec/conformance.md#format-support):
-// what the exporter writes appears in the expected files of its tests, and what it does not write
-// says so. Rows of what the model does not cover yet are allowed only on pages of partial formats.
+// what the exporter writes appears in the expected files of its tests, and a row of what it does not
+// write starts with one of a few reasons (spec/formats/README.md#page-of-a-format). A row cannot
+// mix the two. Rows of what the model does not cover yet are allowed only on partial formats.
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,11 +9,14 @@ import { describe, expect, it } from 'vitest';
 import { parseAllDocuments } from 'yaml';
 import { repository } from './helpers.ts';
 
-/** A row that the model does not cover yet. */
-const GAP = /outside version 0\.1|not covered yet/i;
-/** A row of what the exporter does not write, by design. */
+/** A row that the model does not cover yet, which makes the format partial. */
+const GAP = /^Not covered yet\b/;
+/** The reasons that a row of what the exporter does not write starts with. */
 const UNWRITTEN =
-  /^(Not written|Not model data|Not covered, by design|Presentation|Derived by|Always |Deprecated by)|(; |, which are )not written\.$|, not written in |: not model data\.|which the (model does not hold|DSL does not write)/i;
+  /^(Presentation\b|Not model data\b|Derived by \S|Deprecated by \S|Another way of writing\b|Outside the document\b)/;
+/** Words that say a construct is not written, which only the reasons may use. */
+const NOT_WRITTEN =
+  /not written|not model data|does not hold|does not write|presentation|derived by|deprecated by|another way of writing|outside version|not covered|outside the document/i;
 /** A row of what the block's `add` writes, which the tests of `add` exercise; the rest of the row has rows of its own. */
 const ADDED = /`add` of the block/;
 
@@ -300,12 +304,15 @@ describe('coverage matrices', () => {
       const used = new Set<string>();
       const gaps: string[] = [];
       const unexercised: string[] = [];
+      const mixed: string[] = [];
       for (const row of rows(page)) {
         if (GAP.test(row.model)) {
           gaps.push(row.construct);
           continue;
         }
         if (UNWRITTEN.test(row.model)) continue;
+        // A written row that hides what it does not write.
+        if (NOT_WRITTEN.test(row.model)) mixed.push(`${row.construct}: ${row.model}`);
         if (ADDED.test(row.model)) {
           expect(output.adds, `${row.construct}: the tests use add`).toBe(true);
           continue;
@@ -320,6 +327,7 @@ describe('coverage matrices', () => {
               : [probe].flat().every((pattern) => pattern.test(output.text));
         if (!exercised) unexercised.push(row.construct);
       }
+      expect(mixed, 'rows that are written in part, or give no reason first').toEqual([]);
       expect(unexercised, 'rows that no expected file has').toEqual([]);
       expect(
         Object.keys(probes).filter((construct) => !used.has(construct)),
