@@ -44,6 +44,17 @@ export function qualify(namespace: string | undefined, localId: string): string 
 }
 
 /** A model of the resolved root model: the root itself or a nested model. */
+/** Members of a nested model that describe it, kept in the normalized form. */
+const NESTED_MODEL_MEMBERS: readonly string[] = [
+  'name',
+  'title',
+  'description',
+  'links',
+  'revision',
+  'generatedAt',
+  'generator',
+];
+
 export interface ModelInfo {
   /** JSON Pointer of the model in the resolved root model; "" for the root model. */
   path: string;
@@ -744,11 +755,15 @@ class ModelValidator {
     const normalized: Record<string, unknown> = {};
     for (const key of Object.keys(root)) {
       if (key === '$schema' || key === 'namespace' || key === 'models') continue;
-      if (key === 'formats' || key === 'language') continue; // merged, or given to the entities
+      if (key === 'formats') continue; // merged
+      // Given to the entities, and kept as the language of the model's name.
+      if (key === 'language' && root['name'] === undefined) continue;
       if (this.#collections.has(formatPointer([key]))) continue;
       defineMember(normalized, key, cloneJson(root[key]));
     }
     if (this.#formats) defineMember(normalized, 'formats', cloneJson(this.#formats));
+    const nested = this.#nestedModels();
+    if (nested.length > 0) defineMember(normalized, 'nestedModels', nested);
     for (const entity of this.entities.values()) {
       let collection = normalized[entity.collection] as Record<string, unknown> | undefined;
       if (!collection) {
@@ -771,6 +786,34 @@ class ModelValidator {
       defineMember(collection, entity.id, copy);
     }
     return sortMembers(normalized);
+  }
+
+  /**
+   * What the nested models say about themselves, such as their name and description, with their
+   * namespace and the language of their name: one item for each model that says anything, in
+   * canonical order.
+   */
+  #nestedModels(): Record<string, unknown>[] {
+    const items: Record<string, unknown>[] = [];
+    for (const model of this.models) {
+      if (model.path === '') continue;
+      const item: Record<string, unknown> = {};
+      if (model.namespace !== undefined) item['namespace'] = model.namespace;
+      let described = false;
+      for (const [key, value] of Object.entries(model.value)) {
+        if (!NESTED_MODEL_MEMBERS.includes(key) && !key.startsWith('x-')) continue;
+        defineMember(item, key, cloneJson(value));
+        described = true;
+      }
+      if (!described) continue;
+      const language = this.#modelLanguage(model.path);
+      if (item['name'] !== undefined && language !== undefined) item['language'] = language;
+      items.push(item);
+    }
+    return items
+      .map((item) => ({ item, key: canonicalize(item) }))
+      .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+      .map(({ item }) => item);
   }
 
   /** The language that a model states, or that the models it is nested in state. */

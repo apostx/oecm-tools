@@ -408,6 +408,50 @@ models:
   });
 });
 
+describe('nested models', () => {
+  it('keeps what nested models say about themselves in the normalized form', async () => {
+    const split = await check({
+      'oecm.yaml': model(
+        'name: Plateforme\nlanguage: fr\nmodels: [./b.yaml, ./c.yaml, ./shared.yaml]\n',
+      ),
+      'b.yaml': `namespace: b
+name: Facturation
+description: Invoices and payments.
+x-team-sla: gold
+domains: { d: {} }
+`,
+      'c.yaml': 'namespace: c\nlanguage: de\ndomains: { f: {} }\n',
+      'shared.yaml': 'name: Commun\nrevision: r7\n',
+    });
+    expect(split.diagnostics).toEqual([]);
+    expect(split.normalized?.['language']).toBe('fr');
+    expect(split.normalized?.['nestedModels']).toEqual([
+      {
+        namespace: 'b',
+        name: 'Facturation',
+        language: 'fr',
+        description: 'Invoices and payments.',
+        'x-team-sla': 'gold',
+      },
+      { name: 'Commun', language: 'fr', revision: 'r7' },
+    ]);
+    const single = await check({
+      'oecm.yaml': model(`name: Plateforme
+language: fr
+models:
+  - { name: Commun, revision: r7 }
+  - { namespace: c, language: de, domains: { f: {} } }
+  - namespace: b
+    name: Facturation
+    description: Invoices and payments.
+    x-team-sla: gold
+    domains: { d: {} }
+`),
+    });
+    expect(canonicalize(single.normalized)).toBe(canonicalize(split.normalized));
+  });
+});
+
 describe('former identifiers', () => {
   it('resolves references to former identifiers, with a warning', async () => {
     const result = await check({

@@ -422,6 +422,12 @@
     }
   },
   "name": "Example platform",
+  "nestedModels": [
+    {
+      "name": "Orders service",
+      "namespace": "orders"
+    }
+  ],
   "oecm": "0.1",
   "operations": {
     "orders/get-order": {
