@@ -163,6 +163,128 @@
       "name": "Staging"
     }
   },
+  "flows": {
+    "orders/ordering-flow": {
+      "domain": "orders/ordering",
+      "name": "Place order",
+      "owner": "orders/team",
+      "phases": [
+        {
+          "id": "ordering",
+          "name": "Ordering",
+          "start": "submit"
+        },
+        {
+          "id": "payment",
+          "name": "Payment",
+          "start": "charge"
+        }
+      ],
+      "startedBy": [
+        "customer"
+      ],
+      "steps": [
+        {
+          "description": "The customer sends the order to the orders API.",
+          "id": "submit",
+          "interaction": "orders/customer-places-orders",
+          "kind": "interaction"
+        },
+        {
+          "description": "The orders API checks the order.",
+          "kind": "action",
+          "performer": "orders/order-validation"
+        },
+        {
+          "branches": [
+            {
+              "condition": "The order is valid",
+              "default": true
+            },
+            {
+              "condition": "The order is not valid",
+              "steps": [
+                {
+                  "description": "The orders API tells the customer what is wrong.",
+                  "interaction": "orders/customer-places-orders",
+                  "kind": "interaction",
+                  "leg": "response"
+                },
+                {
+                  "kind": "end",
+                  "outcome": "cancelled"
+                }
+              ]
+            }
+          ],
+          "kind": "choice"
+        },
+        {
+          "description": "The orders API stores the order.",
+          "interaction": "orders/orders-api-stores-orders",
+          "kind": "interaction"
+        },
+        {
+          "description": "The orders API asks the payment provider to charge the card.",
+          "id": "charge",
+          "interaction": "orders/orders-api-charges-payments",
+          "kind": "interaction",
+          "onFailure": {
+            "description": "The card cannot be charged.",
+            "steps": [
+              {
+                "description": "The orders API tells the customer that the payment failed.",
+                "interaction": "orders/customer-places-orders",
+                "kind": "interaction",
+                "leg": "response"
+              },
+              {
+                "kind": "end",
+                "outcome": "failure"
+              }
+            ]
+          },
+          "retry": {
+            "backoff": "exponential from 1 second",
+            "maxAttempts": 3
+          }
+        },
+        {
+          "branches": [
+            {
+              "name": "Answer",
+              "steps": [
+                {
+                  "description": "The orders API confirms the order to the customer.",
+                  "interaction": "orders/customer-places-orders",
+                  "kind": "interaction",
+                  "leg": "response"
+                }
+              ]
+            },
+            {
+              "name": "Announce",
+              "steps": [
+                {
+                  "asyncBoundary": true,
+                  "description": "The orders API publishes that the order was placed.",
+                  "kind": "action",
+                  "performer": "orders/orders-api"
+                }
+              ]
+            }
+          ],
+          "kind": "parallel"
+        },
+        {
+          "kind": "end",
+          "outcome": "success"
+        }
+      ],
+      "summary": "A customer orders and pays.",
+      "trigger": "A customer submits the basket in the shop."
+    }
+  },
   "groups": {
     "orders/team": {
       "email": "orders@example.com",

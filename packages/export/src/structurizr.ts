@@ -109,6 +109,8 @@ class StructurizrWriter {
   readonly #nodes = new Map<string, string | undefined>();
   /** Whether groups nest, which makes "/" in their names separate them. */
   #nested = false;
+  /** The interactions and relationships between whose ends the DSL has a relationship. */
+  readonly #connected = new Set<string>();
 
   constructor(view: View) {
     this.#view = view;
@@ -517,9 +519,11 @@ class StructurizrWriter {
         const message =
           'Structurizr allows one relationship with the same description between two elements';
         view.report('export-left-out', message, id);
+        this.#connected.add(id); // the other one connects the same elements
         continue;
       }
       seen.add(key);
+      this.#connected.add(id);
       this.#relationship(id, source, target, entity);
     }
   }
@@ -688,6 +692,130 @@ class StructurizrWriter {
 
   // Views
 
+  /**
+   * A dynamic view of a flow. Its scope is the one software system whose containers or components
+   * the flow names, with the elements of that system as containers and the others as software
+   * systems; else every element as a software system, in an unscoped view.
+   */
+  #dynamic(id: string, flow: Json): void {
+    const view = this.#view;
+    const steps = this.#flowSteps(flow['steps'], new Set([id]));
+    const ends = flatten(steps).flatMap((step) => [step.source, step.target]);
+    const inner = new Set(
+      ends
+        .filter((end) => {
+          const keyword = this.#elements.get(end)?.keyword;
+          return keyword === 'container' || keyword === 'component';
+        })
+        .map((end) => this.#systemOf(end)),
+    );
+    const [only] = inner;
+    const scope = inner.size === 1 && !ends.includes(String(only)) ? only : undefined;
+    const lift = (end: string): string => {
+      const element = this.#elements.get(end);
+      if (element === undefined || element.keyword === 'person') return end;
+      const system = this.#systemOf(end);
+      if (system !== scope) return system;
+      return element.keyword === 'component' ? String(element.parent) : end;
+    };
+    const out = this.#out;
+    const write = (items: FlowItem[]): boolean => {
+      let written = false;
+      for (const item of items) {
+        if ('branches' in item) {
+          const branches = item.branches.filter((branch) => flatten(branch).some(isWritten));
+          if (branches.length === 1) written = write(branches[0]!) || written;
+          if (branches.length < 2) continue;
+          out.open();
+          for (const branch of branches) {
+            out.open();
+            write(branch);
+            out.close();
+          }
+          out.close();
+          written = true;
+        } else if (isWritten(item)) {
+          out.line(
+            this.#identifier(lift(item.source)),
+            '->',
+            this.#identifier(lift(item.target)),
+            quote(item.description),
+          );
+          written = true;
+        }
+      }
+      return written;
+    };
+    const isWritten = (step: FlowLine): boolean => lift(step.source) !== lift(step.target);
+    if (!flatten(steps).some(isWritten)) {
+      const message =
+        'a Structurizr dynamic view needs interactions between elements: the flow has none, so it has no view';
+      view.report('export-left-out', message, id, 'steps');
+      return;
+    }
+    const identifier = this.#identifier(id);
+    const description = text(flow['name']) ?? identifier;
+    out.open(
+      'dynamic',
+      scope === undefined ? '*' : this.#identifier(scope),
+      quote(identifier),
+      quote(description),
+    );
+    write(steps);
+    out.line('autoLayout');
+    out.close();
+  }
+
+  /**
+   * The interaction steps between elements that the DSL relates, in the order they are written:
+   * the branches of choices, failure paths and the steps of subflows in line, each subflow once on
+   * a path; parallel branches as branches. A response goes from the target to the source.
+   */
+  #flowSteps(steps: unknown, flows: ReadonlySet<string>): FlowItem[] {
+    const view = this.#view;
+    const items: FlowItem[] = [];
+    for (const step of list(steps)) {
+      const kind = text(step['kind']);
+      const interaction = text(step['interaction']);
+      if (kind === 'interaction' && interaction !== undefined && this.#connected.has(interaction)) {
+        const entity = view.get(interaction) ?? {};
+        const source = this.#endOf(String(entity['source']));
+        const target = this.#endOf(String(entity['target']));
+        const response = step['leg'] === 'response';
+        if (this.#elements.has(source) && this.#elements.has(target)) {
+          items.push({
+            source: response ? target : source,
+            target: response ? source : target,
+            description: text(step['description']) ?? this.#relationshipDescription(entity),
+          });
+        }
+      }
+      const branches = list(step['branches']).map((branch) =>
+        this.#flowSteps(branch['steps'], flows),
+      );
+      if (kind === 'parallel') items.push({ branches });
+      else items.push(...branches.flat());
+      for (const path of [step['onFailure'], step['onTimeout']]) {
+        items.push(...this.#flowSteps(record(path)?.['steps'], flows));
+      }
+      const flow = text(step['flow']);
+      if (kind === 'subflow' && flow !== undefined && !flows.has(flow)) {
+        items.push(...this.#flowSteps(view.get(flow)?.['steps'], new Set([...flows, flow])));
+      }
+    }
+    return items;
+  }
+
+  /** The software system of an element; a person has none, and stays itself. */
+  #systemOf(id: string): string {
+    let current = id;
+    for (let element = this.#elements.get(current); element?.parent !== undefined;) {
+      current = element.parent;
+      element = this.#elements.get(current);
+    }
+    return current;
+  }
+
   /** Generated views: the landscape, a context and container view per system, a component view
    * per container with components, and a deployment view per environment. */
   #views(): void {
@@ -721,6 +849,7 @@ class StructurizrWriter {
       const identifier = this.#identifier(id);
       autoLayout('deployment', '*', identifier, quote(`${identifier}-deployment`));
     }
+    for (const [id, flow] of view.all('flows')) this.#dynamic(id, flow);
     out.open('styles');
     for (const [tag, shape] of [
       ['Person', 'person'],
@@ -735,4 +864,17 @@ class StructurizrWriter {
     out.close();
     out.close();
   }
+}
+
+/** A line of a dynamic view, or parallel branches. */
+interface FlowLine {
+  source: string;
+  target: string;
+  description: string;
+}
+type FlowItem = FlowLine | { branches: FlowItem[][] };
+
+/** The lines of flow items, parallel branches included. */
+function flatten(items: readonly FlowItem[]): FlowLine[] {
+  return items.flatMap((item) => ('branches' in item ? item.branches.flatMap(flatten) : [item]));
 }

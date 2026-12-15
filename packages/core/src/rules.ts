@@ -2,6 +2,7 @@
 // something, and the ends of relationship types that modules define. spec/modules has the rules.
 
 import { checkContracts } from './contracts.ts';
+import { checkFlows } from './flows.ts';
 import { checkGlossary } from './glossary.ts';
 import { checkKnowledge } from './knowledge.ts';
 import type { DiagnosticCode } from './diagnostics.ts';
@@ -60,6 +61,7 @@ export function checkRules(context: RuleContext): void {
   checkContracts(context);
   checkKnowledge(context);
   checkGlossary(context);
+  checkFlows(context);
 }
 
 /** The places in documents that are named one way only. */

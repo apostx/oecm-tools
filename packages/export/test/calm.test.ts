@@ -282,6 +282,77 @@ describe('CALM exporter', () => {
     });
   });
 
+  it('writes flows with a transition for each interaction step', async () => {
+    const model = await modelOf(`${bank}flows:
+  pay:
+    name: Pay
+    trigger: A clerk books a payment.
+    links:
+      - { url: 'https://docs.example.com/req/pay', type: requirement }
+      - { url: 'https://docs.example.com/pay', title: Notes }
+    formats: { calm: { controls: { four-eyes: { description: Two clerks approve, requirements: [] } } } }
+    steps:
+      - { kind: interaction, interaction: clerk-uses-web }
+      - kind: parallel
+        branches:
+          - { steps: [{ kind: interaction, interaction: web-calls-ledger, leg: response }] }
+          - { steps: [{ kind: subflow, flow: notify }] }
+      - kind: wait
+        timeout: 1 day
+        onTimeout: { steps: [{ kind: interaction, interaction: core-notifies-clerk, description: Reminds. }] }
+  notify:
+    summary: Tells the clerk.
+    steps:
+      - { kind: interaction, interaction: core-notifies-clerk }
+  think: { name: Think, steps: [{ kind: action, performer: clerk }] }
+`);
+    const result = calm.export(model);
+    expect(messages(result)).toEqual([
+      'export-left-out: CALM places deployments in nodes: set "resources" or "environment"',
+      'export-left-out: a CALM flow needs transitions: the flow has no interaction steps, so it is left out',
+    ]);
+    const architecture = architectureOf(result.files[0]!.content);
+    expect(check(architecture)).toEqual([]);
+    const flows = architecture['flows'] as Json[];
+    expect(flows.map((flow) => flow['unique-id'])).toEqual(['notify', 'pay']);
+    const [notify, pay] = flows as [Json, Json];
+    expect(pay['description']).toBe('Pay');
+    expect(pay['requirement-url']).toBe('https://docs.example.com/req/pay');
+    expect(pay['controls']).toEqual({
+      'four-eyes': { description: 'Two clerks approve', requirements: [] },
+    });
+    expect(pay['metadata']['links']).toEqual([
+      { url: 'https://docs.example.com/pay', title: 'Notes' },
+    ]);
+    expect(pay['metadata']['trigger']).toBe('A clerk books a payment.');
+    expect(pay['metadata']['steps']).toHaveLength(3);
+    expect(pay['transitions']).toEqual([
+      {
+        'relationship-unique-id': 'clerk-uses-web',
+        'sequence-number': 1,
+        description: 'clerk-uses-web',
+      },
+      {
+        'relationship-unique-id': 'web-calls-ledger',
+        'sequence-number': 2,
+        description: 'Books payments',
+        direction: 'destination-to-source',
+      },
+      {
+        'relationship-unique-id': 'core-notifies-clerk',
+        'sequence-number': 3,
+        description: 'core-notifies-clerk',
+      },
+      {
+        'relationship-unique-id': 'core-notifies-clerk',
+        'sequence-number': 4,
+        description: 'Reminds.',
+      },
+    ]);
+    expect(notify['description']).toBe('Tells the clerk.');
+    expect(notify['transitions']).toHaveLength(1);
+  });
+
   it('reports what CALM needs and what it has no place for', async () => {
     const model = await modelOf(`formats: { calm: { nodeType: system } }
 domains: { sales: { formats: { calm: { metadata: { a: 1 } } } } }

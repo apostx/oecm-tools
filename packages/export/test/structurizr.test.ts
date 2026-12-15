@@ -18,6 +18,43 @@ async function loadConstructs(): Promise<ModelResult> {
   return result;
 }
 
+/** Flows over elements at every level, for dynamic views. */
+const flows = `actors: { user: { name: User } }
+systems: { shop: { name: Shop }, pay: { name: Pay } }
+components:
+  web: { name: Web, system: shop }
+  ctl: { name: Controller, parent: web }
+  db: { name: DB, system: shop }
+interactions:
+  user-orders: { name: Orders, source: user, target: web }
+  ctl-stores: { name: Stores, source: ctl, target: db }
+  web-charges: { name: Charges, source: web, target: pay }
+  user-pays: { name: Pays, source: user, target: pay }
+  web-checks: { name: Checks, source: web, target: ctl }
+flows:
+  order:
+    name: Order
+    steps:
+      - { kind: interaction, interaction: user-orders, description: Sends the order. }
+      - { kind: interaction, interaction: ctl-stores }
+      - kind: parallel
+        branches:
+          - { steps: [{ kind: interaction, interaction: web-charges }] }
+          - { steps: [{ kind: interaction, interaction: user-orders, leg: response, description: Confirms. }] }
+          - { steps: [{ kind: action, performer: web }] }
+      - kind: choice
+        branches:
+          - { condition: Paid, steps: [{ kind: subflow, flow: settle }] }
+  settle:
+    name: Settle
+    steps:
+      - kind: parallel
+        branches:
+          - { steps: [{ kind: interaction, interaction: user-pays }] }
+          - { steps: [{ kind: interaction, interaction: web-charges }] }
+  inside: { steps: [{ kind: interaction, interaction: web-checks }] }
+`;
+
 function dsl(result: ExportResult): string {
   expect(result.files.map((file) => file.path)).toEqual(['workspace.dsl']);
   return result.files[0]!.content;
@@ -96,6 +133,49 @@ systems:
       'export-invalid-name: the domain name "A/B" cannot be a Structurizr group name, as "/" separates nested groups',
       'export-left-out: the tag "x,y" cannot be a Structurizr tag, as "," separates tags; it is left out',
     ]);
+  });
+
+  it('writes a dynamic view for each flow', async () => {
+    const result = structurizr.export(await modelOf(flows));
+    expect(messages(result)).toEqual([
+      'export-left-out: Structurizr has no relationships between an element and an element inside it',
+      'export-left-out: a Structurizr dynamic view needs interactions between elements: the flow has none, so it has no view',
+    ]);
+    const content = dsl(result);
+    expect(content).toContain(`        dynamic shop "order" "Order" {
+            user -> web "Sends the order."
+            web -> db "Stores"
+            {
+                {
+                    web -> pay "Charges"
+                }
+                {
+                    web -> user "Confirms."
+                }
+            }
+            {
+                {
+                    user -> pay "Pays"
+                }
+                {
+                    web -> pay "Charges"
+                }
+            }
+            autoLayout
+        }
+        dynamic shop "settle" "Settle" {
+            {
+                {
+                    user -> pay "Pays"
+                }
+                {
+                    web -> pay "Charges"
+                }
+            }
+            autoLayout
+        }
+        styles {
+`);
   });
 
   it('writes groups without a separator when domains do not nest', async () => {
@@ -270,6 +350,29 @@ describe.skipIf(classpath === undefined)('Structurizr export, read by the offici
     expect(instances.map((instance) => instance['healthChecks'])).toEqual([
       [{ name: 'Health', url: 'https://ledger.example.com/health', interval: 30, timeout: 5000 }],
       [{ name: 'Ping', url: 'https://cards.example.com/ping', interval: 60, timeout: 2000 }],
+    ]);
+  });
+
+  it('writes dynamic views that the parser reads', async () => {
+    const workspace = parse(dsl(structurizr.export(await modelOf(flows))));
+    const views = workspace['views']['dynamicViews'] as Json[];
+    expect(views.map((view) => view['key'])).toEqual(['order', 'settle']);
+    const [order] = views as [Json];
+    expect(
+      (order['relationships'] as Json[])
+        .map((relationship) => [
+          relationship['order'],
+          relationship['description'],
+          relationship['response'] ?? false,
+        ])
+        .sort(([a, x], [b, y]) => Number(a) - Number(b) || String(x).localeCompare(String(y))),
+    ).toEqual([
+      ['1', 'Sends the order.', false],
+      ['2', 'Stores', false],
+      ['3', 'Charges', false],
+      ['3', 'Confirms.', true],
+      ['4', 'Charges', false],
+      ['4', 'Pays', false],
     ]);
   });
 });

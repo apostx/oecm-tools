@@ -127,6 +127,15 @@ workspace "Example platform" "The platform of Example Corp.\n\nIt covers payment
             include *
             autoLayout
         }
+        dynamic shop "orders__ordering-flow" "Place order" {
+            customer -> orders__orders-api "The customer sends the order to the orders API."
+            orders__orders-api -> customer "The orders API tells the customer what is wrong."
+            orders__orders-api -> orders__orders-db "The orders API stores the order."
+            orders__orders-api -> payment-provider "The orders API asks the payment provider to charge the card."
+            orders__orders-api -> customer "The orders API tells the customer that the payment failed."
+            orders__orders-api -> customer "The orders API confirms the order to the customer."
+            autoLayout
+        }
         styles {
             element "Person" {
                 shape person

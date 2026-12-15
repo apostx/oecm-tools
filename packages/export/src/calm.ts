@@ -47,6 +47,7 @@ const BLOCK_MEMBERS: Record<string, readonly string[]> = {
   relationship: ['controls', 'metadata'],
   interface: ['definitionUrl', 'config', 'metadata'],
   model: ['controls', 'metadata'],
+  flow: ['controls', 'metadata'],
 };
 
 function role(type: string | undefined): string | undefined {
@@ -55,6 +56,7 @@ function role(type: string | undefined): string | undefined {
   if (type === 'interaction' || type === 'relationship' || type === 'deployment') {
     return 'relationship';
   }
+  if (type === 'flow') return 'flow';
   return type === 'interface' ? 'interface' : undefined;
 }
 
@@ -96,6 +98,11 @@ class CalmWriter {
     for (const [id, deployment] of view.all('deployments')) {
       relationships.push(...this.#deployment(id, deployment));
     }
+    const flows: Json[] = [];
+    for (const [id, flow] of view.all('flows')) {
+      const written = this.#flow(id, flow);
+      if (written) flows.push(written);
+    }
     const root = view.normalized;
     const block = view.block(undefined, 'calm');
     const links = list(root['links']);
@@ -115,6 +122,7 @@ class CalmWriter {
       relationships,
       metadata,
       controls: record(block['controls']),
+      flows: flows.length > 0 ? flows : undefined,
       adrs: adrs.length > 0 ? adrs : undefined,
     });
   }
@@ -233,6 +241,67 @@ class CalmWriter {
       metadata: metadataOf(entity, used, block),
       controls: record(block['controls']),
     });
+  }
+
+  /** A flow, with a transition for each interaction step; the steps stay in the metadata. */
+  #flow(id: string, entity: Json): Json | undefined {
+    const view = this.#view;
+    const transitions: Json[] = [];
+    this.#transitions(entity['steps'], transitions, new Set([id]));
+    if (transitions.length === 0) {
+      const message =
+        'a CALM flow needs transitions: the flow has no interaction steps, so it is left out';
+      view.report('export-left-out', message, id, 'steps');
+      return undefined;
+    }
+    const block = view.block(id, 'calm');
+    const used = new Set(['name', 'formats']);
+    const links = list(entity['links']);
+    const requirement = links.find((link) => link['type'] === 'requirement');
+    const others = links.filter((link) => link !== requirement);
+    const rest = { ...entity, links: others.length > 0 ? others : undefined };
+    return compact({
+      'unique-id': id,
+      name: text(entity['name']) ?? splitId(id).localId,
+      description: describe(entity, used, false) ?? text(entity['name']) ?? splitId(id).localId,
+      'requirement-url': requirement === undefined ? undefined : text(requirement['url']),
+      transitions,
+      controls: record(block['controls']),
+      metadata: metadataOf(rest, used, block),
+    });
+  }
+
+  /**
+   * The interaction steps, depth first in the order they are written: branches, failure paths and
+   * the steps of subflows included, each subflow once on a path.
+   */
+  #transitions(steps: unknown, out: Json[], flows: ReadonlySet<string>): void {
+    for (const step of list(steps)) {
+      const kind = text(step['kind']);
+      if (kind === 'interaction') {
+        const interaction = String(step['interaction']);
+        const entity = this.#view.get(interaction) ?? {};
+        out.push(
+          compact({
+            'relationship-unique-id': interaction,
+            'sequence-number': out.length + 1,
+            description:
+              text(step['description']) ??
+              describe(entity, new Set(), true) ??
+              splitId(interaction).localId,
+            direction: step['leg'] === 'response' ? 'destination-to-source' : undefined,
+          }),
+        );
+      }
+      for (const branch of list(step['branches'])) this.#transitions(branch['steps'], out, flows);
+      for (const path of [step['onFailure'], step['onTimeout']]) {
+        this.#transitions(record(path)?.['steps'], out, flows);
+      }
+      const flow = text(step['flow']);
+      if (kind === 'subflow' && flow !== undefined && !flows.has(flow)) {
+        this.#transitions(this.#view.get(flow)?.['steps'], out, new Set([...flows, flow]));
+      }
+    }
   }
 
   /**

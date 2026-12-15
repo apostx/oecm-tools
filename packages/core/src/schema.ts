@@ -29,6 +29,7 @@ const SCHEMA_FILES = [
   'modules/knowledge.schema.json',
   'modules/glossary.schema.json',
   'modules/documents.schema.json',
+  'modules/flows.schema.json',
   'model.schema.json',
 ];
 

@@ -49,7 +49,7 @@ afterEach(async () => {
 describe('oecm validate', () => {
   it('reports a valid model', async () => {
     expect(await oecm('validate', example)).toBe(EXIT_OK);
-    expect(out).toMatch(/oecm\.yaml: valid, 46 entities in 12 documents\n$/);
+    expect(out).toMatch(/oecm\.yaml: valid, 47 entities in 12 documents\n$/);
   });
 
   it('reports problems as file:line:column and fails', async () => {
@@ -86,7 +86,7 @@ describe('oecm validate', () => {
     expect(await oecm('validate', orders)).toBe(EXIT_INVALID);
     out = '';
     expect(await oecm('validate', '--partial', orders)).toBe(EXIT_OK);
-    expect(out).toMatch(/valid, 12 warnings\n$/);
+    expect(out).toMatch(/valid, 13 warnings\n$/);
   });
 
   it('writes JSON', async () => {

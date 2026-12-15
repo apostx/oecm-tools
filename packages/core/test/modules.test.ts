@@ -1047,3 +1047,86 @@ terms:
     ]);
   });
 });
+
+describe('the flows module', () => {
+  const architecture = `actors: { shopper: { name: Shopper } }
+components:
+  api: { name: API }
+  db: { name: Database }
+interactions:
+  shopper-calls-api: { source: shopper, target: api }
+  api-uses-db: { source: api, target: db }
+messages: { paid: { payload: { scalar: string } } }
+environments: { prod: { name: Production } }
+`;
+
+  it('accepts flows with every kind of step', async () => {
+    const result = await check({
+      'oecm.yaml': model(`${architecture}domains: { shop: { name: Shop } }
+flows:
+  pay: { name: Pay, steps: [{ kind: action, performer: api }] }
+  buy:
+    name: Buy
+    domain: shop
+    trigger: A shopper submits the basket.
+    startedBy: [shopper]
+    phases:
+      - { id: ordering, name: Ordering, start: submit }
+      - { id: paying, name: Paying, start: pay-it }
+    steps:
+      - { kind: interaction, id: submit, interaction: shopper-calls-api, description: The shopper orders. }
+      - kind: choice
+        inclusive: false
+        branches:
+          - { condition: Valid, default: true }
+          - { condition: Not valid, steps: [{ kind: end, outcome: cancelled }] }
+      - kind: parallel
+        branches:
+          - { name: Store, steps: [{ kind: interaction, interaction: api-uses-db, asyncBoundary: true }] }
+          - { steps: [{ kind: action, performer: api, x-note: logs }] }
+      - kind: interaction
+        interaction: api-uses-db
+        retry: { maxAttempts: 3, backoff: exponential, description: Then gives up. }
+        onFailure: { description: The database is down., steps: [{ kind: end, outcome: failure }] }
+      - { kind: subflow, id: pay-it, flow: pay }
+      - kind: wait
+        message: paid
+        timeout: 15 minutes
+        onTimeout: { steps: [{ kind: end, outcome: cancelled }] }
+      - { kind: interaction, interaction: shopper-calls-api, leg: response, environments: [prod], properties: { cached: true } }
+      - { kind: end, outcome: success }
+`),
+    });
+    expect(messages(result)).toEqual([]);
+  });
+
+  it('reports members of other kinds, repeated ids, misplaced ends, phases and defaults', async () => {
+    const result = await check({
+      'oecm.yaml': model(`${architecture}flows:
+  buy:
+    phases:
+      - { id: p, name: P, start: b }
+      - { id: p, name: Q, start: a }
+      - { id: r, name: R, start: nowhere }
+    steps:
+      - { kind: wait, id: a, interaction: shopper-calls-api }
+      - kind: choice
+        id: b
+        branches:
+          - { condition: One, default: true, steps: [{ kind: end, id: a, outcome: success }, { kind: action, performer: api }] }
+          - { condition: Two, default: true }
+      - { kind: subflow, flow: buy }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'duplicate-name: another phase of the flow has the id "p"',
+      'invalid-value: phases start in the order of the steps: this one starts before the phase before it, or with the same step',
+      'unknown-name: the flow has no step "nowhere"',
+      'unknown-member: "interaction" is not a member of a wait step',
+      'duplicate-name: another step of the flow has the id "a"',
+      'invalid-value: the flow ends at the step before; no step follows it',
+      'invalid-value: a choice has one default branch at most',
+      'containment-cycle: "buy" ends up inside itself: "buy" → "buy"',
+    ]);
+  });
+});

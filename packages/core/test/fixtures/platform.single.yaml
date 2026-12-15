@@ -300,6 +300,66 @@ models:
         locations: [{ name: logs-app-production, environments: [/production] }]
         links:
           - { url: https://logs.example.com/app/orders-api, title: Log search }
+    flows:
+      ordering-flow:
+        name: Place order
+        summary: A customer orders and pays.
+        domain: ordering
+        owner: team
+        trigger: A customer submits the basket in the shop.
+        startedBy: [/customer]
+        phases:
+          - { id: ordering, name: Ordering, start: submit }
+          - { id: payment, name: Payment, start: charge }
+        steps:
+          - kind: interaction
+            id: submit
+            interaction: customer-places-orders
+            description: The customer sends the order to the orders API.
+          - kind: action
+            performer: order-validation
+            description: The orders API checks the order.
+          - kind: choice
+            branches:
+              - { condition: The order is valid, default: true }
+              - condition: The order is not valid
+                steps:
+                  - kind: interaction
+                    interaction: customer-places-orders
+                    leg: response
+                    description: The orders API tells the customer what is wrong.
+                  - { kind: end, outcome: cancelled }
+          - kind: interaction
+            interaction: orders-api-stores-orders
+            description: The orders API stores the order.
+          - kind: interaction
+            id: charge
+            interaction: orders-api-charges-payments
+            description: The orders API asks the payment provider to charge the card.
+            retry: { maxAttempts: 3, backoff: exponential from 1 second }
+            onFailure:
+              description: The card cannot be charged.
+              steps:
+                - kind: interaction
+                  interaction: customer-places-orders
+                  leg: response
+                  description: The orders API tells the customer that the payment failed.
+                - { kind: end, outcome: failure }
+          - kind: parallel
+            branches:
+              - name: Answer
+                steps:
+                  - kind: interaction
+                    interaction: customer-places-orders
+                    leg: response
+                    description: The orders API confirms the order to the customer.
+              - name: Announce
+                steps:
+                  - kind: action
+                    performer: orders-api
+                    asyncBoundary: true
+                    description: The orders API publishes that the order was placed.
+          - { kind: end, outcome: success }
 groups:
   platform:
     name: Platform group
