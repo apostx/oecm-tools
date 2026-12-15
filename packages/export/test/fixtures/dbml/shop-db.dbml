@@ -116,6 +116,7 @@ Ref: invoices.(order_id, line) > shop."order lines".(order_id, line)
 Ref: invoices.label_id ?<>? "note".label [delete: set default]
 Ref lines_order_fk: shop."order lines".order_id > shop.orders.id [delete: cascade, update: no action, note: 'The order of the line.', enforced: true, owner_team: 'data']
 Ref parent: shop."stock-items".parent_id ?> shop."stock-items".id [inactive]
+Ref: shop."stock-items".warehouse < shop."stock-items".sku [inactive]
 
 TableGroup Sales [note: 'What customers buy: "orders" and their lines.', kind: 'subdomain', owner: 'data-team', sla_hours: 24, tags: 'core'] {
   invoices

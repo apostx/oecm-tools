@@ -170,6 +170,7 @@ tables:
       - { columns: [sku, warehouse], name: stock_items_sku_key, description: One row for each item and warehouse. }
     relations:
       - { name: parent, columns: [parent_id], table: stock-items, optional: source, enforced: false }
+      - { columns: [warehouse], table: stock-items, targetColumns: [sku], cardinality: one-to-many, enforced: false }
   daily-sales:
     store: shop-db
     schema: shop

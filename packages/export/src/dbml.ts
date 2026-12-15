@@ -427,6 +427,9 @@ class DbmlWriter {
           case 'many-to-many':
             line = `${source} ${left}<>${right} ${destination}`;
             break;
+          case 'one-to-many':
+            line = `${source} ${left}<${right} ${destination}`;
+            break;
           default:
             line = `${source} ${left}>${right} ${destination}`;
         }

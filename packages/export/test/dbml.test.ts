@@ -361,6 +361,8 @@ describe('DBML export', () => {
       'order lines.order_id * / orders.id 1',
       // many-to-one, optional source
       'stock-items.parent_id 0..* / stock-items.id 1',
+      // one-to-many
+      'stock-items.warehouse 1 / stock-items.sku *',
     ]);
   });
 

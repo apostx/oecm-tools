@@ -184,18 +184,18 @@ domains: { a: { citations: [{ source: wiki, basis: documented }] } }
 });
 
 describe('citations and coverage', () => {
-  it('needs a source or a basis in each citation, and a level of coverage', async () => {
+  it('needs a source or a basis in each citation, and a known level of coverage', async () => {
     const result = await check({
       'oecm.yaml': model(`domains:
   a:
     citations: [{ note: Somewhere }]
-    coverage: { note: Little is known. }
+    coverage: { level: complete }
   b:
     citations: [{ basis: asserted }]
     coverage: { level: partial, note: Known from its callers. }
 `),
     });
-    expect(where(result)).toEqual(['oecm.yaml:4:17 invalid-value', 'oecm.yaml:5:5 missing-member']);
+    expect(where(result)).toEqual(['oecm.yaml:4:17 invalid-value', 'oecm.yaml:5:24 invalid-value']);
   });
 
   it('keeps coverage out of alternatives, as knowledge about the entity', async () => {
