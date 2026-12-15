@@ -1,5 +1,6 @@
 import { join } from 'node:path';
 import { AvroSchemaParser } from '@asyncapi/avro-schema-parser';
+import { ProtoBuffSchemaParser } from '@asyncapi/protobuf-schema-parser';
 import { Parser } from '@asyncapi/parser';
 import { Ajv } from 'ajv';
 import { camelCase, loadModel, pascalCase, type ModelResult } from '@oecm/core';
@@ -960,6 +961,91 @@ operations:
     ).toEqual([]);
     const payload = parsed.document?.messages().get('ItemAdded')?.payload();
     expect(Object.keys(payload?.properties() ?? {})).toEqual(['sku', 'added', 'kind']);
+  });
+
+  it('writes the payloads of Protocol Buffers messages as Protocol Buffers sources', async () => {
+    const model = await modelOf(`components: { shop: {} }
+interfaces:
+  events:
+    provider: shop
+    protocol: kafka
+    version: v1
+    formats: { asyncapi: { defaultContentType: application/x-protobuf } }
+types:
+  order:
+    package: acme.shop.v1
+    description: An order.
+    fields:
+      - { name: id, scalar: string, required: true }
+      - { name: placed, scalar: date-time, required: true }
+      - { name: lines, list: { type: line } }
+      - { name: status, type: status }
+  line: { package: acme.shop.v1, fields: [{ name: sku, scalar: string, required: true }] }
+  status: { package: acme.shop.v1, enum: [{ name: open }, { name: closed }] }
+  money: { package: acme.common.v1, fields: [{ name: cents, scalar: int64, required: true }] }
+  refund: { package: acme.shop.v1, fields: [{ name: amount, type: money, required: true }] }
+messages:
+  order-placed: { payload: { type: order } }
+  order-refunded: { payload: { type: refund } }
+  pinged: { payload: { fields: [{ name: at, scalar: date-time, required: true }] } }
+channels: { orders: { address: orders, messages: [order-placed, order-refunded, pinged] } }
+operations:
+  publish-orders: { interface: events, action: send, channel: orders }
+`);
+    const result = asyncapi.export(model);
+    // A payload that uses a type of another package cannot be one file without imports.
+    expect(messages(result)).toEqual([
+      'export-changed: the payload of a Protocol Buffers message is written as an AsyncAPI schema, because its message acme.shop.v1.Refund uses acme.common.v1.Money, of another package, and the Protocol Buffers schemas of AsyncAPI are one file without imports',
+    ]);
+    const document = documents(result).get('events.asyncapi.yaml')!;
+    const placed = document['components']['messages']['OrderPlaced']['payload'];
+    expect(placed['schemaFormat']).toBe('application/vnd.google.protobuf;version=3');
+    expect(placed['schema']).toBe(`syntax = "proto3";
+
+package acme.shop.v1;
+
+import "google/protobuf/timestamp.proto";
+
+message Line {
+  string sku = 1;
+}
+
+// An order.
+// @RootNode
+message Order {
+  string id = 1;
+  google.protobuf.Timestamp placed = 2;
+  repeated Line lines = 3;
+  optional Status status = 4;
+}
+
+enum Status {
+  open = 0;
+  closed = 1;
+}
+`);
+    // The message that the exporter makes for a payload of fields is the root.
+    expect(document['components']['messages']['Pinged']['payload']['schema']).toBe(
+      'syntax = "proto3";\n\nimport "google/protobuf/timestamp.proto";\n\n// @RootNode\nmessage Pinged {\n  google.protobuf.Timestamp at = 1;\n}\n',
+    );
+    expect(document['components']['messages']['OrderRefunded']['payload']).toEqual({
+      $ref: '#/components/schemas/Refund',
+    });
+    // Types that only Protocol Buffers payloads use are not AsyncAPI schemas of the document.
+    expect(Object.keys(document['components']['schemas'])).toEqual(['Money', 'Refund']);
+    const parser = new Parser();
+    parser.registerSchemaParser(ProtoBuffSchemaParser());
+    const parsed = await parser.parse(result.files[0]!.content);
+    expect(
+      parsed.diagnostics
+        .filter((diagnostic) => diagnostic.code !== 'asyncapi-latest-version')
+        .map((diagnostic) => diagnostic.message),
+    ).toEqual([]);
+    const payload = parsed.document?.messages().get('OrderPlaced')?.payload();
+    expect(payload?.title()).toBe('Order');
+    expect(Object.keys(payload?.properties() ?? {})).toEqual(['id', 'placed', 'lines', 'status']);
+    expect(payload?.properties()?.['status']?.enum()).toEqual(['open', 'closed']);
+    expect(parsed.document?.messages().get('Pinged')?.payload()?.title()).toBe('Pinged');
   });
 
   it('reports what AsyncAPI needs and the model lacks, and writes the rest', async () => {

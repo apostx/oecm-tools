@@ -16,6 +16,7 @@ import type { ExportFile, Exporter } from './index.ts';
 import {
   compare,
   record,
+  relatedDiagnostics,
   splitId,
   text,
   texts,
@@ -300,19 +301,7 @@ export function avroPayloads(
   const view = new View(result);
   view.checkBlocks(BLOCK, 'Avro', (type) => BLOCK_MEMBERS[type ?? ''] ?? []);
   const schemas = new AvroExport(view, messages).payloads();
-  const owners = new Map([...result.entities.values()].map((entity) => [entity.path, entity.id]));
-  // A diagnostic about an entity is kept for the related ones; one about a model, such as its
-  // namespace, is about the names of what was written.
-  const kept = view.diagnostics.filter((diagnostic) => {
-    if (diagnostic.path === undefined) return true;
-    const tokens = parsePointer(diagnostic.path);
-    for (let length = tokens.length; length > 0; length--) {
-      const owner = owners.get(formatPointer(tokens.slice(0, length)));
-      if (owner !== undefined) return related.has(owner);
-    }
-    return true;
-  });
-  return { schemas, diagnostics: uniqueDiagnostics(kept) };
+  return { schemas, diagnostics: relatedDiagnostics(result, view.diagnostics, related) };
 }
 
 /** The Avro block of an entity, a type expression or a field. */

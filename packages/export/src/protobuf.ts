@@ -2,12 +2,19 @@
 // interface with gRPC requests becomes a service; a message whose payload is not a message type
 // becomes a message too. spec/formats/protobuf.md has the coverage matrix.
 
-import { kindOf, pascalCase, type DiagnosticCode, type ModelResult } from '@oecm/core';
+import {
+  kindOf,
+  pascalCase,
+  type Diagnostic,
+  type DiagnosticCode,
+  type ModelResult,
+} from '@oecm/core';
 import type { ExportFile, Exporter } from './index.ts';
 import {
   compare,
   list,
   record,
+  relatedDiagnostics,
   splitId,
   text,
   texts,
@@ -464,6 +471,28 @@ export function protobufServices(result: ModelResult): {
   return { files, services: builder.services };
 }
 
+/** A payload as one self-contained Protocol Buffers file, or why it cannot be one. */
+export type PayloadSource = { source: string } | { reason: string };
+
+/**
+ * The payloads of some messages as Protocol Buffers sources that AsyncAPI documents can hold: each
+ * a file of the payload's message and the definitions it uses, which must be of its package or
+ * well-known, its message marked as the root. The diagnostics are those about related entities.
+ */
+export function protobufPayloads(
+  result: ModelResult,
+  messages: ReadonlySet<string>,
+  related: ReadonlySet<string>,
+): { sources: Map<string, PayloadSource>; diagnostics: Diagnostic[] } {
+  const view = new View(result);
+  view.checkBlocks(BLOCK, 'Protocol Buffers', (type) => BLOCK_MEMBERS[type ?? ''] ?? []);
+  const builder = new Builder(view);
+  builder.build();
+  const sources = new Map<string, PayloadSource>();
+  for (const id of messages) sources.set(id, builder.payloadSource(id));
+  return { sources, diagnostics: relatedDiagnostics(result, view.diagnostics, related) };
+}
+
 /** The protobuf block of an entity, a type expression, a field or an enum value. */
 function blockOf(value: Json | undefined): Json {
   return record(record(value?.['formats'])?.[BLOCK]) ?? {};
@@ -667,6 +696,8 @@ class Builder {
   readonly #namespaces = new Set<string>();
   /** Where definitions are until they are put in their files. */
   readonly #unplaced = newFile(undefined);
+  /** The message that the payload of each message of the model is, when it is one. */
+  readonly #payloads = new Map<string, Definition>();
 
   constructor(view: View) {
     this.#view = view;
@@ -1537,6 +1568,7 @@ class Builder {
       const payload = record(message['payload']);
       const place: Place = { id, tokens: ['payload'] };
       const ref = payload === undefined ? undefined : this.#payloadMessage(payload, place);
+      if (ref?.kind === 'definition') this.#payloads.set(id, ref.definition);
       if (payload === undefined || ref !== undefined) {
         const why =
           payload === undefined
@@ -1573,8 +1605,78 @@ class Builder {
         legacyJson: record(block['options'])?.['deprecated_legacy_json_field_conflicts'] === true,
       };
       file.nested.push(written);
+      this.#payloads.set(id, written);
       this.#fillWith(written, payload, place);
     }
+  }
+
+  /** After build: the payload of a message of the model as a self-contained file. */
+  payloadSource(id: string): PayloadSource {
+    const root = this.#payloads.get(id);
+    if (root === undefined) return { reason: 'its payload is not a message' };
+    if (root.scope.kind !== 'file') return { reason: `its message ${root.fullName} is nested` };
+    const file = root.scope;
+    const definitions = new Set<Definition>();
+    const imports = new Map<string, string | undefined>();
+    const custom = (options: readonly Option[]) =>
+      options.some((option) => !option.dropped && option.name.startsWith('('));
+    let reason: string | undefined;
+    const topLevel = (definition: Definition): Definition => {
+      let current: Definition = definition;
+      while (current.scope.kind !== 'file') current = current.scope;
+      return current;
+    };
+    const visit = (definition: Definition): void => {
+      if (reason !== undefined || definitions.has(definition)) return;
+      if (definition.scope !== file) {
+        reason = `its message ${root.fullName} uses ${definition.fullName}, of another package`;
+        return;
+      }
+      definitions.add(definition);
+      walk(definition);
+    };
+    const walk = (definition: Definition): void => {
+      if (custom(definition.options)) reason = `${definition.fullName} has custom options`;
+      if (definition.kind === 'enum') {
+        if (definition.values.some((value) => custom(value.options))) {
+          reason = `${definition.fullName} has custom options`;
+        }
+        return;
+      }
+      if (definition.extends.length > 0) reason = `${definition.fullName} extends messages`;
+      const fields = definition.members.flatMap((member) =>
+        member.kind === 'oneof' ? (custom(member.options) ? [] : member.fields) : [member],
+      );
+      if (definition.members.some((member) => member.kind === 'oneof' && custom(member.options))) {
+        reason = `${definition.fullName} has custom options`;
+      }
+      for (const field of fields) {
+        if (custom(field.options)) reason = `${definition.fullName} has custom options`;
+        const type = field.type;
+        if (type.kind === 'definition') visit(topLevel(type.definition));
+        else if (type.kind === 'external') {
+          const path = type.file ?? wellKnownFile(type.name);
+          if (path === undefined || !/^google\/(protobuf|type)\//.test(path)) {
+            reason = `its message ${root.fullName} uses ${type.name.replace(/^\./, '')}, which is not well known`;
+          } else imports.set(path, undefined);
+        }
+      }
+      for (const nested of definition.nested) walk(nested);
+    };
+    visit(root);
+    if (reason !== undefined) return { reason };
+    const payloadFile: File = {
+      ...file,
+      nested: [...definitions],
+      services: [],
+      extends: [],
+      options: file.options.filter((option) => !option.name.startsWith('(')),
+      imports,
+    };
+    const text = this.#render(payloadFile);
+    const at = text.indexOf(`\nmessage ${root.name} {\n`);
+    // The AsyncAPI parser of Protocol Buffers takes the message marked as the root.
+    return { source: `${text.slice(0, at + 1)}// @RootNode\n${text.slice(at + 1)}` };
   }
 
   /** The message type of a payload or of the input or output of a request, if it has one. */

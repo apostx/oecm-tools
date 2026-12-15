@@ -238,6 +238,29 @@ function article(noun: string): string {
   return /^[aeiou]/.test(noun) ? `an ${noun}` : `a ${noun}`;
 }
 
+/**
+ * The diagnostics of an export of part of a model, such as the payloads of some messages: those
+ * about the related entities, and those about no entity, such as about a namespace.
+ */
+export function relatedDiagnostics(
+  result: ModelResult,
+  diagnostics: Diagnostic[],
+  related: ReadonlySet<string>,
+): Diagnostic[] {
+  const owners = new Map([...result.entities.values()].map((entity) => [entity.path, entity.id]));
+  return uniqueDiagnostics(
+    diagnostics.filter((diagnostic) => {
+      if (diagnostic.path === undefined) return true;
+      const tokens = parsePointer(diagnostic.path);
+      for (let length = tokens.length; length > 0; length--) {
+        const owner = owners.get(formatPointer(tokens.slice(0, length)));
+        if (owner !== undefined) return related.has(owner);
+      }
+      return true;
+    }),
+  );
+}
+
 /** Diagnostics without repeats, as when an exporter writes a schema in several files. */
 export function uniqueDiagnostics(diagnostics: Diagnostic[]): Diagnostic[] {
   const seen = new Set<string>();

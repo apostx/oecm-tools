@@ -5,6 +5,7 @@
 
 import { parsePointer, type Diagnostic, type ModelResult } from '@oecm/core';
 import { avroPayloads } from './avro.ts';
+import { protobufPayloads } from './protobuf.ts';
 import type { ExportFile, Exporter } from './index.ts';
 import {
   asyncapiExtension,
@@ -87,6 +88,19 @@ function isAvro(mediaType: string): boolean {
   );
 }
 
+/** The schema format of Protocol Buffers sources in AsyncAPI documents. */
+const PROTOBUF_SCHEMA_FORMAT = 'application/vnd.google.protobuf;version=3';
+
+/** Whether a media type of messages is Protocol Buffers, such as application/x-protobuf. */
+function isProtobuf(mediaType: string): boolean {
+  const essence = mediaType.split(';')[0]!.trim().toLowerCase();
+  return (
+    essence === 'application/protobuf' ||
+    essence === 'application/x-protobuf' ||
+    essence === 'application/vnd.google.protobuf'
+  );
+}
+
 /** The members of objects in the order of the AsyncAPI Specification, before extensions. */
 const CONTACT = ['name', 'url', 'email'];
 const LICENSE = ['name', 'url'];
@@ -128,32 +142,68 @@ function documentFile(
 ): ExportFile {
   const quiet: Report = () => undefined;
   let avroMessages = new Set<string>();
-  const referenced = referencedTypes(
+  let protobufMessages = new Set<string>();
+  // Which messages are Avro or Protocol Buffers, as the document writer finds them.
+  referencedTypes(
     view,
     (schemas) => {
       const writer = new DocumentWriter(view, id, operations, schemas, quiet, new Map(), new Map());
       avroMessages = writer.avroMessages;
-      writer.write();
+      protobufMessages = writer.protobufMessages;
     },
     { asyncapi: true },
   );
-  // The payloads of Avro messages are Avro schemas, as the Avro export writes them.
-  let avroSchemas = new Map<string, unknown>();
-  if (avroMessages.size > 0) {
-    const related = referencedTypes(
+  /** The messages and the types their payloads use, whose diagnostics a payload export keeps. */
+  const relatedTo = (messages: ReadonlySet<string>): Set<string> => {
+    const types = referencedTypes(
       view,
       (schemas) => {
-        for (const message of avroMessages) {
+        for (const message of messages) {
           const payload = record(view.get(message)?.['payload']);
           if (payload) schemas.expression(payload, { id: message, tokens: ['payload'] });
         }
       },
       { asyncapi: true },
     );
-    const avro = avroPayloads(result, avroMessages, new Set([...avroMessages, ...related]));
-    avroSchemas = avro.schemas;
+    return new Set([...messages, ...types]);
+  };
+  const payloads = new Map<string, Json>();
+  // The payloads of Avro messages are Avro schemas, as the Avro export writes them.
+  if (avroMessages.size > 0) {
+    const avro = avroPayloads(result, avroMessages, relatedTo(avroMessages));
+    for (const message of avroMessages) {
+      payloads.set(message, {
+        schemaFormat: AVRO_SCHEMA_FORMAT,
+        schema: avro.schemas.get(message) ?? {},
+      });
+    }
     avroDiagnostics.push(...avro.diagnostics);
   }
+  // Those of Protocol Buffers messages are Protocol Buffers sources, where one file can hold them.
+  if (protobufMessages.size > 0) {
+    const protobuf = protobufPayloads(result, protobufMessages, relatedTo(protobufMessages));
+    for (const message of protobufMessages) {
+      const written = protobuf.sources.get(message);
+      if (written !== undefined && 'source' in written) {
+        payloads.set(message, { schemaFormat: PROTOBUF_SCHEMA_FORMAT, schema: written.source });
+      } else if (written !== undefined && record(view.get(message)?.['payload'])) {
+        report(
+          'export-changed',
+          `the payload of a Protocol Buffers message is written as an AsyncAPI schema, because ${written.reason}, and the Protocol Buffers schemas of AsyncAPI are one file without imports`,
+          { id: message, tokens: ['payload'] },
+        );
+      }
+    }
+    avroDiagnostics.push(...protobuf.diagnostics);
+  }
+  // The types that the schemas of the document need, with the payloads in other formats.
+  const referenced = referencedTypes(
+    view,
+    (schemas) =>
+      new DocumentWriter(view, id, operations, schemas, quiet, new Map(), payloads).write(),
+    { asyncapi: true },
+  );
+
   const keys = componentKeys(definitionKeys(view, referenced), report, 'AsyncAPI', 'schemas');
   const schemas = new SchemaWriter(
     view,
@@ -168,7 +218,7 @@ function documentFile(
     schemas,
     report,
     keys,
-    avroSchemas,
+    payloads,
   ).write();
   const { namespace, localId } = splitId(id);
   return {
@@ -248,8 +298,10 @@ class DocumentWriter {
   readonly #kafka: boolean;
   /** The messages of the document whose content type is Avro. */
   readonly avroMessages = new Set<string>();
-  /** Their payloads as Avro schemas. */
-  readonly #avro: Map<string, unknown>;
+  /** The messages of the document whose content type is Protocol Buffers. */
+  readonly protobufMessages = new Set<string>();
+  /** Payloads written in other schema formats: Multi Format Schema Objects, by message. */
+  readonly #payloads: Map<string, Json>;
 
   constructor(
     view: View,
@@ -258,10 +310,10 @@ class DocumentWriter {
     schemas: SchemaWriter,
     report: Report,
     schemaKeys: Map<string, string>,
-    avro: Map<string, unknown>,
+    payloads: Map<string, Json>,
   ) {
     this.#view = view;
-    this.#avro = avro;
+    this.#payloads = payloads;
     this.#id = id;
     this.#entity = view.get(id) ?? {};
     this.#operations = operations;
@@ -290,6 +342,7 @@ class DocumentWriter {
     for (const message of messages) {
       const type = text(view.get(message)?.['contentType']) ?? defaultType;
       if (type !== undefined && isAvro(type)) this.avroMessages.add(message);
+      if (type !== undefined && isProtobuf(type)) this.protobufMessages.add(message);
     }
     this.#messageKeys = componentKeys(
       definitionKeys(view, messages),
@@ -650,8 +703,8 @@ class DocumentWriter {
     const headers = record(message['headers']);
     if (headers) written['headers'] = this.#schemas.expression(headers, at(place, 'headers'));
     const payload = record(message['payload']);
-    if (payload && this.avroMessages.has(id)) {
-      written['payload'] = { schemaFormat: AVRO_SCHEMA_FORMAT, schema: this.#avro.get(id) ?? {} };
+    if (payload && this.#payloads.has(id)) {
+      written['payload'] = this.#payloads.get(id);
     } else if (payload) {
       written['payload'] = this.#schemas.expression(payload, at(place, 'payload'));
     }
