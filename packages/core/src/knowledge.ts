@@ -8,7 +8,12 @@ import type { RuleContext } from './rules.ts';
 import type { ModelResult } from './validate.ts';
 
 /** Members that hold knowledge about an entity rather than the entity itself. */
-export const KNOWLEDGE_MEMBERS: readonly string[] = ['citations', 'alternatives', 'reliability'];
+export const KNOWLEDGE_MEMBERS: readonly string[] = [
+  'citations',
+  'alternatives',
+  'reliability',
+  'coverage',
+];
 
 /**
  * Members of entities that are about the model rather than the described system: knowledge, and
@@ -219,9 +224,13 @@ function rulesOf(value: unknown): ReliabilityRules {
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** The end of the derivedFrom chain of the source of a citation, which the rules keep acyclic. */
+/**
+ * The end of the derivedFrom chain of the source of a citation, which the rules keep acyclic; ""
+ * for citations without a source, which count as one source of their own.
+ */
 function underlyingSource(citation: unknown, sources: Record<string, unknown>): string {
-  let id = isPlainObject(citation) ? String(citation['source']) : '';
+  let id =
+    isPlainObject(citation) && typeof citation['source'] === 'string' ? citation['source'] : '';
   const seen = new Set<string>();
   for (;;) {
     seen.add(id);

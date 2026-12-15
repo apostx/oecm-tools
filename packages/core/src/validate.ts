@@ -46,6 +46,7 @@ export function qualify(namespace: string | undefined, localId: string): string 
 /** A model of the resolved root model: the root itself or a nested model. */
 /** Members of a nested model that describe it, kept in the normalized form. */
 const NESTED_MODEL_MEMBERS: readonly string[] = [
+  'id',
   'name',
   'title',
   'description',

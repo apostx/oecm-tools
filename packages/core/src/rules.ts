@@ -216,6 +216,9 @@ function checkTable(
   const primaryKey = value['primaryKey'];
   if (isPlainObject(primaryKey))
     allKnown(primaryKey['columns'], [...base, 'primaryKey', 'columns'], own, columns);
+  each(value['uniqueKeys'], (key, at) =>
+    allKnown(key['columns'], [...base, 'uniqueKeys', at, 'columns'], own, columns),
+  );
   each(value['indexes'], (index, at) => {
     if (!Array.isArray(index['columns'])) return;
     index['columns'].forEach((part, position) => {

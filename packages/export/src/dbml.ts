@@ -55,6 +55,7 @@ const TABLE_MEMBERS = [
   'domain',
   'columns',
   'primaryKey',
+  'uniqueKeys',
   'indexes',
   'checks',
   'relations',
@@ -82,6 +83,7 @@ const RELATION_MEMBERS = [
   'optional',
   'onDelete',
   'onUpdate',
+  'enforced',
 ];
 const DERIVATION_MEMBERS = ['name', 'description', 'from'];
 
@@ -301,12 +303,18 @@ class DbmlWriter {
     return `${INDENT}${INDENT}${expression}${checkName === undefined ? '' : ` [name: ${quote(checkName)}]`}`;
   }
 
-  /** The primary key, when it is not written on its column, and the indexes. */
+  /** The primary key, when it is not written on its column, the unique keys and the indexes. */
   #indexes(id: string, table: Json, key: Json | undefined): string[] {
     const lines: string[] = [];
     if (key !== undefined) {
       const columns = texts(key['columns']).map(name);
       const settings = ['pk', ...this.#indexSettings(key)];
+      lines.push(`${INDENT}${INDENT}(${columns.join(', ')})${bracket(settings)}`);
+    }
+    // DBML writes a unique constraint as a unique index.
+    for (const unique of list(table['uniqueKeys'])) {
+      const columns = texts(unique['columns']).map(name);
+      const settings = ['unique', ...this.#indexSettings(unique)];
       lines.push(`${INDENT}${INDENT}(${columns.join(', ')})${bracket(settings)}`);
     }
     list(table['indexes']).forEach((index, position) => {
@@ -430,6 +438,8 @@ class DbmlWriter {
           const action = text(relation[member]);
           if (action !== undefined) settings.push(`${setting}: ${ACTIONS[action] ?? action}`);
         }
+        // A relation that the database does not enforce is an inactive reference.
+        if (relation['enforced'] === false) settings.push('inactive');
         const description = text(relation['description']);
         if (description !== undefined) settings.push(`note: ${quote(description)}`);
         settings.push(...this.#custom(id, at, relation, new Set(RELATION_MEMBERS), SETTINGS.ref));

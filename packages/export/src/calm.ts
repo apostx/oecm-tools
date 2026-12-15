@@ -316,11 +316,14 @@ class CalmWriter {
       map.set(container, [...(map.get(container) ?? []), id]);
     };
     for (const [id, system] of this.#view.all('systems')) add(composed, text(system['parent']), id);
+    // An element that names both lives in its parent and is part of the system or environment.
     for (const [id, component] of this.#view.all('components')) {
-      add(composed, text(component['system']) ?? text(component['parent']), id);
+      add(composed, text(component['system']), id);
+      add(composed, text(component['parent']), id);
     }
     for (const [id, resource] of this.#view.all('resources')) {
-      add(deployed, text(resource['environment']) ?? text(resource['parent']), id);
+      add(deployed, text(resource['environment']), id);
+      add(deployed, text(resource['parent']), id);
     }
     const relationships = (map: Map<string, string[]>, type: string): Json[] =>
       [...map]

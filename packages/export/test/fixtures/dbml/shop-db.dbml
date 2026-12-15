@@ -103,13 +103,19 @@ Table shop.orders [note: 'One row for each order.', _1st_party: true, aliases: '
 Table shop."stock-items" {
   id int [pk]
   parent_id int
+  sku varchar
+  warehouse varchar
+
+  indexes {
+    (sku, warehouse) [unique, name: 'stock_items_sku_key', note: 'One row for each item and warehouse.']
+  }
 }
 
 Ref: shop.orders.id ?- invoices.order_id [delete: restrict, update: set null]
 Ref: invoices.(order_id, line) > shop."order lines".(order_id, line)
 Ref: invoices.label_id ?<>? "note".label [delete: set default]
 Ref lines_order_fk: shop."order lines".order_id > shop.orders.id [delete: cascade, update: no action, note: 'The order of the line.', enforced: true, owner_team: 'data']
-Ref parent: shop."stock-items".parent_id ?> shop."stock-items".id
+Ref parent: shop."stock-items".parent_id ?> shop."stock-items".id [inactive]
 
 TableGroup Sales [note: 'What customers buy: "orders" and their lines.', kind: 'subdomain', owner: 'data-team', sla_hours: 24, tags: 'core'] {
   invoices

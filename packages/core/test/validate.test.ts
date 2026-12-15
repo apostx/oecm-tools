@@ -457,7 +457,7 @@ describe('former identifiers', () => {
     const result = await check({
       'oecm.yaml': model(`revision: '42'
 generatedAt: '2026-06-01T00:00:00Z'
-generator: example-scanner 1.0
+generator: { name: example-scanner, version: '1.0' }
 domains: { a: { owner: squad }, b: { owner: billing/old-team } }
 models:
   - namespace: billing
@@ -471,7 +471,7 @@ models:
     expect(result.valid).toBe(true);
     expect(result.normalized).toMatchObject({
       revision: '42',
-      generator: 'example-scanner 1.0',
+      generator: { name: 'example-scanner', version: '1.0' },
       domains: { a: { owner: 'billing/team' }, b: { owner: 'billing/team' } },
       groups: { 'billing/team': { formerIds: ['billing/old-team', 'squad'] } },
     });
@@ -527,5 +527,73 @@ domains: { a: { environments: [dev], exceptEnvironments: [dev] }, b: { environme
 `),
     });
     expect(codes(result)).toEqual(['invalid-value', 'wrong-reference-type']);
+  });
+});
+
+describe('members for knowledge tools', () => {
+  it('accepts the identifier and generator of a model, and what tools know of elements', async () => {
+    const result = await check({
+      'oecm.yaml': model(`id: shop-map
+generator: { name: example-scanner, version: '2.1' }
+domains: { sales: {} }
+repositories: { api-repo: { url: 'https://git.example.com/api' }, infra: {} }
+systems: { shop: { domain: sales, repositories: [api-repo] } }
+components:
+  api:
+    system: shop
+    domain: sales
+    codenames: [Falcon]
+    repositories: [api-repo, infra]
+    technologies:
+      - Docker
+      - { name: Kotlin, kind: language }
+      - { name: JVM, kind: runtime, version: '21' }
+    coverage: { level: covered }
+environments: { prod: {} }
+resources:
+  cluster: { kind: kubernetes-cluster, environment: prod, provider: aws, infrastructureNames: [eks-prod] }
+dataStores: { db: { engine: MySQL, engineVersion: '8.4', provider: api } }
+tables:
+  orders:
+    store: db
+    columns: [{ name: id, type: int }, { name: number, type: varchar }, { name: parent, type: int }]
+    primaryKey: { columns: [id] }
+    uniqueKeys: [{ columns: [number], name: orders_number_key }]
+    relations: [{ columns: [parent], table: orders, enforced: false }]
+sources:
+  scan: { kind: repository, repository: api-repo, revision: 3f2a9c1, version: 2.4.0, document: spec }
+documents: { spec: { format: openapi, content: 'openapi: 3.1.0' } }
+`),
+    });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.normalized).toMatchObject({
+      id: 'shop-map',
+      generator: { name: 'example-scanner', version: '2.1' },
+    });
+  });
+
+  it('reports what does not fit', async () => {
+    const result = await check({
+      'oecm.yaml': model(`generator: example-scanner 2.1
+domains: { sales: {} }
+systems: { shop: { repositories: [sales] } }
+components:
+  api: { system: shop, domain: shop, technologies: [{ kind: language }] }
+dataStores: { db: { engine: MySQL } }
+tables:
+  orders:
+    store: db
+    columns: [{ name: id, type: int }]
+    uniqueKeys: [{ columns: [number] }]
+`),
+    });
+    expect(where(result)).toEqual([
+      'oecm.yaml:2:12 invalid-type',
+      'oecm.yaml:4:35 wrong-reference-type',
+      'oecm.yaml:6:32 wrong-reference-type',
+      'oecm.yaml:6:53 invalid-type',
+      'oecm.yaml:6:53 invalid-value',
+      'oecm.yaml:12:30 unknown-name',
+    ]);
   });
 });

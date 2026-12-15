@@ -96,6 +96,7 @@ const PROBES: Record<string, Record<string, Probe>> = {
     'Column name and type': /^ {2}\w+ \w+/m,
     'Custom properties of a column': /^ {2}\w+ [^\n]*\[[^\]\n]*\b\w+: '/m,
     'Inline `ref`': /^Ref /m,
+    '`inactive` of a `Ref`': /^Ref[^\n]*\[[^\n]*\binactive\b/m,
     '`headercolor`': { inline: /headerColor/ },
     '`pk`, `primary key`': /\[pk[,\]]/,
     'Composite ends: `table.(a, b)`': /^Ref: [^\n]*\.\([\w, ]+\) > [^\n]*\.\([\w, ]+\)$/m,

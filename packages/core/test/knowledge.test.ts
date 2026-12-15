@@ -166,4 +166,44 @@ domains: { a: { citations: [{ source: wiki, basis: documented }] } }
     });
     expect(assessReliability(result).map((item) => item.reliability)).toEqual([0.5]);
   });
+
+  it('counts the citations of an entity without a source as one source', async () => {
+    expect(
+      await assess(`domains:
+  t:
+    name: T
+    citations:
+      - { basis: inferred, about: [/name] }
+      - { basis: declared }
+      - { source: scan, basis: observed }
+`),
+    ).toEqual([
+      { id: 't', reliability: 0.98, given: false, citations: 3, sources: 2, contradictions: [] },
+    ]);
+  });
+});
+
+describe('citations and coverage', () => {
+  it('needs a source or a basis in each citation, and a level of coverage', async () => {
+    const result = await check({
+      'oecm.yaml': model(`domains:
+  a:
+    citations: [{ note: Somewhere }]
+    coverage: { note: Little is known. }
+  b:
+    citations: [{ basis: asserted }]
+    coverage: { level: partial, note: Known from its callers. }
+`),
+    });
+    expect(where(result)).toEqual(['oecm.yaml:4:17 invalid-value', 'oecm.yaml:5:5 missing-member']);
+  });
+
+  it('keeps coverage out of alternatives, as knowledge about the entity', async () => {
+    const result = await check({
+      'oecm.yaml': model(`domains:
+  a: { alternatives: [{ member: /coverage, value: { level: covered } }] }
+`),
+    });
+    expect(codes(result)).toEqual(['invalid-value']);
+  });
 });

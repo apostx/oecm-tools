@@ -76,6 +76,7 @@ function expectReadBack(model: ModelResult, result: ExportResult, leftOut: strin
       ref['endpointIds'].map((endpointId: number) => db['endpoints'][endpointId]),
     );
     const expected = new Set<string>();
+    const unenforced = new Set<string>();
     for (const [id, table] of written) {
       for (const relation of table['relations'] ?? []) {
         const target = normalized['tables'][relation['table']];
@@ -86,19 +87,24 @@ function expectReadBack(model: ModelResult, result: ExportResult, leftOut: strin
           `${tableOf.get(relation['table'])!['name']}(${[...targetColumns].sort().join(',')})`,
         ].sort();
         expected.add(JSON.stringify(ends));
+        if (relation['enforced'] === false) unenforced.add(JSON.stringify(ends));
       }
     }
+    const keyOf = (ends: Json[]): string =>
+      JSON.stringify(
+        ends.map((end) => `${end['tableName']}(${[...end['fieldNames']].sort().join(',')})`).sort(),
+      );
+    expect(new Set(refs.map(keyOf))).toEqual(expected);
+    // Relations that the database does not enforce are the inactive references.
     expect(
       new Set(
-        refs.map((ends: Json[]) =>
-          JSON.stringify(
-            ends
-              .map((end) => `${end['tableName']}(${[...end['fieldNames']].sort().join(',')})`)
-              .sort(),
+        values(db['refs'])
+          .filter((ref) => ref['inactive'] === true)
+          .map((ref) =>
+            keyOf(ref['endpointIds'].map((endpointId: number) => db['endpoints'][endpointId])),
           ),
-        ),
       ),
-    ).toEqual(expected);
+    ).toEqual(unenforced);
 
     // A group for each domain of the written tables.
     const groups = new Map<string, string[]>();
@@ -180,7 +186,27 @@ function expectTable(db: Json, table: Json, found: Json): void {
     );
   });
   const indexes: Json[] = found['indexIds'].map((indexId: number) => db['indexes'][indexId]);
-  expect(indexes).toHaveLength((table['indexes'] ?? []).length + (key && !onColumn ? 1 : 0));
+  const uniqueKeys: Json[] = table['uniqueKeys'] ?? [];
+  expect(indexes).toHaveLength(
+    (table['indexes'] ?? []).length + uniqueKeys.length + (key && !onColumn ? 1 : 0),
+  );
+  // Unique keys are unique indexes, written after the primary key.
+  const unique = indexes.filter((index) => index['pk'] !== true).slice(0, uniqueKeys.length);
+  expect(
+    unique.map((index) => ({
+      columns: index['columnIds'].map((columnId: number) => db['indexColumns'][columnId]['value']),
+      unique: index['unique'],
+      name: index['name'] ?? undefined,
+      description: index['note'] ?? undefined,
+    })),
+  ).toEqual(
+    uniqueKeys.map((item) => ({
+      columns: item['columns'],
+      unique: true,
+      name: item['name'],
+      description: item['description'],
+    })),
+  );
   if (key && !onColumn) {
     const pk = indexes.find((index) => index['pk'] === true)!;
     expect(

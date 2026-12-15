@@ -4,7 +4,7 @@
 
 import { MODEL_RECORD_MEMBERS } from '@oecm/core';
 import type { Exporter } from './index.ts';
-import { compare, list, record, text, texts, View, type Json } from './view.ts';
+import { compare, list, record, technologyNames, text, texts, View, type Json } from './view.ts';
 
 const INDENT = '    ';
 const GROUP_SEPARATOR = '/';
@@ -379,7 +379,7 @@ class StructurizrWriter {
     const out = this.#out;
     out.open(this.#identifier(id), '=', keyword, quote(this.#names.get(id) ?? this.#view.name(id)));
     this.#description(entity, used, false);
-    const technologies = texts(entity['technologies']);
+    const technologies = technologyNames(entity['technologies']);
     if (technologies.length > 0 && (keyword === 'container' || keyword === 'component')) {
       out.line('technology', quote(technologies.join(', ')));
     }
@@ -556,7 +556,7 @@ class StructurizrWriter {
     }
     const technology = [
       ...(text(entity['protocol']) === undefined ? [] : [String(entity['protocol'])]),
-      ...texts(entity['technologies']),
+      ...technologyNames(entity['technologies']),
     ].join(', ');
     const style = text(entity['style']);
     const tags = [
@@ -632,6 +632,8 @@ class StructurizrWriter {
       }
     }
     const used = new Set(['name', 'formats', ...(MAPPED['resource'] ?? [])]);
+    // A node is in its parent; the environment it also names stays a property.
+    if (text(resource['parent']) !== undefined) used.delete('environment');
     // Infrastructure nodes have no instances: the member stays a property.
     if (keyword === 'infrastructureNode') used.delete('instances');
     const tags = [
@@ -641,7 +643,7 @@ class StructurizrWriter {
     const out = this.#out;
     out.open(this.#identifier(id), '=', keyword, quote(this.#names.get(id) ?? view.name(id)));
     this.#description(resource, used, false);
-    const technologies = texts(resource['technologies']);
+    const technologies = technologyNames(resource['technologies']);
     if (technologies.length > 0) out.line('technology', quote(technologies.join(', ')));
     this.#attributes(id, resource, used, tags);
     const instances = resource['instances'];

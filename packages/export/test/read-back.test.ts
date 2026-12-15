@@ -28,12 +28,15 @@ components:
   api-core: { kind: module, parent: api }
   pay: { kind: service, system: checkout, owner: sub_team }
   pay-core: { kind: module, parent: pay }
+  topic: { kind: queue, parent: pay, system: shop }
   web: { kind: website, system: shop }
 resources:
   env-cluster: { kind: kubernetes-cluster, environment: prod, owner: team }
   queue: { kind: queue, parent: env-cluster, owner: team }
+  staging-ns: { kind: namespace, parent: env-cluster, environment: staging, owner: team }
 environments:
   prod: {}
+  staging: {}
 actors:
   buyer: { kind: person }
 interfaces:
@@ -308,13 +311,16 @@ describe.each(MODELS)('CALM read back: %s', (_name, load) => {
     for (const [id, system] of collection(model, 'systems')) {
       if (system['parent']) holds(String(system['parent']), 'composed-of', id, `${id} parent`);
     }
+    // An element that names both is in its parent and in its system or environment.
     for (const [id, component] of collection(model, 'components')) {
-      const container = component['system'] ?? component['parent'];
-      if (container) holds(String(container), 'composed-of', id, `${id} container`);
+      for (const container of [component['system'], component['parent']]) {
+        if (container) holds(String(container), 'composed-of', id, `${id} in ${container}`);
+      }
     }
     for (const [id, resource] of collection(model, 'resources')) {
-      const container = resource['environment'] ?? resource['parent'];
-      if (container) holds(String(container), 'deployed-in', id, `${id} container`);
+      for (const container of [resource['environment'], resource['parent']]) {
+        if (container) holds(String(container), 'deployed-in', id, `${id} in ${container}`);
+      }
     }
 
     // Deployments: placed in each of their resources, or else in their environment.

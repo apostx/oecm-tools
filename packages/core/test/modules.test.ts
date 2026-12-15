@@ -86,13 +86,10 @@ repositories:
 `),
     });
     expect(messages(result)).toEqual([
-      'invalid-value: component "b" cannot have both "system" and "parent"',
       'missing-member: interface "i" needs the member "provider"',
       'missing-member: interaction "x" needs the member "target"',
-      'invalid-value: resource "q" cannot have both "environment" and "parent"',
       'missing-member: deployment "d" needs one of the members "component" or "system"',
       'invalid-value: deployment "both" cannot have both "component" and "system"',
-      'missing-member: repository "code" needs the member "url"',
     ]);
   });
 

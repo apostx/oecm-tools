@@ -23,6 +23,19 @@ export function texts(value: unknown): string[] {
     : [];
 }
 
+/** The technologies of an element as text: each name, with its version when it has one. */
+export function technologyNames(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((item: unknown) => {
+    if (typeof item === 'string') return [item];
+    const technology = record(item);
+    const name = text(technology?.['name']);
+    if (name === undefined) return [];
+    const version = text(technology?.['version']);
+    return [version === undefined ? name : `${name} ${version}`];
+  });
+}
+
 export function record(value: unknown): Json | undefined {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
     ? (value as Json)
