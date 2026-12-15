@@ -43,6 +43,7 @@ export function checkRules(context: RuleContext): void {
       }
     }
     if (entity.type === 'relationship') checkRelationship(context, entity);
+    checkPresence(context, entity.value, parsePointer(entity.path));
   }
   for (const tables of tablesByStore.values()) {
     const named = tables.flatMap((table) => {
@@ -53,6 +54,26 @@ export function checkRules(context: RuleContext): void {
   }
   checkContracts(context);
   checkKnowledge(context);
+}
+
+/** Something is present only in some environments, or in all but some: not both. */
+function checkPresence(context: RuleContext, value: unknown, tokens: readonly string[]): void {
+  if (Array.isArray(value)) {
+    value.forEach((item, index) => checkPresence(context, item, [...tokens, String(index)]));
+    return;
+  }
+  if (!isPlainObject(value)) return;
+  if (value['environments'] !== undefined && value['exceptEnvironments'] !== undefined) {
+    context.report(
+      'invalid-value',
+      'give "environments" or "exceptEnvironments", not both',
+      [...tokens, 'exceptEnvironments'],
+      'key',
+    );
+  }
+  for (const [key, child] of Object.entries(value)) {
+    if (key !== 'formats' && key !== 'properties') checkPresence(context, child, [...tokens, key]);
+  }
 }
 
 function checkDataStore(context: RuleContext, store: Entity): void {

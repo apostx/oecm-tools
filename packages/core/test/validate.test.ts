@@ -449,3 +449,39 @@ models:
     ]);
   });
 });
+
+describe('presence in environments', () => {
+  it('accepts the environments of entities and inner objects, in qualified form', async () => {
+    const result = await check({
+      'oecm.yaml': model(`environments: { dev: {}, prod: {} }
+models:
+  - namespace: billing
+    dataStores: { base: { environments: [/dev, /prod] } }
+    tables:
+      invoice:
+        store: base
+        exceptEnvironments: [/prod]
+        columns: [{ name: total, type: int, environments: [/dev] }]
+`),
+    });
+    expect(result.diagnostics).toEqual([]);
+    expect(result.normalized).toMatchObject({
+      tables: {
+        'billing/invoice': {
+          exceptEnvironments: ['prod'],
+          columns: [{ name: 'total', environments: ['dev'] }],
+        },
+      },
+    });
+  });
+
+  it('reports both lists on one object, and references to other entities', async () => {
+    const result = await check({
+      'oecm.yaml': model(`environments: { dev: {} }
+groups: { team: {} }
+domains: { a: { environments: [dev], exceptEnvironments: [dev] }, b: { environments: [team] } }
+`),
+    });
+    expect(codes(result)).toEqual(['invalid-value', 'wrong-reference-type']);
+  });
+});
