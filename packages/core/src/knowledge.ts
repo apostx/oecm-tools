@@ -140,6 +140,8 @@ export interface EntityReliability {
   /** Whether the model gives the reliability rather than the tool computing it. */
   given: boolean;
   citations: number;
+  /** The underlying sources of the citations, each counted once. */
+  sources: number;
   contradictions: Contradiction[];
 }
 
@@ -173,12 +175,17 @@ export function assessReliability(
     const given = typeof value['reliability'] === 'number' ? value['reliability'] : undefined;
     if (citations.length === 0 && alternatives.length === 0 && given === undefined) continue;
     const contradictions = contradictionsOf(value, alternatives);
+    // The strongest weight of the citations of each underlying source: a source counts once,
+    // however often it is cited and whatever was taken from it.
+    const strongest = new Map<string, number>();
+    for (const citation of citations) {
+      const underlying = underlyingSource(citation, sources);
+      const weight = weightOf(citation, sources, rules, at);
+      strongest.set(underlying, Math.max(weight, strongest.get(underlying) ?? 0));
+    }
     let reliability = given;
     if (reliability === undefined && citations.length > 0) {
-      const doubt = citations.reduce<number>(
-        (product, citation) => product * (1 - weightOf(citation, sources, rules, at)),
-        1,
-      );
+      const doubt = [...strongest.values()].reduce((product, weight) => product * (1 - weight), 1);
       const count = contradictions.reduce((sum, item) => sum + item.claimed.length, 0);
       reliability = round((1 - doubt) * rules.contradiction ** count);
     }
@@ -187,6 +194,7 @@ export function assessReliability(
       ...(reliability === undefined ? {} : { reliability }),
       given: given !== undefined,
       citations: citations.length,
+      sources: strongest.size,
       contradictions,
     });
   }
@@ -210,6 +218,19 @@ function rulesOf(value: unknown): ReliabilityRules {
 }
 
 const DAY = 24 * 60 * 60 * 1000;
+
+/** The end of the derivedFrom chain of the source of a citation, which the rules keep acyclic. */
+function underlyingSource(citation: unknown, sources: Record<string, unknown>): string {
+  let id = isPlainObject(citation) ? String(citation['source']) : '';
+  const seen = new Set<string>();
+  for (;;) {
+    seen.add(id);
+    const source = sources[id];
+    const next = isPlainObject(source) ? source['derivedFrom'] : undefined;
+    if (typeof next !== 'string' || seen.has(next)) return id;
+    id = next;
+  }
+}
 
 /** The weight of a citation: that of its basis, halved for every half-life of its age. */
 function weightOf(

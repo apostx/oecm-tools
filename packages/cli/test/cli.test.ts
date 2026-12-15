@@ -273,7 +273,7 @@ domains:
     });
     expect(await oecm('reliability', 'oecm.yaml', '--at', '2026-06-01T00:00:00Z')).toBe(EXIT_OK);
     expect(out).toBe(
-      'a: 0.468, from 2 citations\n' +
+      'a: 0.468, from 2 citations of 2 sources\n' +
         '  /name: "Billing"; sources also say "Invoicing"\n' +
         'b: 0.3, given\n' +
         'oecm.yaml: 2 entities with knowledge, 1 with contradictions\n',

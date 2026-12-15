@@ -374,7 +374,7 @@ function describeReliability(item: EntityReliability): string {
   const how = item.given
     ? 'given'
     : item.citations > 0
-      ? `from ${plural(item.citations, 'citation')}`
+      ? `from ${plural(item.citations, 'citation')} of ${plural(item.sources, 'source')}`
       : 'no citations';
   const lines = [`${item.id}: ${item.reliability ?? 'unknown'}, ${how}`];
   for (const contradiction of item.contradictions) {

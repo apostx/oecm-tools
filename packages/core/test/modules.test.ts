@@ -1043,7 +1043,7 @@ terms:
       'invalid-value: "b" is broader than the term, so it is not related as well',
       'invalid-value: topic "t" is in glossary "h", not in "g"',
       'invalid-value: a term is not in its own "antonyms"',
-      'containment-cycle: "b" ends up inside itself: "b" → "c" → "b"',
+      'containment-cycle: "b" leads back to itself: "b" → "c" → "b"',
     ]);
   });
 });
@@ -1126,7 +1126,7 @@ flows:
       'duplicate-name: another step of the flow has the id "a"',
       'invalid-value: the flow ends at the step before; no step follows it',
       'invalid-value: a choice has one default branch at most',
-      'containment-cycle: "buy" ends up inside itself: "buy" → "buy"',
+      'containment-cycle: "buy" leads back to itself: "buy" → "buy"',
     ]);
   });
 });

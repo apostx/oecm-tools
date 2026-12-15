@@ -36,6 +36,16 @@ tables:
     ]);
   });
 
+  it('reports sources that are derived from themselves', async () => {
+    const result = await check({
+      'oecm.yaml': model(`sources:
+  a: { derivedFrom: b }
+  b: { derivedFrom: a }
+`),
+    });
+    expect(where(result)).toEqual(['oecm.yaml:3:21 containment-cycle']);
+  });
+
   it('reports citations about nothing, alternatives of knowledge and nested rules', async () => {
     const result = await check({
       'oecm.yaml': model(`${SOURCES}domains:
@@ -86,18 +96,48 @@ describe('reliability', () => {
   d: {}
 `),
     ).toEqual([
-      { id: 'a', reliability: 0.97, given: false, citations: 2, contradictions: [] },
+      { id: 'a', reliability: 0.97, given: false, citations: 2, sources: 2, contradictions: [] },
       {
         id: 'b',
         reliability: 0.125,
         given: false,
         citations: 1,
+        sources: 1,
         contradictions: [
           { member: '/name', value: 'Billing', claimed: ['Invoicing'] },
           { member: '/owner', value: undefined, claimed: ['ana'] },
         ],
       },
-      { id: 'c', reliability: 0.25, given: true, citations: 1, contradictions: [] },
+      { id: 'c', reliability: 0.25, given: true, citations: 1, sources: 1, contradictions: [] },
+    ]);
+  });
+
+  it('counts each underlying source once, with its strongest citation', async () => {
+    const result = await check({
+      'oecm.yaml': model(`sources:
+  wiki: { kind: document }
+  copy: { kind: document, derivedFrom: wiki }
+  summary: { kind: tool, derivedFrom: copy }
+  scan: { kind: tool }
+domains:
+  a:
+    citations:
+      - { source: wiki, basis: documented, about: [/name] }
+      - { source: wiki, basis: observed }
+      - { source: copy, basis: documented }
+      - { source: summary, basis: inferred }
+      - { source: scan, basis: observed }
+    name: A
+  b: { citations: [{ source: wiki, basis: documented }, { source: copy, basis: documented }] }
+`),
+    });
+    expect(result.diagnostics).toEqual([]);
+    const assessed = assessReliability(result, { at });
+    expect(
+      assessed.map((item) => [item.id, item.reliability, item.citations, item.sources]),
+    ).toEqual([
+      ['a', 0.99, 5, 2],
+      ['b', 0.7, 2, 1],
     ]);
   });
 

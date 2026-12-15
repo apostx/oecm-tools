@@ -720,7 +720,7 @@ class ModelValidator {
       const cycle = findCycle(start, successors, members);
       this.#report(
         'containment-cycle',
-        `"${start}" ends up inside itself: ${[...cycle.path, start].map((id) => `"${id}"`).join(' → ')}`,
+        `"${start}" leads back to itself: ${[...cycle.path, start].map((id) => `"${id}"`).join(' → ')}`,
         cycle.first.tokens,
       );
     }

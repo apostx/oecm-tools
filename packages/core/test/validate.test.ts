@@ -235,8 +235,8 @@ groups:
     expect(
       result.diagnostics.map((diagnostic) => `${diagnostic.code}: ${diagnostic.message}`),
     ).toEqual([
-      'containment-cycle: "a" ends up inside itself: "a" → "b" → "c" → "a"',
-      'containment-cycle: "self" ends up inside itself: "self" → "self"',
+      'containment-cycle: "a" leads back to itself: "a" → "b" → "c" → "a"',
+      'containment-cycle: "self" leads back to itself: "self" → "self"',
     ]);
   });
 
