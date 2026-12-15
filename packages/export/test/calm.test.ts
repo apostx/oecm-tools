@@ -299,6 +299,29 @@ ${kinds.map((kind) => `  ${kind}-host: { kind: ${kind} }`).join('\n')}
     }
   });
 
+  it('writes every protocol of CALM in its own spelling, and keeps others in the metadata', async () => {
+    const protocols = ['HTTP', 'HTTPS', 'FTP', 'SFTP', 'JDBC', 'WebSocket', 'SocketIO', 'LDAP'];
+    protocols.push('AMQP', 'TLS', 'mTLS', 'TCP');
+    const model = await modelOf(`systems: { a: {}, b: {} }
+interactions:
+${protocols.map((protocol) => `  ${protocol.toLowerCase()}: { source: a, target: b, protocol: ${protocol.toLowerCase()} }`).join('\n')}
+  other: { source: a, target: b, protocol: grpc }
+`);
+    const result = calm.export(model);
+    const architecture = architectureOf(result.files[0]!.content);
+    expect(check(architecture)).toEqual([]);
+    const byId = Object.fromEntries(
+      architecture['relationships'].map((relationship: Json) => [
+        relationship['unique-id'],
+        relationship,
+      ]),
+    );
+    for (const protocol of protocols)
+      expect(byId[protocol.toLowerCase()]['protocol']).toBe(protocol);
+    expect(byId['other']['protocol']).toBeUndefined();
+    expect(byId['other']['metadata']).toEqual(expect.objectContaining({ protocol: 'grpc' }));
+  });
+
   it('writes flows with a transition for each interaction step', async () => {
     const model = await modelOf(`${bank}flows:
   pay:

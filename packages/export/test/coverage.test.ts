@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseAllDocuments } from 'yaml';
 import { repository } from './helpers.ts';
+import { names, rows } from './matrix.ts';
 
 /** A row that the model does not cover yet, which makes the format partial. */
 const GAP = /^Not covered yet\b/;
@@ -51,8 +52,9 @@ const PROBES: Record<string, Record<string, Probe>> = {
     'Field attributes': /"field-id": 2/,
     'Logical type of a fixed':
       /"type": "fixed",\n( +"\w+": [^\n]*\n)*? +"logicalType": "(duration|uuid)"/,
-    'Primitive types': /"type": "(string|long|int|double|boolean|bytes)"/,
-    'Logical types': /"logicalType": "(decimal|date|timestamp-\w+|uuid)"/,
+    'Primitive types: `type`': /"type": "(string|long|int|double|boolean|bytes)"/,
+    'Logical types: `logicalType`, `precision`, `scale`':
+      /"logicalType": "(decimal|date|timestamp-\w+|uuid)"/,
     Unions: /\[\n?\s*"null",/,
     'Schema files': /^\{\n {2}"type": "record"/m,
     Protocol: /"protocol": "/,
@@ -81,6 +83,9 @@ const PROBES: Record<string, Record<string, Probe>> = {
     'Interface definition: `definition-url`, `config`': { inline: /'definition-url'/ },
     '`requirement-url`': { inline: /'requirement-url'/ },
     'Control requirements': { inline: /'requirement-url'/ },
+    '`requirements`: `requirement-url`, `config-url`, `config`': { inline: /'requirement-url'/ },
+    '`protocol`: `HTTP`, `HTTPS`, `FTP`, `SFTP`, `JDBC`, `WebSocket`, `SocketIO`, `LDAP`, `AMQP`, `TLS`, `mTLS`, `TCP`':
+      { inline: /writes every protocol of CALM/ },
   },
   dbml: {
     'A file': /^Table /m,
@@ -180,6 +185,8 @@ const PROBES: Record<string, Record<string, Probe>> = {
     '`relationship "<tag>"`: `thickness`, `color`, `style`, `routing`, `position`, `opacity`, `fontSize`':
       { inline: /position: 40, opacity: 50, fontSize: 18/ },
     scope: /^ +dynamic [\w-]+ "/m,
+    '`perspectives`: `perspective`, `description`, `value`':
+      /perspectives \{\n +"[^"]+" "[^"]+" "[^"]+"\n/,
     '`a -> b "text"`': /^ +dynamic [^\n]*\{\n +[\w-]+ -> [\w-]+ "/m,
     elements: /^ +dynamic [^\n]*\{\n +customer -> orders__orders-api "/m,
     '`b -> a`': { inline: /leg: response/ },
@@ -250,37 +257,6 @@ function written(format: string): Written {
     }
   }
   return found;
-}
-
-interface Row {
-  construct: string;
-  model: string;
-}
-
-/** The rows of the coverage matrix of a format page. */
-function rows(page: string): Row[] {
-  const start = page.indexOf('\n## Coverage matrix');
-  const end = page.indexOf('\n## ', start + 1);
-  return page
-    .slice(start, end)
-    .split('\n')
-    .filter((line) => line.startsWith('|') && !/^\|\s*-/.test(line))
-    .map((line) => {
-      const cells = line
-        .slice(1, -1)
-        .split(/(?<!\\)\|/)
-        .map((cell) => cell.trim());
-      return { construct: cells[0]!, model: cells[1] ?? '' };
-    })
-    .filter((row) => row.model !== 'Model');
-}
-
-/** The names that a construct cell gives in backticks, such as `spec.owner` or `headercolor`. */
-function names(construct: string): string[] {
-  return [...construct.matchAll(/`([^`]+)`/g)]
-    .flatMap((match) => match[1]!.split(/[\s,()]+|: /))
-    .map((name) => name.replace(/^[:"<]+|[":>.]+$/g, '').replace(/\[\]/g, ''))
-    .filter((name) => name.length > 0);
 }
 
 function escape(text: string): string {
