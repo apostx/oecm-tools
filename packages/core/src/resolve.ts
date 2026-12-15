@@ -2,7 +2,13 @@
 
 import { createDiagnostic, type Diagnostic, type Location } from './diagnostics.ts';
 import { fileURLToPath } from 'node:url';
-import { decodeText, DEFAULT_MAX_DOCUMENT_BYTES, type Loader, type LoadResult } from './loader.ts';
+import {
+  decodeText,
+  DEFAULT_MAX_DOCUMENT_BYTES,
+  integrityOf,
+  type Loader,
+  type LoadResult,
+} from './loader.ts';
 import { LineCounter } from 'yaml';
 import {
   isContainer,
@@ -50,6 +56,8 @@ export interface ResolveResult {
   failedIncludes: ReadonlySet<object>;
   /** URIs of the documents that were read. */
   documents: string[];
+  /** The SHA-256 integrity of each document read, by URI, as in the lock file. */
+  digests: Map<string, string>;
 }
 
 const FAILED = Symbol('failed');
@@ -86,6 +94,39 @@ export async function resolveRoot(
     diagnostics: resolver.diagnostics,
     failedIncludes: resolver.failedIncludes,
     documents: [...resolver.documents.keys()],
+    digests: resolver.digests,
+  };
+}
+
+export interface FragmentsResult {
+  /** The resolved nodes, in the order of the URIs; undefined for those that failed. */
+  values: unknown[];
+  diagnostics: Diagnostic[];
+  /** URIs of the documents that were read. */
+  documents: string[];
+  digests: Map<string, string>;
+}
+
+/**
+ * Resolves nodes of documents, such as `file:///m/orders.yaml#/components/api`, with the includes
+ * they hold, as includes of those URIs would: for reading parts of a model. Documents are read
+ * once. The directory of the first URI is the allowed one unless `roots` says otherwise.
+ */
+export async function resolveFragments(
+  uris: readonly string[],
+  options: ResolveOptions,
+): Promise<FragmentsResult> {
+  const resolver = new Resolver(options);
+  const values: unknown[] = [];
+  for (const uri of uris) {
+    const value = await resolver.resolveFragment(uri);
+    values.push(value === FAILED ? undefined : value);
+  }
+  return {
+    values,
+    diagnostics: resolver.diagnostics,
+    documents: [...resolver.documents.keys()],
+    digests: resolver.digests,
   };
 }
 
@@ -94,6 +135,7 @@ class Resolver {
   readonly diagnostics: Diagnostic[] = [];
   readonly failedIncludes = new Set<object>();
   readonly documents = new Map<string, Promise<LoadedDocument>>();
+  readonly digests = new Map<string, string>();
   readonly #options: ResolveOptions;
   /** Results per include object, so that every include is resolved once. */
   readonly #includeResults = new WeakMap<object, Outcome>();
@@ -104,7 +146,7 @@ class Resolver {
   /** Positions of the containers being walked, innermost last. */
   readonly #active: Position[] = [];
   /** The directories that local documents must be in, as file: URLs ending with "/". */
-  #roots: string[] = [];
+  #roots: string[] | undefined;
   /** The bytes read so far. */
   #bytes = 0;
 
@@ -112,10 +154,24 @@ class Resolver {
     this.#options = options;
   }
 
-  async resolveRoot(rootUri: string): Promise<Outcome> {
+  /** The URIs of the includes that resolveFragment makes. */
+  readonly #fragments = new WeakMap<object, string>();
+
+  async resolveFragment(uri: string): Promise<Outcome> {
+    if (this.#roots === undefined) this.#setRoots(uri);
+    const include = { [INCLUDE]: uri };
+    this.#fragments.set(include, uri);
+    return this.#resolveInclude(include, uri);
+  }
+
+  #setRoots(rootUri: string): void {
     const roots =
       this.#options.roots ?? (rootUri.startsWith('file:') ? [new URL('.', rootUri).href] : []);
     this.#roots = roots.map((root) => (root.endsWith('/') ? root : `${root}/`));
+  }
+
+  async resolveRoot(rootUri: string): Promise<Outcome> {
+    this.#setRoots(rootUri);
     const loaded = await this.#document(rootUri);
     this.diagnostics.push(...loaded.diagnostics);
     loaded.diagnostics = [];
@@ -187,6 +243,7 @@ class Resolver {
         message: `the documents of the model are larger than ${total} bytes together`,
       };
     }
+    this.digests.set(uri, integrityOf(result.bytes));
     return result;
   }
 
@@ -198,8 +255,9 @@ class Resolver {
     if (target.protocol !== 'file:') return undefined;
     if (!baseUri.startsWith('file:'))
       return `remote content cannot include the local file ${target.href}`;
-    if (this.#roots.some((root) => target.href.startsWith(root))) return undefined;
-    const allowed = this.#roots.map((root) => fileURLToPath(root)).join(', ');
+    const roots = this.#roots ?? [];
+    if (roots.some((root) => target.href.startsWith(root))) return undefined;
+    const allowed = roots.map((root) => fileURLToPath(root)).join(', ');
     return `${fileURLToPath(target)} is outside the allowed directories (${allowed})`;
   }
 
@@ -464,7 +522,9 @@ class Resolver {
 
   #locateInclude(include: object): Location {
     const origin = this.sourceMap.container(include);
-    return origin ? nodeLocation(origin.document, origin.node) : { uri: '' };
+    if (origin) return nodeLocation(origin.document, origin.node);
+    // A fragment read on its own: the place it names.
+    return { uri: this.#fragments.get(include) ?? '' };
   }
 
   #fail(code: Diagnostic['code'], message: string, location: Location): typeof FAILED {

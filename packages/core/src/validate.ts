@@ -104,6 +104,8 @@ export interface ModelResult {
   rootUri: string;
   /** URIs of the documents that were read. */
   documents: string[];
+  /** The SHA-256 integrity of each document read, by URI. */
+  digests: Map<string, string>;
   /** Sorted diagnostics. */
   diagnostics: Diagnostic[];
   /** Whether the model has no errors. */
@@ -194,6 +196,7 @@ export function validateResolved(
   const result: ModelResult = {
     rootUri: resolution.rootUri,
     documents: resolution.documents,
+    digests: resolution.digests,
     diagnostics,
     valid: !hasErrors(diagnostics),
     resolved: resolution.root,

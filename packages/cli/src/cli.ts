@@ -1,19 +1,24 @@
 // The oecm command: validate, resolve, bundle, lock and export models, and assess their reliability.
 
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { dirname, extname, isAbsolute, join, relative, resolve as resolvePath } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
   assessReliability,
+  buildIndex,
   bundleModel,
   canonicalize,
   DefaultLoader,
   emptyLockfile,
+  entitiesForm,
+  INDEX_NAME,
+  loadEntities,
   LOCKFILE_NAME,
   LockfileError,
   loadModel,
+  parseIndex,
   readLockfile,
   resolveRoot,
   serialize,
@@ -51,11 +56,14 @@ Commands:
   lock <file>           Pin the remote content a model includes in the lock file
   export <file>         Write a model in an export format
   reliability <file>    Report how far the entities can be relied on, and contradicting claims
+  index <file>          Write the index of a model: where each entity is written
+  get <index> <id...>   Write some entities of a model, reading only the documents that hold them
 
 Options:
-  --format <format>     validate, reliability: text (default) or json; resolve, bundle: json or yaml;
+  --format <format>     validate, reliability: text (default) or json; resolve, bundle, get: json
+                        or yaml;
                         export: ${Object.keys(EXPORTERS).join(', ')}
-  -o, --output <path>   resolve, bundle: write to a file instead of the standard output;
+  -o, --output <path>   resolve, bundle, index: write to a file instead of the standard output;
                         export: write the files into a directory
   --canonical           resolve: write the JSON Canonicalization Scheme (RFC 8785) form
   --strict              validate, export: fail on warnings too; export then writes nothing
@@ -66,6 +74,7 @@ Options:
   --offline             read remote content only from the cache
   --update              lock: fetch and pin all remote content again
   --at <time>           reliability: the time that ages count to, such as 2026-06-01T00:00:00Z
+  --depth <n>           get: also the entities that they refer to, n steps away (default: 0)
   -h, --help            show this help
   -v, --version         show the version
 `;
@@ -81,6 +90,7 @@ const OPTIONS = {
   offline: { type: 'boolean' },
   update: { type: 'boolean' },
   at: { type: 'string' },
+  depth: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
 } as const;
@@ -94,6 +104,8 @@ const COMMAND_OPTIONS: Record<string, readonly OptionName[]> = {
   lock: ['root', 'lockfile', 'offline', 'update'],
   export: ['format', 'output', 'strict', 'root', 'lockfile', 'offline'],
   reliability: ['format', 'at', 'root', 'lockfile', 'offline'],
+  index: ['output', 'root', 'lockfile', 'offline'],
+  get: ['format', 'depth', 'root', 'lockfile', 'offline'],
 };
 
 class UsageError extends Error {}
@@ -127,6 +139,10 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
     for (const name of Object.keys(values) as OptionName[]) {
       if (!allowed.includes(name)) throw new UsageError(`${command} does not take --${name}`);
     }
+    if (command === 'get') {
+      if (files.length < 2) throw new UsageError('get needs an index file and entity identifiers');
+      return await getEntities(files[0]!, files.slice(1), values, io);
+    }
     if (files.length === 0) throw new UsageError(`${command} needs a model file`);
     if (command !== 'validate' && files.length > 1) {
       throw new UsageError(`${command} takes one model file`);
@@ -142,6 +158,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         return await exportModel(files[0]!, values, io);
       case 'reliability':
         return await reliability(files[0]!, values, io);
+      case 'index':
+        return await indexModel(files[0]!, values, io);
       default:
         return await lock(files[0]!, values, io);
     }
@@ -388,6 +406,57 @@ function describeReliability(item: EntityReliability): string {
 
 function json(value: unknown): string {
   return value === undefined ? 'nothing' : JSON.stringify(value);
+}
+
+async function indexModel(file: string, values: Values, io: Io): Promise<number> {
+  const uri = entryUri(file, io);
+  const result = await loadModel(uri, loadOptions(values, io));
+  reportProblems(result.diagnostics, io);
+  if (!result.valid || !result.normalized) return EXIT_INVALID;
+  // Without --output, the references are from the directory of the model, where it belongs.
+  const indexUri =
+    values.output === undefined
+      ? new URL(INDEX_NAME, uri).href
+      : pathToFileURL(resolvePath(io.cwd, values.output)).href;
+  await output(`${JSON.stringify(buildIndex(result, indexUri), null, 2)}\n`, values, io);
+  return EXIT_OK;
+}
+
+async function getEntities(
+  file: string,
+  ids: readonly string[],
+  values: Values,
+  io: Io,
+): Promise<number> {
+  const format = outputFormat(values, 'json');
+  const depth = values.depth === undefined ? 0 : Number(values.depth);
+  if (!Number.isInteger(depth) || depth < 0) {
+    throw new UsageError(`--depth needs a whole number, not "${values.depth}"`);
+  }
+  const path = resolvePath(io.cwd, file);
+  const indexUri = pathToFileURL(path).href;
+  let text: string;
+  try {
+    text = await readFile(path, 'utf8');
+  } catch (error) {
+    io.stderr(`oecm: cannot read the index ${file}: ${(error as Error).message}\n`);
+    return EXIT_INVALID;
+  }
+  const parsed = parseIndex(text, indexUri);
+  reportProblems(parsed.diagnostics, io);
+  if (!parsed.index) return EXIT_INVALID;
+  const options = loadOptions(values, io);
+  const read = await loadEntities(parsed.index, indexUri, ids, {
+    depth,
+    ...(options.roots ? { roots: options.roots } : {}),
+    ...(options.lockfile ? { lockfile: options.lockfile } : {}),
+    ...(options.offline ? { offline: true } : {}),
+    ...(io.fetch ? { fetch: io.fetch } : {}),
+  });
+  reportProblems(read.diagnostics, io);
+  if (!read.valid) return EXIT_INVALID;
+  io.stdout(serialize(entitiesForm(read.entities), format));
+  return EXIT_OK;
 }
 
 function outputFormat(values: Values, fallback: OutputFormat): OutputFormat {

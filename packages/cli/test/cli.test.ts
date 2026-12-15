@@ -285,6 +285,44 @@ domains:
   });
 });
 
+describe('oecm index and get', () => {
+  it('writes the index of a model, and reads entities through it', async () => {
+    await write({
+      'oecm.yaml': `oecm: '0.1'
+groups: { team: { name: Team } }
+domains: { $include: ./domains.yaml }
+`,
+      'domains.yaml': 'sales: { owner: team }\nother: {}\n',
+    });
+    expect(await oecm('index', 'oecm.yaml', '-o', 'oecm.index.json')).toBe(EXIT_OK);
+    const index = JSON.parse(await readFile(join(cwd, 'oecm.index.json'), 'utf8'));
+    expect(index.entities['sales']).toEqual({
+      type: 'domain',
+      collection: 'domains',
+      at: 'domains.yaml#/sales',
+      references: { '/owner': 'team' },
+    });
+    // Without --output, the index is written as if it were next to the model.
+    expect(await oecm('index', 'oecm.yaml')).toBe(EXIT_OK);
+    expect(JSON.parse(out)).toEqual(index);
+    out = '';
+    expect(await oecm('get', 'oecm.index.json', 'sales', '--depth', '1')).toBe(EXIT_OK);
+    expect(JSON.parse(out)).toEqual({
+      domains: { sales: { owner: 'team' } },
+      groups: { team: { name: 'Team' } },
+    });
+    out = '';
+    expect(await oecm('get', 'oecm.index.json', 'sales', '--format', 'yaml')).toBe(EXIT_OK);
+    expect(out).toBe('domains:\n  sales:\n    owner: team\n');
+    await write({ 'domains.yaml': 'sales: { owner: team, name: Sales }\n' });
+    expect(await oecm('get', 'oecm.index.json', 'sales')).toBe(EXIT_INVALID);
+    expect(err).toMatch(/error index-stale: domains\.yaml changed since the index was made/);
+    expect(await oecm('get', 'oecm.index.json')).toBe(EXIT_USAGE);
+    expect(await oecm('get', 'oecm.index.json', 'sales', '--depth', 'all')).toBe(EXIT_USAGE);
+    expect(await oecm('get', 'missing.json', 'sales')).toBe(EXIT_INVALID);
+  });
+});
+
 describe('usage', () => {
   it('shows help and the version', async () => {
     expect(await oecm('--help')).toBe(EXIT_OK);

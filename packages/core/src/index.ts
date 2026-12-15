@@ -39,6 +39,19 @@ export {
   type LoadResult,
   type Lockfile,
 } from './loader.ts';
+export {
+  buildIndex,
+  entitiesForm,
+  INDEX_NAME,
+  INDEX_VERSION,
+  loadEntities,
+  parseIndex,
+  type EntitiesResult,
+  type IndexEntry,
+  type LoadedEntity,
+  type LoadEntitiesOptions,
+  type ModelIndex,
+} from './model-index.ts';
 export { parseSource, SourceMap, type ParseResult, type SourceDocument } from './parse.ts';
 export {
   escapeToken,
@@ -51,7 +64,9 @@ export {
   DEFAULT_MAX_NODES,
   INCLUDE,
   INCLUDE_TEXT,
+  resolveFragments,
   resolveRoot,
+  type FragmentsResult,
   type ResolveOptions,
   type ResolveResult,
 } from './resolve.ts';
