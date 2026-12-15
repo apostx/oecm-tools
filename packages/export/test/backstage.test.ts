@@ -157,6 +157,28 @@ models:
     ]);
   });
 
+  it('writes the profile of groups and users', async () => {
+    const model = await modelOf(`groups:
+  team: { kind: team, name: Team, email: team@example.com, picture: 'https://people.example.com/team.png' }
+people:
+  ada: { name: Ada, email: ada@example.com, picture: 'https://people.example.com/ada.png', memberOf: [team] }
+`);
+    const result = backstage.export(model);
+    expect(messages(result)).toEqual([]);
+    expect(entities(result.files[0]!.content).map((entity) => entity.spec?.['profile'])).toEqual([
+      {
+        displayName: 'Team',
+        email: 'team@example.com',
+        picture: 'https://people.example.com/team.png',
+      },
+      {
+        displayName: 'Ada',
+        email: 'ada@example.com',
+        picture: 'https://people.example.com/ada.png',
+      },
+    ]);
+  });
+
   it('reports format block members that Backstage has no place for', async () => {
     const model = await modelOf(`formats: { backstage: { labels: { a: b } } }
 actors: { customer: { formats: { backstage: { annotations: { a: b } } } } }

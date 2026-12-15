@@ -43,6 +43,7 @@ Table invoices {
   id uuid
   order_id bigint
   label_id int
+  line int
 
   indexes {
     (id) [pk, name: 'invoices_pkey', type: hash, note: 'The invoice number.']
@@ -105,6 +106,7 @@ Table shop."stock-items" {
 }
 
 Ref: shop.orders.id ?- invoices.order_id [delete: restrict, update: set null]
+Ref: invoices.(order_id, line) > shop."order lines".(order_id, line)
 Ref: invoices.label_id ?<>? "note".label [delete: set default]
 Ref lines_order_fk: shop."order lines".order_id > shop.orders.id [delete: cascade, update: no action, note: 'The order of the line.', enforced: true, owner_team: 'data']
 Ref parent: shop."stock-items".parent_id ?> shop."stock-items".id

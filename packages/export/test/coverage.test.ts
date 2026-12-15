@@ -1,0 +1,335 @@
+// Every row of the coverage matrix of every format is exercised (spec/conformance.md#format-support):
+// what the exporter writes appears in the expected files of its tests, and what it does not write
+// says so. Rows of what the model does not cover yet are allowed only on pages of partial formats.
+
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { parseAllDocuments } from 'yaml';
+import { repository } from './helpers.ts';
+
+/** A row that the model does not cover yet. */
+const GAP = /outside version 0\.1|not covered yet/i;
+/** A row of what the exporter does not write, by design. */
+const UNWRITTEN =
+  /^(Not written|Not model data|Not covered, by design|Presentation|Derived by|Always |Deprecated by)|(; |, which are )not written\.$|, not written in |: not model data\.|which the (model does not hold|DSL does not write)/i;
+/** A row of what the block's `add` writes, which the tests of `add` exercise; the rest of the row has rows of its own. */
+const ADDED = /`add` of the block/;
+
+/**
+ * How to find a row in the expected files, for rows whose constructs have no name to look for:
+ * a pattern, patterns that all match, or a pattern in the expectations of the format's tests.
+ */
+type Probe = RegExp | RegExp[] | { inline: RegExp };
+
+const EXTENSION = /(^|\s|")x-[a-z]/m;
+
+/** Probes by the first cell of a row; `inline` looks in the expectations of the format's tests. */
+const PROBES: Record<string, Record<string, Probe>> = {
+  asyncapi: {
+    Extensions: EXTENSION,
+    'Extensions of Contact and License': /contact:\n( +\S[^\n]*\n)*? +x-/,
+    'The key of a server': /^servers:\n {2}[a-z][\w-]*:/m,
+    'The key of a channel': /^channels:\n {2}[\w.-]+:/m,
+    'The key of an operation': /^operations:\n {2}\w+:/m,
+    'The key of a message': /^ {2}messages:\n {4}\w+:/m,
+    'The tags of the document, a channel, an operation or a message':
+      /\$ref: "#\/components\/tags\//,
+    'Schema Object': /^ {2}schemas:\n {4}\w+:\n {6}(title|type):/m,
+    'Multi Format Schema Object (`schemaFormat`, `schema`)': {
+      inline: /schemaFormat: 'application\/vnd\.apache\.avro;version=1\.9\.0'/,
+    },
+  },
+  avro: {
+    Attributes: [/"algorithm": "crc32"/, /"avro\.java\.string": "String"/, /"transport": "http"/],
+    'Name of a field': /"fields": \[\n\s+\{\n\s+"name":/,
+    'Type of a field': /"name": "\w+",\n\s+"type":/,
+    'Field attributes': /"field-id": 2/,
+    'Logical type of a fixed':
+      /"type": "fixed",\n( +"\w+": [^\n]*\n)*? +"logicalType": "(duration|uuid)"/,
+    'Primitive types': /"type": "(string|long|int|double|boolean|bytes)"/,
+    'Logical types': /"logicalType": "(decimal|date|timestamp-\w+|uuid)"/,
+    Unions: /\[\n?\s*"null",/,
+    'Schema files': /^\{\n {2}"type": "record"/m,
+    Protocol: /"protocol": "/,
+    'Attributes of a message': /"idempotent": true/,
+  },
+  backstage: {
+    '`metadata.labels`': { inline: /labels: \{/ },
+    '`spec.consumesApis`': { inline: /consumesApis/ },
+    '`spec.profile` `displayName`, `email`, `picture`': {
+      inline: /displayName: 'Ada',\n\s+email: 'ada@example\.com',\n\s+picture: '/,
+    },
+  },
+  calm: {
+    '`controls`': { inline: /controls/ },
+    '`adrs`': { inline: /adrs/ },
+    '`details.detailed-architecture`': { inline: /'detailed-architecture'/ },
+    '`details.required-pattern`': { inline: /'required-pattern'/ },
+    '`ecosystem`': { inline: /ecosystem/ },
+    '`webclient`': { inline: /webclient/ },
+    '`service`, `database`, `network`, `ldap`, `data-asset`': {
+      inline: /\['service', 'database', 'network', 'ldap', 'data-asset'\]/,
+    },
+    'other node types': /"node-type": "(database|service|network|ldap|data-asset)"/,
+    'Interface type: further members':
+      /"interfaces": \[\n\s+\{\n\s+"unique-id": "[^"]+",\n\s+"name"/,
+    'Interface definition: `definition-url`, `config`': { inline: /'definition-url'/ },
+    '`requirement-url`': { inline: /'requirement-url'/ },
+    'Control requirements': { inline: /'requirement-url'/ },
+  },
+  dbml: {
+    'A file': /^Table /m,
+    'Front matter: `key: value` lines': /^---\n\w+: /m,
+    'Schemas: `schema.table`, `schema.enum`': /^Table \w+\.\w+/m,
+    'Custom properties of a table': /^Table [^\n]*\[[^\n]*\bowner: '/m,
+    'Column name and type': /^ {2}\w+ \w+/m,
+    'Custom properties of a column': /^ {2}\w+ [^\n]*\[[^\]\n]*\b\w+: '/m,
+    'Inline `ref`': /^Ref /m,
+    '`headercolor`': { inline: /headerColor/ },
+    '`pk`, `primary key`': /\[pk[,\]]/,
+    'Composite ends: `table.(a, b)`': /^Ref: [^\n]*\.\([\w, ]+\) > [^\n]*\.\([\w, ]+\)$/m,
+    '`Dep` edges: `a -> b`, `a.x -> b.y`': [
+      /^Dep [^\n]*\{\n {2}[\w.]+ -> [\w.]+\n/m,
+      /^ {2}[^\n]+\.\w+ -> \w+\.\w+\.\w+$/m,
+    ],
+    '`>`, `<`': /^Ref[^\n]* \??[<>]\?? /m,
+    '`-`': /^Ref[^\n]* \??-\?? /m,
+    '`<>`': /^Ref[^\n]* \??<>\?? /m,
+    '`?` at an end': /^Ref[^\n]* (\?[-<>]|[-<>]\?) /m,
+  },
+  graphql: {
+    Schema: /^type Query \{/m,
+    Description: /^"""/m,
+    'Root operation types': /^type (Query|Mutation|Subscription) \{/m,
+    'Schema definition': /^schema [@{]/m,
+    Directives: /@\w+/,
+    'Directive definitions': /^directive @/m,
+    Field: /^type Query \{\n(\s+"""[\s\S]*?"""\n)?\s+\w+/m,
+    Name: /^(type|input|enum|union|scalar|interface) \w+/m,
+    Arguments: /\w+\(\n?\s*\w+: /,
+    Type: /\): \[?\w+!?/,
+    Subscription: /^type Subscription \{/m,
+    Fields: /^type \w+[^\n]*\{\n\s+\w+: /m,
+    'Type of fields': /^\s+\w+: \[?\w+!?\]?!?$/m,
+    Descriptions: /^\s+"""/m,
+    Default: /: \w+!? = /,
+    'Input object': /^input \w+ @oneOf/m,
+    Null: /^input \w+ @oneOf/m,
+    Values: /^enum \w+ \{\n\s+[A-Z_]+/m,
+    'Scalars of GraphQL': /: (String|Int|Float|Boolean|ID)!?$/m,
+    'Custom scalars': /^scalar \w+/m,
+    Locations: /^directive @[\s\S]*? on [A-Z_]+/m,
+    Uses: /@\w+\(\w+: /,
+  },
+  'json-schema': {
+    'Other keywords': /"x-[a-z]/,
+  },
+  openapi: {
+    Extensions: EXTENSION,
+    'Extensions of Contact and License': /contact:\n( +\S[^\n]*\n)*? +x-/,
+    'A path': /^ {2}\/[\w/{}-]+:/m,
+    'Security Requirement': /security:\n\s+- \w+:/,
+    'Schema Object': /^ {2}schemas:\n {4}\w+:\n {6}(title|type|description):/m,
+    '`get`, `put`, `post`, `delete`, `options`, `head`, `patch`, `trace`': {
+      inline: /METHODS = \['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'\]/,
+    },
+  },
+  protobuf: {
+    Comments: /^\/\/ /m,
+    Name: /^message \w+ \{/m,
+    Fields: /^ {2}\w+[\w.<>, ]* \w+ = \d+/m,
+    'A message of the model': /^message \w+(Request|Response|Payload)? \{/m,
+    Comment: /^ {2}\/\/ /m,
+    Number: / = \d+;/,
+    Type: /^ {2}(string|int64|int32|bool|double|bytes|google\.protobuf\.\w+) \w+ = /m,
+    'Other options': /\[(packed|deprecated|json_name|debug_redact)/,
+    'Oneof options': /oneof \w+ \{\n\s+option /,
+    Variants: /oneof \w+ \{\n(\s+option[^\n]*\n)?\s+\w+ \w+ = \d+/,
+    '`map<K, V>`': /^ {2}map<\w+, [\w.]+> \w+ = \d+;/m,
+    Values: /^enum \w+ \{\n( +(\/\/|option)[^\n]*\n)* +\w+ = 0;/m,
+    Numbers: /^ {2}[A-Z_]+ = \d+/m,
+    'Value options': /^ {2}[A-Z_]+ = \d+ \[/m,
+    'Method name': /^ {2}rpc \w+\(/m,
+    'Request and response': /rpc \w+\([\w.]+\) returns \([\w.]+\)/,
+    'Method options': /rpc [^\n]*\{\n\s+option /,
+    'Comment of a method': /^ {2}\/\/[^\n]*\n {2}rpc /m,
+    Extensions: /^extend /m,
+    'Custom options': /option \(\w/,
+  },
+  skos: {
+    '`oecm:*`': /oecm:\w+/,
+    '`skos:historyNote`, `skos:changeNote`': /skos:historyNote/,
+  },
+  structurizr: {
+    identifier: [/^ +[\w-]+__[\w-]+ = container "/m, /^ +[\w-]+__[\w-]+ = [\w-]+ -> /m],
+    name: /= softwareSystem "[^"]+"/,
+    '`->` between elements': /^ +[\w-]+ = [\w-]+ -> [\w-]+ "/m,
+    '`->` between deployment or infrastructure nodes': /^ +vm-needs-cluster = vm -> cluster /m,
+    description: /-> \w+ "[^"]+"/,
+    technology: /-> \w+ "[^"]*" "[^"]+"/,
+    '`filtered`': { inline: /filtered "[\w-]+" (include|exclude) "/ },
+    '`animation`': { inline: /animation \{/ },
+    '`include`, `exclude`': { inline: /exclude "element\.tag==legacy" "relationship\.tag==batch"/ },
+    '`element "<tag>"`: `shape`, `icon`, `width`, `height`, `background`, `color`, `stroke`, `strokeWidth`, `border`, `opacity`, `fontSize`, `metadata`, `description`':
+      { inline: /strokeWidth: 3,/ },
+    '`relationship "<tag>"`: `thickness`, `color`, `style`, `routing`, `position`, `opacity`, `fontSize`':
+      { inline: /position: 40, opacity: 50, fontSize: 18/ },
+    scope: /^ +dynamic [\w-]+ "/m,
+    '`a -> b "text"`': /^ +dynamic [^\n]*\{\n +[\w-]+ -> [\w-]+ "/m,
+    elements: /^ +dynamic [^\n]*\{\n +customer -> orders__orders-api "/m,
+    '`b -> a`': { inline: /leg: response/ },
+    '`{ { … } { … } }`': { inline: /\{\n\s+\{/ },
+  },
+};
+
+const FORMATS = Object.keys(PROBES);
+
+function files(directory: string): string[] {
+  let names: string[];
+  try {
+    names = readdirSync(directory);
+  } catch {
+    return [];
+  }
+  return names.flatMap((name) => {
+    const path = join(directory, name);
+    return statSync(path).isDirectory() ? files(path) : [path];
+  });
+}
+
+interface Written {
+  text: string;
+  keys: Set<string>;
+  paths: Set<string>;
+  values: Set<string>;
+  /** The sources of the format's tests, for inline expectations. */
+  tests: string;
+  /** Whether the models of the tests use `add` of the block. */
+  adds: boolean;
+}
+
+/** The expected files of a format's tests, as text and, for YAML and JSON, as keys and values. */
+function written(format: string): Written {
+  const fixtures = join(repository, 'packages/export/test/fixtures');
+  const found: Written = {
+    text: '',
+    keys: new Set(),
+    paths: new Set(),
+    values: new Set(),
+    tests: readFileSync(join(repository, `packages/export/test/${format}.test.ts`), 'utf8'),
+    adds: false,
+  };
+  const collect = (value: unknown, path: string): void => {
+    if (Array.isArray(value)) value.forEach((item) => collect(item, path));
+    else if (value !== null && typeof value === 'object') {
+      for (const [key, item] of Object.entries(value)) {
+        found.keys.add(key);
+        const next = path === '' ? key : `${path}.${key}`;
+        found.paths.add(next);
+        collect(item, next);
+      }
+    } else if (value !== null && value !== undefined) found.values.add(String(value));
+  };
+  for (const path of [
+    ...files(join(fixtures, format)),
+    ...files(join(fixtures, 'platform', format)),
+  ]) {
+    const content = readFileSync(path, 'utf8');
+    if (path.endsWith('oecm.yaml')) {
+      found.adds ||= /^\s+add:/m.test(content);
+      continue;
+    }
+    found.text += `${content}\n`;
+    if (/\.(ya?ml|json|avsc|avpr)$/.test(path)) {
+      for (const document of parseAllDocuments(content)) collect(document.toJS(), '');
+    }
+  }
+  return found;
+}
+
+interface Row {
+  construct: string;
+  model: string;
+}
+
+/** The rows of the coverage matrix of a format page. */
+function rows(page: string): Row[] {
+  const start = page.indexOf('\n## Coverage matrix');
+  const end = page.indexOf('\n## ', start + 1);
+  return page
+    .slice(start, end)
+    .split('\n')
+    .filter((line) => line.startsWith('|') && !/^\|\s*-/.test(line))
+    .map((line) => {
+      const cells = line
+        .slice(1, -1)
+        .split(/(?<!\\)\|/)
+        .map((cell) => cell.trim());
+      return { construct: cells[0]!, model: cells[1] ?? '' };
+    })
+    .filter((row) => row.model !== 'Model');
+}
+
+/** The names that a construct cell gives in backticks, such as `spec.owner` or `headercolor`. */
+function names(construct: string): string[] {
+  return [...construct.matchAll(/`([^`]+)`/g)]
+    .flatMap((match) => match[1]!.split(/[\s,()]+|: /))
+    .map((name) => name.replace(/^[:"<]+|[":>.]+$/g, '').replace(/\[\]/g, ''))
+    .filter((name) => name.length > 0);
+}
+
+function escape(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function found(name: string, output: Written): boolean {
+  if (output.keys.has(name) || output.values.has(name)) return true;
+  for (const path of output.paths) if (path === name || path.endsWith(`.${name}`)) return true;
+  return new RegExp(`(^|[^A-Za-z0-9_])${escape(name)}($|[^A-Za-z0-9_])`).test(output.text);
+}
+
+describe('coverage matrices', () => {
+  for (const format of FORMATS) {
+    it(`exercises every row of ${format}`, () => {
+      const page = readFileSync(join(repository, `spec/formats/${format}.md`), 'utf8');
+      const status = /Status: \*\*(supported|partial)\*\*/.exec(page)?.[1];
+      expect(status, 'the status of the page').toBeDefined();
+      const output = written(format);
+      const probes = PROBES[format]!;
+      const used = new Set<string>();
+      const gaps: string[] = [];
+      const unexercised: string[] = [];
+      for (const row of rows(page)) {
+        if (GAP.test(row.model)) {
+          gaps.push(row.construct);
+          continue;
+        }
+        if (UNWRITTEN.test(row.model)) continue;
+        if (ADDED.test(row.model)) {
+          expect(output.adds, `${row.construct}: the tests use add`).toBe(true);
+          continue;
+        }
+        const probe = probes[row.construct];
+        if (probe !== undefined) used.add(row.construct);
+        const exercised =
+          probe === undefined
+            ? names(row.construct).every((name) => found(name, output))
+            : 'inline' in probe
+              ? probe.inline.test(output.tests)
+              : [probe].flat().every((pattern) => pattern.test(output.text));
+        if (!exercised) unexercised.push(row.construct);
+      }
+      expect(unexercised, 'rows that no expected file has').toEqual([]);
+      expect(
+        Object.keys(probes).filter((construct) => !used.has(construct)),
+        'probes of no row',
+      ).toEqual([]);
+      // Only a partial format has rows that the model does not cover yet, and says which.
+      if (gaps.length > 0) expect(status).toBe('partial');
+      const listed = readFileSync(join(repository, 'spec/formats/README.md'), 'utf8');
+      const line = listed.split('\n').find((text) => text.includes(`| \`${format}\``));
+      expect(line?.includes(`| ${status}`), 'the status in the list of formats').toBe(true);
+    });
+  }
+});

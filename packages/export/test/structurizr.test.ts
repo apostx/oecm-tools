@@ -87,6 +87,8 @@ groups: { team: {} }
 styles:
   databases: { target: element, tag: database, shape: rounded-box, background: '#438dd5', showMetadata: false, icon: 'https://example.com/db.png' }
   http: { target: relationship, tag: Synchronous, line: dotted, routing: orthogonal, thickness: 2 }
+  services: { target: element, tag: service, width: 300, height: 200, color: '#ffffff', stroke: '#1168bd', strokeWidth: 3, border: dashed, opacity: 90, fontSize: 20, showDescription: false }
+  calls: { target: relationship, tag: Asynchronous, color: '#707070', position: 40, opacity: 50, fontSize: 18 }
 `;
 
 function dsl(result: ExportResult): string {
@@ -271,6 +273,12 @@ systems:
             element "website" {
                 shape webbrowser
             }
+            relationship "Asynchronous" {
+                color #707070
+                position 40
+                opacity 50
+                fontSize 18
+            }
             element "database" {
                 shape roundedbox
                 icon "https://example.com/db.png"
@@ -281,6 +289,17 @@ systems:
                 thickness 2
                 style dotted
                 routing orthogonal
+            }
+            element "service" {
+                width 300
+                height 200
+                color #ffffff
+                stroke #1168bd
+                strokeWidth 3
+                border dashed
+                opacity 90
+                fontSize 20
+                description false
             }
         }
     }
@@ -502,7 +521,22 @@ describe.skipIf(classpath === undefined)('Structurizr export, read by the offici
     expect(all['configuration']['styles']['elements']).toContainEqual(
       expect.objectContaining({ tag: 'database', shape: 'RoundedBox', metadata: false }),
     );
+    expect(all['configuration']['styles']['elements']).toContainEqual(
+      expect.objectContaining({
+        tag: 'service',
+        width: 300,
+        height: 200,
+        color: '#ffffff',
+        stroke: '#1168bd',
+        strokeWidth: 3,
+        border: 'Dashed',
+        opacity: 90,
+        fontSize: 20,
+        description: false,
+      }),
+    );
     expect(all['configuration']['styles']['relationships']).toEqual([
+      { tag: 'Asynchronous', color: '#707070', position: 40, opacity: 50, fontSize: 18 },
       { tag: 'Synchronous', thickness: 2, style: 'Dotted', routing: 'Orthogonal' },
     ]);
   });

@@ -328,6 +328,8 @@ describe('DBML export', () => {
     expect(ends).toEqual([
       // one-to-one, optional target: the referring end is the second one
       'orders.id 0..1 / invoices.order_id 1',
+      // composite ends
+      'invoices.order_id+line * / order lines.order_id+line 1',
       // many-to-many, both ends optional
       'invoices.label_id 0..* / note.label 0..*',
       'order lines.order_id * / orders.id 1',

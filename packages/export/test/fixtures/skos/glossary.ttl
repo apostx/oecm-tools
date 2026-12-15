@@ -31,12 +31,15 @@
   oecm:level "basic" ;
   oecm:scope "common" ;
   oecm:validValue <https://currencies.example.com/EUR> ;
+  skos:broadMatch <https://ontology.example.com/MediumOfExchange> ;
   skos:closeMatch <https://other.example.com/money#Currency> ;
   skos:definition "A system of money in use in a country, such as the euro."@en ;
   skos:exactMatch <https://ontology.example.com/Currency> ;
   skos:inScheme <https://glossary.example.com/payments-glossary> ;
+  skos:narrowMatch <https://ontology.example.com/FiatCurrency> ;
   skos:narrower <https://currencies.example.com/EUR> ;
   skos:prefLabel "Currency"@en ;
+  skos:relatedMatch <https://ontology.example.com/ExchangeRate> ;
   skos:topConceptOf <https://glossary.example.com/payments-glossary> .
 
 <https://glossary.example.com/debt>

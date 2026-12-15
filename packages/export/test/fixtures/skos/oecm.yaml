@@ -37,6 +37,9 @@ terms:
     matches:
       - { uri: 'https://ontology.example.com/Currency', vocabulary: Example ontology }
       - { uri: 'https://other.example.com/money#Currency', kind: close, x-score: 0.9 }
+      - { uri: 'https://ontology.example.com/MediumOfExchange', kind: broader }
+      - { uri: 'https://ontology.example.com/FiatCurrency', kind: narrower }
+      - { uri: 'https://ontology.example.com/ExchangeRate', kind: related }
   eur:
     name: Euro
     abbreviation: EUR

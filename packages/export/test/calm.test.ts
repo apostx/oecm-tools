@@ -282,6 +282,23 @@ describe('CALM exporter', () => {
     });
   });
 
+  it('writes the kind of a component or resource as its node type', async () => {
+    const kinds = ['service', 'database', 'network', 'ldap', 'data-asset'];
+    const model = await modelOf(`components:
+${kinds.map((kind) => `  ${kind}-part: { kind: ${kind} }`).join('\n')}
+resources:
+${kinds.map((kind) => `  ${kind}-host: { kind: ${kind} }`).join('\n')}
+`);
+    const architecture = architectureOf(calm.export(model).files[0]!.content);
+    const types = Object.fromEntries(
+      architecture['nodes'].map((node: Json) => [node['unique-id'], node['node-type']]),
+    );
+    for (const kind of kinds) {
+      expect(types[`${kind}-part`]).toBe(kind);
+      expect(types[`${kind}-host`]).toBe(kind);
+    }
+  });
+
   it('writes flows with a transition for each interaction step', async () => {
     const model = await modelOf(`${bank}flows:
   pay:

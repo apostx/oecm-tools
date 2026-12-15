@@ -143,9 +143,11 @@ tables:
       - { name: id, type: uuid }
       - { name: order_id, type: bigint }
       - { name: label_id, type: int }
+      - { name: line, type: int }
     primaryKey: { columns: [id], name: invoices_pkey, type: hash, description: The invoice number. }
     relations:
       - { columns: [order_id], table: orders, cardinality: one-to-one, optional: target, onDelete: restrict, onUpdate: set-null }
+      - { columns: [order_id, line], table: order-lines, targetColumns: [order_id, line] }
       - { columns: [label_id], table: labels, cardinality: many-to-many, optional: both, onDelete: set-default }
   labels:
     store: shop-db

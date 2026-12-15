@@ -11,7 +11,13 @@ type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-ex
 const SKOS = 'http://www.w3.org/2004/02/skos/core#';
 const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 const { namedNode } = DataFactory;
-const MATCHES: Record<string, string> = { exact: 'exactMatch', close: 'closeMatch' };
+const MATCHES: Record<string, string> = {
+  exact: 'exactMatch',
+  close: 'closeMatch',
+  broader: 'broadMatch',
+  narrower: 'narrowMatch',
+  related: 'relatedMatch',
+};
 
 async function loadConstructs(): Promise<ModelResult> {
   const result = await loadModel(join(repository, 'packages/export/test/fixtures/skos/oecm.yaml'));
