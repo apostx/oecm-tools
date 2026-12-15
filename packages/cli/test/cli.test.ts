@@ -86,7 +86,7 @@ describe('oecm validate', () => {
     expect(await oecm('validate', orders)).toBe(EXIT_INVALID);
     out = '';
     expect(await oecm('validate', '--partial', orders)).toBe(EXIT_OK);
-    expect(out).toMatch(/valid, 11 warnings\n$/);
+    expect(out).toMatch(/valid, 12 warnings\n$/);
   });
 
   it('writes JSON', async () => {

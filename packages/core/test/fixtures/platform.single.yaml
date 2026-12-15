@@ -290,10 +290,13 @@ models:
     logSources:
       orders-api-logs:
         name: Orders API logs
-        subject: orders-api-production
+        writers: [{ subject: orders-api-production, value: orders-api }]
         kind: application
         format: json
-        location: production/orders-api
+        platform: opensearch
+        storage: data-stream
+        field: service.name
+        locations: [{ name: logs-app-production, environments: [/production] }]
         links:
           - { url: https://logs.example.com/app/orders-api, title: Log search }
 groups:

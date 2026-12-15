@@ -233,6 +233,7 @@
   },
   "logSources": {
     "orders/orders-api-logs": {
+      "field": "service.name",
       "format": "json",
       "kind": "application",
       "links": [
@@ -241,9 +242,23 @@
           "url": "https://logs.example.com/app/orders-api"
         }
       ],
-      "location": "production/orders-api",
+      "locations": [
+        {
+          "environments": [
+            "production"
+          ],
+          "name": "logs-app-production"
+        }
+      ],
       "name": "Orders API logs",
-      "subject": "orders/orders-api-production"
+      "platform": "opensearch",
+      "storage": "data-stream",
+      "writers": [
+        {
+          "subject": "orders/orders-api-production",
+          "value": "orders-api"
+        }
+      ]
     }
   },
   "messages": {

@@ -28,6 +28,7 @@ const SCHEMA_FILES = [
   'modules/contracts.schema.json',
   'modules/knowledge.schema.json',
   'modules/glossary.schema.json',
+  'modules/documents.schema.json',
   'model.schema.json',
 ];
 

@@ -45,6 +45,9 @@ export function checkRules(context: RuleContext): void {
     }
     if (entity.type === 'relationship') checkRelationship(context, entity);
     if (entity.type === 'data-snapshot') checkSnapshot(context, entity);
+    if (entity.type === 'interaction') checkInteraction(context, entity);
+    if (entity.type === 'log-source') checkLogSource(context, entity);
+    checkDocumentation(context, entity);
     checkPresence(context, entity.value, parsePointer(entity.path));
   }
   for (const tables of tablesByStore.values()) {
@@ -57,6 +60,69 @@ export function checkRules(context: RuleContext): void {
   checkContracts(context);
   checkKnowledge(context);
   checkGlossary(context);
+}
+
+/** The places in documents that are named one way only. */
+const LOCATORS: ReadonlyArray<readonly string[]> = [
+  ['operationId'],
+  ['method', 'path'],
+  ['channel', 'message'],
+  ['pointer'],
+];
+
+function checkDocumentation(context: RuleContext, entity: Entity): void {
+  if (!isPlainObject(entity.value)) return;
+  each(entity.value['documentation'], (locator, at) => {
+    const given = LOCATORS.filter((members) => members.some((member) => member in locator));
+    if (given.length < 2) return;
+    context.report(
+      'invalid-value',
+      `name the place in the document one way: ${given.map((members) => members.map((member) => `"${member}"`).join(' with ')).join(' or ')}`,
+      [...parsePointer(entity.path), 'documentation', at],
+    );
+  });
+}
+
+/** An interaction answers another one, and reads and writes columns of the tables it names. */
+function checkInteraction(context: RuleContext, interaction: Entity): void {
+  if (!isPlainObject(interaction.value)) return;
+  const base = parsePointer(interaction.path);
+  if (context.referenced(`${interaction.path}/correlatesWith`)?.id === interaction.id) {
+    context.report('invalid-value', 'an interaction does not answer itself', [
+      ...base,
+      'correlatesWith',
+    ]);
+  }
+  each(interaction.value['dataAccess'], (access, at) => {
+    const table = context.referenced(`${interaction.path}/dataAccess/${at}/table`);
+    const columns = table && isPlainObject(table.value) ? columnNames(table.value) : undefined;
+    if (!table || columns === undefined || !Array.isArray(access['columns'])) return;
+    access['columns'].forEach((name, index) => {
+      if (typeof name !== 'string' || columns.has(name)) return;
+      context.report('unknown-name', `table "${table.id}" has no column "${name}"`, [
+        ...base,
+        'dataAccess',
+        at,
+        'columns',
+        String(index),
+      ]);
+    });
+  });
+}
+
+/** When writers share a log source, each gives the value of the field that tells them apart. */
+function checkLogSource(context: RuleContext, source: Entity): void {
+  if (!isPlainObject(source.value) || source.value['field'] === undefined) return;
+  const field = String(source.value['field']);
+  each(source.value['writers'], (writer, at) => {
+    if (writer['value'] !== undefined) return;
+    context.report(
+      'missing-member',
+      `the log source tells its writers apart by "${field}", so each writer gives its "value"`,
+      [...parsePointer(source.path), 'writers', at],
+      'key',
+    );
+  });
 }
 
 /** Something is present only in some environments, or in all but some: not both. */

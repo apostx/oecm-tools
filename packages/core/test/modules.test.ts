@@ -34,7 +34,7 @@ deployments:
     healthChecks: [{ name: Health, url: 'https://api.example.com/health', interval: 30, timeout: 500 }]
   shop-production: { system: shop, environment: production }
 logSources:
-  api-logs: { subject: api-production, kind: application, format: json, location: logs/api }
+  api-logs: { writers: [{ subject: api-production }], kind: application, format: json, locations: [{ name: logs/api }] }
 repositories:
   code: { url: 'https://git.example.com/shop/code', kind: git, defaultBranch: main, owner: team }
 `);
@@ -107,7 +107,7 @@ environments: { e: {} }
 deployments:
   d: { component: s, endpoints: [{ url: 'https://example.com/', interface: a }] }
 logSources:
-  l: { subject: e }
+  l: { writers: [{ subject: e }] }
 `),
     });
     expect(messages(result)).toEqual([
@@ -116,6 +116,93 @@ logSources:
       'wrong-reference-type: "s" names a system; "component" must name a component',
       'wrong-reference-type: "a" names a component; "interface" must name an interface',
       'wrong-reference-type: "e" names an environment; "subject" must name a system or a component or a deployment or a resource',
+    ]);
+  });
+
+  it('accept responsibilities, interaction details, shared log sources and documents', async () => {
+    const result = await check({
+      'oecm.yaml': model(`systems: { shop: {} }
+environments: { production: {}, staging: {} }
+components:
+  api:
+    system: shop
+    responsibilities: [Takes orders, Reserves stock]
+    infrastructureNames: [shop-api, sa-shop-api]
+    documentation: [{ document: api-spec, method: post, path: /orders }]
+  worker: { system: shop }
+  db: { system: shop, peripheral: false }
+  analytics: { system: shop, peripheral: true }
+dataStores: { orders-db: { provider: db } }
+tables: { orders: { store: orders-db, columns: [{ name: id, type: int }, { name: total, type: int }] } }
+interfaces: { api-http: { provider: api } }
+operations: { place-order: { interface: api-http } }
+interactions:
+  call:
+    source: worker
+    target: api
+    pattern: request-response
+    dataFlow: both
+    uses: [place-order]
+    documentation: [{ document: api-spec, operationId: placeOrder }]
+  answer: { source: api, target: worker, pattern: callback, correlatesWith: call }
+  store:
+    source: api
+    target: db
+    pattern: request-response
+    dataFlow: to-target
+    dataAccess: [{ table: orders, mode: write, columns: [id, total] }, { table: orders, mode: read }]
+logSources:
+  app-logs:
+    writers: [{ subject: api, value: shop-api }, { subject: worker, value: shop-worker }]
+    platform: elasticsearch
+    storage: data-stream
+    field: service.name
+    locations:
+      - { name: logs-shop-prod, environments: [production], url: 'https://logs.example.com/prod' }
+      - { name: logs-shop, exceptEnvironments: [production] }
+documents:
+  api-spec:
+    name: Shop API
+    format: openapi
+    formatVersion: 3.1.0
+    version: 2.4.0
+    mediaType: application/yaml
+    url: 'https://docs.example.com/shop-api.yaml'
+    content: 'openapi: 3.1.0'
+  design:
+    format: markdown
+    source: { repository: code, path: docs/design.md }
+    documentation: [{ document: api-spec, channel: orders, message: placed }]
+repositories: { code: { url: 'https://git.example.com/shop' } }
+`),
+    });
+    expect(messages(result)).toEqual([]);
+  });
+
+  it('report places in documents named two ways, self answers, unknown columns and writers without value', async () => {
+    const result = await check({
+      'oecm.yaml': model(`systems: { shop: {} }
+components: { api: { system: shop }, db: { system: shop } }
+dataStores: { s: {} }
+tables: { t: { store: s, columns: [{ name: id, type: int }] } }
+documents: { d: {} }
+interactions:
+  i:
+    source: api
+    target: db
+    correlatesWith: i
+    dataAccess: [{ table: t, mode: read, columns: [id, gone] }]
+    documentation: [{ document: d, operationId: x, pointer: /paths }, { document: d, message: m }]
+logSources:
+  l: { field: service.name, writers: [{ subject: api }, { subject: db, value: db }] }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'invalid-value: an interaction does not answer itself',
+      'unknown-name: table "t" has no column "gone"',
+      'invalid-value: name the place in the document one way: "operationId" or "pointer"',
+      'missing-member: "documentation[1]" needs the member "channel" when it has "message"',
+      'missing-member: the log source tells its writers apart by "service.name", so each writer gives its "value"',
     ]);
   });
 
