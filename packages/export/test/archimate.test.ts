@@ -157,6 +157,10 @@ function expectReadBack(result: ModelResult, content: string): void {
     for (const relation of table['relations'] ?? [])
       add('Association', key, relation['table'] ?? key);
   }
+  for (const [key, snapshot] of all('dataSnapshots')) {
+    add('Association', key, snapshot['store']);
+    add('Aggregation', snapshot['environment'], key);
+  }
   for (const [key, logs] of all('logSources')) {
     for (const writer of logs['writers']) {
       const deployment = normalized['deployments']?.[writer['subject']] !== undefined;
@@ -180,6 +184,15 @@ function expectReadBack(result: ModelResult, content: string): void {
       for (const repository of entity['repositories'] ?? []) add('Association', key, repository);
       if (file.elements.has(id(key)) || file.relationships.has(id(key))) {
         add('Association', entity['owner'], key);
+      }
+      // A relationship has its documents as properties.
+      const relationship = file.relationships.get(id(key));
+      if (relationship !== undefined) {
+        const written = properties(relationship, file.keys)
+          .filter(([name]) => name === 'documentation')
+          .map(([, value]) => JSON.parse(value));
+        expect(written, key).toEqual(entity['documentation'] ?? []);
+      } else if (file.elements.has(id(key))) {
         for (const locator of entity['documentation'] ?? [])
           add('Association', key, locator['document']);
       }

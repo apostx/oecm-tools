@@ -3,10 +3,10 @@
   <name xml:lang="en">Example shop</name>
   <documentation xml:lang="en">The shop of Example Corp &amp; its data.</documentation>
   <properties>
-    <property propertyDefinitionRef="propid-13">
+    <property propertyDefinitionRef="propid-14">
       <value>https://wiki.example.com/shop</value>
     </property>
-    <property propertyDefinitionRef="propid-30">
+    <property propertyDefinitionRef="propid-33">
       <value>2026-11</value>
     </property>
   </properties>
@@ -16,7 +16,7 @@
       <name xml:lang="en">Checkout</name>
       <documentation xml:lang="en">Paying for the basket, from the cart to the receipt.</documentation>
       <properties>
-        <property propertyDefinitionRef="propid-21">
+        <property propertyDefinitionRef="propid-23">
           <value>Paying for the basket.</value>
         </property>
       </properties>
@@ -24,7 +24,7 @@
     <element identifier="id-sales" xsi:type="Grouping">
       <name xml:lang="en">Sales</name>
       <properties>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-12">
           <value>core</value>
         </property>
       </properties>
@@ -32,7 +32,7 @@
     <element identifier="id-company" xsi:type="BusinessActor">
       <name xml:lang="en">Example Corp</name>
       <properties>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-12">
           <value>organization</value>
         </property>
       </properties>
@@ -40,7 +40,7 @@
     <element identifier="id-shop-team" xsi:type="BusinessActor">
       <name xml:lang="en">Shop team</name>
       <properties>
-        <property propertyDefinitionRef="propid-4">
+        <property propertyDefinitionRef="propid-5">
           <value>shop@example.com</value>
         </property>
       </properties>
@@ -48,7 +48,7 @@
     <element identifier="id-ada" xsi:type="BusinessActor">
       <name xml:lang="en">Ada Example</name>
       <properties>
-        <property propertyDefinitionRef="propid-16">
+        <property propertyDefinitionRef="propid-18">
           <value>https://example.com/ada.png</value>
         </property>
       </properties>
@@ -56,10 +56,10 @@
     <element identifier="id-customer" xsi:type="BusinessActor">
       <name xml:lang="en">Customer</name>
       <properties>
-        <property propertyDefinitionRef="propid-8">
+        <property propertyDefinitionRef="propid-9">
           <value>true</value>
         </property>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-12">
           <value>person</value>
         </property>
       </properties>
@@ -67,7 +67,7 @@
     <element identifier="id-shop" xsi:type="ApplicationComponent">
       <name xml:lang="en">Shop</name>
       <properties>
-        <property propertyDefinitionRef="propid-12">
+        <property propertyDefinitionRef="propid-13">
           <value>production</value>
         </property>
       </properties>
@@ -78,10 +78,10 @@
     <element identifier="id-cart" xsi:type="ApplicationComponent">
       <name xml:lang="en">Cart service</name>
       <properties>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-12">
           <value>service</value>
         </property>
-        <property propertyDefinitionRef="propid-25">
+        <property propertyDefinitionRef="propid-28">
           <value>gold</value>
         </property>
       </properties>
@@ -89,7 +89,7 @@
     <element identifier="id-cart-rules" xsi:type="ApplicationComponent">
       <name xml:lang="en">Cart rules</name>
       <properties>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-12">
           <value>module</value>
         </property>
       </properties>
@@ -97,10 +97,10 @@
     <element identifier="id-notifier" xsi:type="ApplicationComponent">
       <name xml:lang="en">Notifier</name>
       <properties>
-        <property propertyDefinitionRef="propid-7">
+        <property propertyDefinitionRef="propid-8">
           <value>production</value>
         </property>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-12">
           <value>service</value>
         </property>
       </properties>
@@ -108,16 +108,16 @@
     <element identifier="id-web" xsi:type="ApplicationComponent">
       <name xml:lang="en">Web shop</name>
       <properties>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-12">
           <value>website</value>
         </property>
-        <property propertyDefinitionRef="propid-19">
+        <property propertyDefinitionRef="propid-21">
           <value>https://git.example.com/shop/tree/main/web/</value>
         </property>
-        <property propertyDefinitionRef="propid-22">
+        <property propertyDefinitionRef="propid-25">
           <value>frontend, public</value>
         </property>
-        <property propertyDefinitionRef="propid-24">
+        <property propertyDefinitionRef="propid-27">
           <value>TypeScript, React 19</value>
         </property>
       </properties>
@@ -125,10 +125,10 @@
     <element identifier="id-cart-http" xsi:type="ApplicationInterface">
       <name xml:lang="en">Cart HTTP API</name>
       <properties>
-        <property propertyDefinitionRef="propid-18">
+        <property propertyDefinitionRef="propid-20">
           <value>https</value>
         </property>
-        <property propertyDefinitionRef="propid-29">
+        <property propertyDefinitionRef="propid-32">
           <value>v2</value>
         </property>
       </properties>
@@ -136,10 +136,10 @@
     <element identifier="id-shop-db" xsi:type="DataObject">
       <name xml:lang="en">Shop database</name>
       <properties>
-        <property propertyDefinitionRef="propid-5">
+        <property propertyDefinitionRef="propid-6">
           <value>postgresql</value>
         </property>
-        <property propertyDefinitionRef="propid-6">
+        <property propertyDefinitionRef="propid-7">
           <value>16</value>
         </property>
       </properties>
@@ -158,18 +158,29 @@
         <property propertyDefinitionRef="propid-1">
           <value>[{"name":"id","nullable":false,"type":"uuid"}]</value>
         </property>
-        <property propertyDefinitionRef="propid-17">
+        <property propertyDefinitionRef="propid-19">
           <value>{"columns":["id"]}</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-shop-db-production" xsi:type="DataObject">
+      <name xml:lang="en">shop-db-production</name>
+      <properties>
+        <property propertyDefinitionRef="propid-16">
+          <value>captured</value>
+        </property>
+        <property propertyDefinitionRef="propid-24">
+          <value>[{"columns":[{"name":"id","type":"uuid"}],"table":"carts"}]</value>
         </property>
       </properties>
     </element>
     <element identifier="id-shop-logs" xsi:type="DataObject">
       <name xml:lang="en">Shop logs</name>
       <properties>
-        <property propertyDefinitionRef="propid-9">
+        <property propertyDefinitionRef="propid-10">
           <value>service.name</value>
         </property>
-        <property propertyDefinitionRef="propid-10">
+        <property propertyDefinitionRef="propid-11">
           <value>json</value>
         </property>
       </properties>
@@ -177,7 +188,7 @@
     <element identifier="id-production" xsi:type="Grouping">
       <name xml:lang="en">Production</name>
       <properties>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-12">
           <value>production</value>
         </property>
       </properties>
@@ -185,7 +196,7 @@
     <element identifier="id-shop-cluster" xsi:type="Node">
       <name xml:lang="en">Shop cluster</name>
       <properties>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-12">
           <value>kubernetes-cluster</value>
         </property>
       </properties>
@@ -193,7 +204,7 @@
     <element identifier="id-shop-node" xsi:type="Node">
       <name xml:lang="en">Shop node</name>
       <properties>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-12">
           <value>vm</value>
         </property>
       </properties>
@@ -204,7 +215,7 @@
     <element identifier="id-cart-production" xsi:type="Artifact">
       <name xml:lang="en">cart-production</name>
       <properties>
-        <property propertyDefinitionRef="propid-29">
+        <property propertyDefinitionRef="propid-32">
           <value>2.4.0</value>
         </property>
       </properties>
@@ -215,7 +226,7 @@
         <property propertyDefinitionRef="propid-2">
           <value>main</value>
         </property>
-        <property propertyDefinitionRef="propid-27">
+        <property propertyDefinitionRef="propid-30">
           <value>https://git.example.com/shop</value>
         </property>
       </properties>
@@ -223,10 +234,10 @@
     <element identifier="id-cart-spec" xsi:type="Artifact">
       <name xml:lang="en">Cart API</name>
       <properties>
-        <property propertyDefinitionRef="propid-10">
+        <property propertyDefinitionRef="propid-11">
           <value>openapi</value>
         </property>
-        <property propertyDefinitionRef="propid-27">
+        <property propertyDefinitionRef="propid-30">
           <value>https://docs.example.com/cart.yaml</value>
         </property>
       </properties>
@@ -236,7 +247,7 @@
     <relationship identifier="id-admin-replaces-spec" source="id-shop-admin" target="id-cart-spec" xsi:type="Association" isDirected="true">
       <name xml:lang="en">Replaces</name>
       <properties>
-        <property propertyDefinitionRef="propid-26">
+        <property propertyDefinitionRef="propid-29">
           <value>replaces</value>
         </property>
       </properties>
@@ -247,7 +258,7 @@
     <relationship identifier="id-cart-notifies" source="id-cart" target="id-notifier" xsi:type="Flow">
       <documentation xml:lang="en">Tells about checkouts.</documentation>
       <properties>
-        <property propertyDefinitionRef="propid-20">
+        <property propertyDefinitionRef="propid-22">
           <value>asynchronous</value>
         </property>
       </properties>
@@ -255,7 +266,7 @@
     <relationship identifier="id-cart-reads-carts" source="id-cart" target="id-carts" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-cart-stores" source="id-cart" target="id-notifier" xsi:type="Flow">
       <properties>
-        <property propertyDefinitionRef="propid-15">
+        <property propertyDefinitionRef="propid-17">
           <value>batch</value>
         </property>
       </properties>
@@ -274,7 +285,7 @@
     <relationship identifier="id-customer-uses-web" source="id-web" target="id-customer" xsi:type="Serving">
       <name xml:lang="en">Shops</name>
       <properties>
-        <property propertyDefinitionRef="propid-20">
+        <property propertyDefinitionRef="propid-22">
           <value>synchronous</value>
         </property>
       </properties>
@@ -283,10 +294,13 @@
       <name xml:lang="en">Calls</name>
       <documentation xml:lang="en">Reads and changes the cart.</documentation>
       <properties>
-        <property propertyDefinitionRef="propid-15">
+        <property propertyDefinitionRef="propid-4">
+          <value>{"document":"cart-spec","operationId":"getCart"}</value>
+        </property>
+        <property propertyDefinitionRef="propid-17">
           <value>request-response</value>
         </property>
-        <property propertyDefinitionRef="propid-18">
+        <property propertyDefinitionRef="propid-20">
           <value>https</value>
         </property>
       </properties>
@@ -296,14 +310,14 @@
     </relationship>
     <relationship identifier="rel-access..cart..shop-logs" source="id-cart" target="id-shop-logs" xsi:type="Access" accessType="Write">
       <properties>
-        <property propertyDefinitionRef="propid-28">
+        <property propertyDefinitionRef="propid-31">
           <value>cart</value>
         </property>
       </properties>
     </relationship>
     <relationship identifier="rel-access..shop-cluster..shop-logs" source="id-shop-cluster" target="id-shop-logs" xsi:type="Access" accessType="Write">
       <properties>
-        <property propertyDefinitionRef="propid-28">
+        <property propertyDefinitionRef="propid-31">
           <value>cluster</value>
         </property>
       </properties>
@@ -313,6 +327,7 @@
     <relationship identifier="rel-aggregation..company..ada" source="id-company" target="id-ada" xsi:type="Aggregation" />
     <relationship identifier="rel-aggregation..production..admin-production" source="id-production" target="id-admin-production" xsi:type="Aggregation" />
     <relationship identifier="rel-aggregation..production..cart-production" source="id-production" target="id-cart-production" xsi:type="Aggregation" />
+    <relationship identifier="rel-aggregation..production..shop-db-production" source="id-production" target="id-shop-db-production" xsi:type="Aggregation" />
     <relationship identifier="rel-aggregation..production..shop-node" source="id-production" target="id-shop-node" xsi:type="Aggregation" />
     <relationship identifier="rel-aggregation..sales..shop" source="id-sales" target="id-shop" xsi:type="Aggregation" />
     <relationship identifier="rel-aggregation..shop-team..ada" source="id-shop-team" target="id-ada" xsi:type="Aggregation" />
@@ -324,7 +339,7 @@
         <property propertyDefinitionRef="propid-1">
           <value>cart_id</value>
         </property>
-        <property propertyDefinitionRef="propid-23">
+        <property propertyDefinitionRef="propid-26">
           <value>id</value>
         </property>
       </properties>
@@ -343,7 +358,7 @@
     <relationship identifier="rel-association..cart-production..shop-logs" source="id-cart-production" target="id-shop-logs" xsi:type="Association" isDirected="true">
       <name xml:lang="en">writes</name>
       <properties>
-        <property propertyDefinitionRef="propid-28">
+        <property propertyDefinitionRef="propid-31">
           <value>cart-production</value>
         </property>
       </properties>
@@ -351,13 +366,16 @@
     <relationship identifier="rel-association..cart..cart-spec" source="id-cart" target="id-cart-spec" xsi:type="Association" isDirected="true">
       <name xml:lang="en">documented by</name>
       <properties>
-        <property propertyDefinitionRef="propid-14">
+        <property propertyDefinitionRef="propid-15">
           <value>getCart</value>
         </property>
       </properties>
     </relationship>
     <relationship identifier="rel-association..cart..shop-db" source="id-cart" target="id-shop-db" xsi:type="Association" isDirected="true">
       <name xml:lang="en">provides</name>
+    </relationship>
+    <relationship identifier="rel-association..shop-db-production..shop-db" source="id-shop-db-production" target="id-shop-db" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">snapshot of</name>
     </relationship>
     <relationship identifier="rel-association..shop-team..shop" source="id-shop-team" target="id-shop" xsi:type="Association" isDirected="true">
       <name xml:lang="en">owns</name>
@@ -393,84 +411,93 @@
       <name xml:lang="en">description</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-4" type="string">
-      <name xml:lang="en">email</name>
+      <name xml:lang="en">documentation</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-5" type="string">
-      <name xml:lang="en">engine</name>
+      <name xml:lang="en">email</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-6" type="string">
-      <name xml:lang="en">engineVersion</name>
+      <name xml:lang="en">engine</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-7" type="string">
-      <name xml:lang="en">environments</name>
+      <name xml:lang="en">engineVersion</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-8" type="string">
-      <name xml:lang="en">external</name>
+      <name xml:lang="en">environments</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-9" type="string">
-      <name xml:lang="en">field</name>
+      <name xml:lang="en">external</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-10" type="string">
-      <name xml:lang="en">format</name>
+      <name xml:lang="en">field</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-11" type="string">
-      <name xml:lang="en">kind</name>
+      <name xml:lang="en">format</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-12" type="string">
-      <name xml:lang="en">lifecycle</name>
+      <name xml:lang="en">kind</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-13" type="string">
-      <name xml:lang="en">link</name>
+      <name xml:lang="en">lifecycle</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-14" type="string">
-      <name xml:lang="en">operationId</name>
+      <name xml:lang="en">link</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-15" type="string">
-      <name xml:lang="en">pattern</name>
+      <name xml:lang="en">operationId</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-16" type="string">
-      <name xml:lang="en">picture</name>
+      <name xml:lang="en">origin</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-17" type="string">
-      <name xml:lang="en">primaryKey</name>
+      <name xml:lang="en">pattern</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-18" type="string">
-      <name xml:lang="en">protocol</name>
+      <name xml:lang="en">picture</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-19" type="string">
-      <name xml:lang="en">source</name>
+      <name xml:lang="en">primaryKey</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-20" type="string">
-      <name xml:lang="en">style</name>
+      <name xml:lang="en">protocol</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-21" type="string">
-      <name xml:lang="en">summary</name>
+      <name xml:lang="en">source</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-22" type="string">
-      <name xml:lang="en">tags</name>
+      <name xml:lang="en">style</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-23" type="string">
-      <name xml:lang="en">targetColumns</name>
+      <name xml:lang="en">summary</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-24" type="string">
-      <name xml:lang="en">technologies</name>
+      <name xml:lang="en">tables</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-25" type="string">
-      <name xml:lang="en">tier</name>
+      <name xml:lang="en">tags</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-26" type="string">
-      <name xml:lang="en">type</name>
+      <name xml:lang="en">targetColumns</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-27" type="string">
-      <name xml:lang="en">url</name>
+      <name xml:lang="en">technologies</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-28" type="string">
-      <name xml:lang="en">value</name>
+      <name xml:lang="en">tier</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-29" type="string">
-      <name xml:lang="en">version</name>
+      <name xml:lang="en">type</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-30" type="string">
+      <name xml:lang="en">url</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-31" type="string">
+      <name xml:lang="en">value</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-32" type="string">
+      <name xml:lang="en">version</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-33" type="string">
       <name xml:lang="en">x-example-review</name>
     </propertyDefinition>
   </propertyDefinitions>

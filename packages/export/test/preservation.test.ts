@@ -21,8 +21,8 @@ import { repository } from './helpers.ts';
 const SCOPE: Record<string, readonly string[]> = {
   archimate: [
     ...['domains', 'groups', 'people', 'actors', 'systems', 'components', 'interfaces'],
-    ...['dataStores', 'tables', 'logSources', 'environments', 'resources', 'deployments'],
-    ...['repositories', 'documents', 'interactions', 'relationships'],
+    ...['dataStores', 'tables', 'dataSnapshots', 'logSources', 'environments', 'resources'],
+    ...['deployments', 'repositories', 'documents', 'interactions', 'relationships'],
   ],
   asyncapi: ['interfaces', 'operations', 'messages', 'channels', 'types', 'securitySchemes'],
   avro: ['interfaces', 'operations', 'messages', 'types'],

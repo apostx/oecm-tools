@@ -37,7 +37,7 @@ const STEP_MEMBERS: Record<string, readonly string[]> = {
 
 /** The members of a flow that BPMN writes otherwise than as properties. */
 const FLOW_MEMBERS = [
-  ...['name', 'description', 'summary', 'language', 'formats', 'steps', 'phases'],
+  ...['name', 'description', 'summary', 'formats', 'steps', 'phases'],
   ...['trigger', 'startedBy'],
 ];
 

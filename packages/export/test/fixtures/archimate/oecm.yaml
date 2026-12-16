@@ -71,6 +71,12 @@ tables:
     relations:
       - { name: cart_items_cart_fk, table: carts, columns: [cart_id], targetColumns: [id] }
       - { table: carts, columns: [cart_id], description: The cart of the item again. }
+dataSnapshots:
+  shop-db-production:
+    store: shop-db
+    origin: captured
+    environment: production
+    tables: [{ table: carts, columns: [{ name: id, type: uuid }] }]
 logSources:
   shop-logs:
     name: Shop logs
@@ -112,6 +118,7 @@ interactions:
     target: cart-http
     pattern: request-response
     protocol: https
+    documentation: [{ document: cart-spec, operationId: getCart }]
     description: "Reads and changes the cart.\u0007"
   cart-notifies:
     source: cart

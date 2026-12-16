@@ -22,6 +22,7 @@ export const ELEMENTS: ReadonlyArray<[collection: string, type: string]> = [
   ['interfaces', 'ApplicationInterface'],
   ['dataStores', 'DataObject'],
   ['tables', 'DataObject'],
+  ['dataSnapshots', 'DataObject'],
   ['logSources', 'DataObject'],
   ['environments', 'Grouping'],
   ['resources', 'Node'],
@@ -40,6 +41,7 @@ const STRUCTURE: Record<string, readonly string[]> = {
   interface: ['provider'],
   'data-store': ['provider'],
   table: ['store', 'domain', 'relations'],
+  'data-snapshot': ['store', 'environment'],
   'log-source': ['writers'],
   resource: ['environment', 'parent', 'system'],
   deployment: ['component', 'system', 'environment', 'resources'],
@@ -236,6 +238,12 @@ class ArchimateWriter {
       const value = plain ? String(link['url']) : JSON.stringify(written);
       properties.push({ key: 'link', value });
     }
+    // A relationship has its documents as properties, since it cannot be associated with them.
+    if (id !== undefined && !this.#ids.has(id)) {
+      for (const locator of list(entity['documentation'])) {
+        properties.push({ key: 'documentation', value: JSON.stringify(locator) });
+      }
+    }
     for (const [key, value] of Object.entries(entity)) {
       if (used.has(key) || MODEL_RECORD_MEMBERS.includes(key)) continue;
       properties.push({ key, value: this.#stringOf(key, value) });
@@ -377,6 +385,10 @@ class ArchimateWriter {
       case 'data-store':
         this.#associate(text(entity['provider']), id, 'provides');
         break;
+      case 'data-snapshot':
+        this.#associate(id, text(entity['store']), 'snapshot of');
+        this.#link('Aggregation', text(entity['environment']), id);
+        break;
       case 'table':
         this.#link('Composition', text(entity['store']), id);
         this.#link('Aggregation', domain, id);
@@ -416,9 +428,13 @@ class ArchimateWriter {
     }
   }
 
-  /** The owner and the documents of an entity. */
+  /**
+   * The owner and the documents of an entity. A relationship cannot be the source of an
+   * association, so the documents of interactions and relationships are properties of their own.
+   */
   #common(id: string, entity: Json): void {
     this.#associate(text(entity['owner']), id, 'owns');
+    if (!this.#ids.has(id)) return;
     for (const locator of list(entity['documentation'])) {
       const properties = this.#propertiesOf(locator, ['document']);
       this.#associate(id, text(locator['document']), 'documented by', id, properties);
