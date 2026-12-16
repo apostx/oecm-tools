@@ -128,7 +128,7 @@ and the CALM command line 1.76 at hand:
 
 | Check                  | Result                          |
 | ---------------------- | ------------------------------- |
-| `npx vitest run`       | 41 files, 548 tests, all passed |
+| `npx vitest run`       | 43 files, 559 tests, all passed |
 | `npm run typecheck`    | no errors                       |
 | `npm run format:check` | no issues                       |
 
