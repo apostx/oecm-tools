@@ -14,6 +14,7 @@ import { graphql } from './graphql.ts';
 import { jsonSchema } from './json-schema.ts';
 import { mongodb } from './mongodb.ts';
 import { openapi } from './openapi.ts';
+import { openlineage } from './openlineage.ts';
 import { protobuf } from './protobuf.ts';
 import { skos } from './skos.ts';
 import { sql } from './sql.ts';
@@ -55,6 +56,7 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   'json-schema': jsonSchema,
   mongodb,
   openapi,
+  openlineage,
   protobuf,
   skos,
   sql,
@@ -75,6 +77,7 @@ export {
   jsonSchema,
   mongodb,
   openapi,
+  openlineage,
   protobuf,
   skos,
   sql,

@@ -38,6 +38,7 @@ const SCOPE: Record<string, readonly string[]> = {
   graphql: ['interfaces', 'operations', 'types'],
   'json-schema': ['types'],
   mongodb: ['dataStores', 'tables', 'dataSnapshots'],
+  openlineage: ['dataStores', 'tables'],
   openapi: ['interfaces', 'operations', 'types', 'securitySchemes'],
   protobuf: ['interfaces', 'operations', 'messages', 'types'],
   skos: ['glossaries', 'topics', 'terms'],
@@ -62,6 +63,11 @@ const ELSEWHERE = 'Requests and types that no message refers to are written by o
 const NO_DOCUMENT = 'An interface without operations of the format has no document';
 
 const UNWRITTEN: Record<string, readonly Unwritten[]> = {
+  openlineage: [
+    ['platform', '/models/0/dataStores/orders-data/enums', 'Not in the files', 'No enums'],
+    ['platform', '/models/0/tables/orders/indexes', 'Not in the files', 'No indexes'],
+    ['platform', '/models/0/tables/order-items/relations', 'Not in the files', 'No relations'],
+  ],
   dynamodb: [
     ['platform', '/models/0/dataStores/orders-data', 'Not in the files', 'A relational store'],
     ['platform', '/models/0/tables/', 'Not in the files', 'Tables of a relational store'],

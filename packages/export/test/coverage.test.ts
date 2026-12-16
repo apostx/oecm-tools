@@ -196,6 +196,9 @@ const PROBES: Record<string, Record<string, Probe>> = {
     'A script': /^db\.createCollection\(/m,
     'Keys: `1`, `-1`': [/\{"[\w.]+":1[,}]/, /"[\w.]+":-1[,}]/],
   },
+  openlineage: {
+    'A file': /^\[\n {2}\{\n {4}"eventTime"/,
+  },
   sql: {
     '`CREATE TYPE … AS ENUM`': /^CREATE TYPE \S+ AS ENUM \(/m,
     '`DEFAULT`: a string, number, `TRUE`, `FALSE`, `NULL`': [

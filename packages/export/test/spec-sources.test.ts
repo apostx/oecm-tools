@@ -267,6 +267,36 @@ const DEFINITIONS: Record<string, () => Promise<Definition>> = {
       values: table.values,
     };
   },
+  openlineage: async () => {
+    // The events of OpenLineage 2-0-2 and the dataset and job facets of OpenLineage 1.56.
+    const base = join(repository, 'packages/export/test/parsers/openlineage');
+    const schemas = readdirSync(base)
+      .filter((file) => file.endsWith('.json'))
+      .map((file) => [file, readJson(join(base, file))] as const);
+    const found = schemas.map(([file, schema]) =>
+      fromSchema(
+        Object.fromEntries(
+          Object.entries(definitionsOf(schema)).map(([where, value]) => [
+            `${file}#${where}`,
+            value,
+          ]),
+        ),
+        () => false,
+      ),
+    );
+    const facets = schemas
+      .filter(([file]) => file !== 'OpenLineage.json')
+      .flatMap(([file, schema]) =>
+        Object.keys(((schema['properties'] as Json | undefined) ?? {}) as Json).map((name) => ({
+          name,
+          where: file,
+        })),
+      );
+    return {
+      members: [...found.flatMap((definition) => definition.members), ...facets],
+      values: found.flatMap((definition) => definition.values),
+    };
+  },
   elasticsearch: async () => ({
     // Elasticsearch 8.17: the body of a request that creates an index, the members of a mapping
     // and its metadata fields, the mapping parameters of fields, the bulk actions, and the
@@ -617,6 +647,7 @@ const NOT_NAMED: Record<string, Record<string, Not>> = {
   dynamodb: {},
   elasticsearch: {},
   mongodb: {},
+  openlineage: {},
   sql: {},
 };
 

@@ -1,0 +1,91 @@
+# Every construct of the OpenLineage export, and the cases it leaves out. The events pass the
+# schemas of OpenLineage 2-0-2 and of its facets.
+oecm: '0.1'
+name: OpenLineage constructs
+groups:
+  data-team: { name: Data team }
+people:
+  ada: { name: Ada }
+systems:
+  shop: { name: Shop }
+components:
+  orders-api:
+    system: shop
+    name: Orders API
+    summary: Takes orders.
+    owner: data-team
+    tags: [critical]
+  reporting:
+    system: shop
+    description: Builds the reports.
+  warehouse-loader:
+    system: shop
+dataStores:
+  shop-db:
+    name: Shop database
+    description: The database of the shop.
+    kind: relational
+    engine: PostgreSQL 16
+    owner: data-team
+  warehouse:
+    kind: analytical
+tables:
+  orders:
+    store: shop-db
+    schema: sales
+    description: One row for each order.
+    owner: ada
+    tags: [pii, core]
+    columns:
+      - { name: id, type: bigint, description: The order. }
+      - { name: customer, type: jsonb, fields: [{ name: email, type: text, description: Where to write. }] }
+      - { name: lines, type: array, items: { type: object, fields: [{ name: sku, type: text }] } }
+      - { name: total, type: numeric }
+  customers:
+    store: shop-db
+    summary: Who buys.
+    columns:
+      - { name: email, type: text }
+      - { name: country, type: text }
+  daily-sales:
+    store: warehouse
+    kind: view
+    name: daily_sales
+    columns:
+      - { name: day, type: date }
+      - { name: revenue, type: numeric }
+      - { name: country, type: text }
+    lineage:
+      - name: aggregate
+        description: Sums the orders of each day.
+        from:
+          - { table: orders, sourceColumns: [total], columns: [revenue] }
+          - { table: customers, sourceColumns: [country], columns: [country] }
+          - { table: customers, sourceColumns: [email] }
+      - from:
+          - { table: orders }
+          - { table: customers, columns: [day] }
+  raw-events:
+    store: warehouse
+relationships:
+  orders-api-writes-orders:
+    type: writes
+    source: orders-api
+    target: orders
+  orders-api-reads-shop-db:
+    type: reads
+    source: orders-api
+    target: shop-db
+    description: Looks up customers.
+  reporting-reads-sales:
+    type: reads
+    source: reporting
+    target: daily-sales
+interactions:
+  loader-to-api:
+    source: warehouse-loader
+    target: orders-api
+    dataAccess:
+      - { table: raw-events, mode: write }
+      - { table: orders, mode: read, columns: [id, total] }
+      - { table: daily-sales, mode: read-write, description: Rebuilds the view. }
