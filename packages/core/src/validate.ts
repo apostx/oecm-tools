@@ -144,6 +144,18 @@ export interface LoadOptions extends ValidateOptions {
   /** The hosts that remote content may come from; by default any host whose content is pinned. */
   allowedHosts?: readonly string[];
   fetch?: typeof globalThis.fetch;
+  /** Changes the content of each document after it is read, as `oecm migrate` does. */
+  transform?: (url: URL, bytes: Uint8Array) => Uint8Array;
+}
+
+/**
+ * Whether this tool reads models of a version: the version of the specification it implements, or
+ * an earlier minor version of the same major version.
+ */
+export function isSupportedVersion(version: string): boolean {
+  const match = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
+  const [major, minor] = SPEC_VERSION.split('.').map(Number) as [number, number];
+  return match !== null && Number(match[1]) === major && major > 0 && Number(match[2]) <= minor;
 }
 
 /** The URI of a model given as a URL, a URI string or a file path. */
@@ -178,6 +190,16 @@ export async function loadModel(
       ...(options.offline === undefined ? {} : { offline: options.offline }),
       ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
     });
+  }
+  const transform = options.transform;
+  if (transform) {
+    const inner = loader;
+    loader = {
+      async load(url: URL) {
+        const result = await inner.load(url);
+        return result.ok ? { ok: true, bytes: transform(url, result.bytes) } : result;
+      },
+    };
   }
   const resolution = await resolveRoot(rootUri, {
     loader,
@@ -255,6 +277,8 @@ class ModelValidator {
   readonly #modelReferences = new Map<string, OwnedReference[]>();
   /** The format blocks of all models, merged: those of the logical model; none without any. */
   #formats: Record<string, unknown> | undefined;
+  /** The version of the root model. */
+  #version: string = SPEC_VERSION;
 
   constructor(resolution: ResolveResult, options: ValidateOptions) {
     this.#root = resolution.root;
@@ -319,14 +343,17 @@ class ModelValidator {
       );
       return false;
     }
-    if (version !== SPEC_VERSION) {
+    if (!isSupportedVersion(version)) {
+      const hint = version.startsWith('0.') ? '; "oecm migrate" rewrites it' : '';
       this.#report(
         'unsupported-version',
-        `version "${version}" is not supported; this tool reads version "${SPEC_VERSION}"`,
+        `version "${version}" is not supported; this tool reads version "${SPEC_VERSION}" and ` +
+          `the earlier minor versions of it${hint}`,
         ['oecm'],
       );
       return false;
     }
+    this.#version = version;
     return true;
   }
 
@@ -371,10 +398,10 @@ class ModelValidator {
         `the version must be a string, such as "${SPEC_VERSION}"; quote it in YAML`,
         [...tokens, 'oecm'],
       );
-    } else if (tokens.length > 0 && version !== undefined && version !== SPEC_VERSION) {
+    } else if (tokens.length > 0 && version !== undefined && version !== this.#version) {
       this.#report(
         'version-mismatch',
-        `this model states version "${version}"; the root model is version "${SPEC_VERSION}"`,
+        `this model states version "${version}"; the root model is version "${this.#version}"`,
         [...tokens, 'oecm'],
       );
     }

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
 
-export const SPEC_VERSION = '0.1';
+export const SPEC_VERSION = '1.0';
 
 const SCHEMA_FILES = [
   'core.schema.json',

@@ -50,7 +50,7 @@ describe('model index', () => {
     expect(Object.keys(index.documents)).toContain('orders/contracts.yaml');
     expect(Object.keys(index.entities)).toEqual([...result.entities.keys()]);
     const schema = JSON.parse(
-      readFileSync(join(repository, 'schemas/0.1/index.schema.json'), 'utf8'),
+      readFileSync(join(repository, 'schemas/1.0/index.schema.json'), 'utf8'),
     ) as object;
     const validate = new Ajv2020({ strict: true }).compile(schema);
     expect(validate(index), JSON.stringify(validate.errors)).toBe(true);

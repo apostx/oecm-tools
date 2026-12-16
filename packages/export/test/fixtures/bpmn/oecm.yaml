@@ -1,5 +1,5 @@
 # Every construct that the BPMN exporter writes, as spec/formats/bpmn.md maps it.
-oecm: '0.1'
+oecm: '1.0'
 name: Example shop
 groups:
   shop-team: { name: Shop team }

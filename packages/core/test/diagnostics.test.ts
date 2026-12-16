@@ -16,10 +16,13 @@ const wrongLock = {
   resources: { [remote]: { integrity: integrityOf(new TextEncoder().encode('other')) } },
 };
 
-type ModelCode = Exclude<DiagnosticCode, `export-${string}` | `index-${string}`>;
+type ModelCode = Exclude<
+  DiagnosticCode,
+  `export-${string}` | `index-${string}` | `migrate-${string}`
+>;
 
-// Exporters report the export-* codes, and reading through an index the index-* codes; their tests
-// cover them.
+// Exporters report the export-* codes, reading through an index the index-* codes, and migrations
+// the migrate-* codes; their tests cover them.
 const cases: Record<ModelCode, Parameters<typeof check>> = {
   'parse-error': [{ 'oecm.yaml': 'oecm: [\n' }],
   'duplicate-key': [{ 'oecm.yaml': model('name: a\nname: b\n') }],
@@ -115,7 +118,7 @@ describe('diagnostic codes', () => {
   it('has a case for every code', () => {
     expect(Object.keys(cases).sort()).toEqual(
       Object.keys(DIAGNOSTIC_SEVERITY)
-        .filter((code) => !code.startsWith('export-') && !code.startsWith('index-'))
+        .filter((code) => !/^(export|index|migrate)-/.test(code))
         .sort(),
     );
   });

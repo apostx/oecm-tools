@@ -1,6 +1,6 @@
 # Every construct of the Elasticsearch export, and the cases it leaves out. The requests run on
 # Elasticsearch 8.17.
-oecm: '0.1'
+oecm: '1.0'
 name: Elasticsearch constructs
 dataStores:
   shop-search:

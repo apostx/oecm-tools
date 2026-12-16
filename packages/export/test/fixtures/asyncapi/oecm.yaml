@@ -1,5 +1,5 @@
 # Every construct of the AsyncAPI export, and the cases it reports.
-oecm: '0.1'
+oecm: '1.0'
 name: AsyncAPI constructs
 environments:
   production: { name: Production }

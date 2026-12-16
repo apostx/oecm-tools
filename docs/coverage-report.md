@@ -1,6 +1,6 @@
 # Coverage report
 
-The coverage of each export format by the model of version 0.1, and how it is verified. The
+The coverage of each export format by the model of version 1.0, and how it is verified. The
 [page of each format](../spec/formats/README.md) has the full matrix; this report sums them up. A
 format is **supported** when the model holds every construct of the format's version; it is
 **partial** when some construct is not covered yet, or is presentation or not model data, which the

@@ -18,6 +18,7 @@ import {
   LOCKFILE_NAME,
   LockfileError,
   loadModel,
+  migrateModel,
   parseIndex,
   readLockfile,
   resolveRoot,
@@ -54,6 +55,7 @@ Commands:
   resolve <file>        Write the normalized form of a model
   bundle <file>         Write a model as one document, with every include replaced
   lock <file>           Pin the remote content a model includes in the lock file
+  migrate <file>        Rewrite a model of an earlier version for this version, in place
   export <file>         Write a model in an export format
   reliability <file>    Report how far the entities can be relied on, and contradicting claims
   index <file>          Write the index of a model: where each entity is written
@@ -110,6 +112,7 @@ const COMMAND_OPTIONS: Record<string, readonly OptionName[]> = {
   resolve: ['format', 'output', 'canonical', 'root', 'allow-host', 'lockfile', 'offline'],
   bundle: ['format', 'output', 'root', 'allow-host', 'lockfile', 'offline'],
   lock: ['root', 'allow-host', 'lockfile', 'offline', 'update'],
+  migrate: ['root', 'allow-host', 'lockfile', 'offline'],
   export: ['format', 'output', 'strict', 'root', 'allow-host', 'lockfile', 'offline'],
   reliability: ['format', 'at', 'root', 'allow-host', 'lockfile', 'offline'],
   index: ['output', 'root', 'allow-host', 'lockfile', 'offline'],
@@ -168,6 +171,8 @@ export async function run(argv: readonly string[], io: Io): Promise<number> {
         return await reliability(files[0]!, values, io);
       case 'index':
         return await indexModel(files[0]!, values, io);
+      case 'migrate':
+        return await migrate(files[0]!, values, io);
       default:
         return await lock(files[0]!, values, io);
     }
@@ -323,6 +328,26 @@ async function lock(file: string, values: Values, io: Io): Promise<number> {
     }\n`,
   );
   return result.valid ? EXIT_OK : EXIT_INVALID;
+}
+
+async function migrate(file: string, values: Values, io: Io): Promise<number> {
+  const migration = await migrateModel(entryUri(file, io), loadOptions(values, io));
+  for (const diagnostic of [...migration.model.diagnostics, ...migration.diagnostics]) {
+    io.stdout(`${formatDiagnostic(diagnostic, io.cwd)}\n`);
+  }
+  if (!migration.model.valid) {
+    io.stdout(`${file}: ${summary(migration.model)}; nothing was migrated\n`);
+    return EXIT_INVALID;
+  }
+  for (const [uri, content] of migration.documents) {
+    const path = fileURLToPath(uri);
+    await writeFile(path, content);
+    io.stdout(`${displayPath(path, io.cwd)}: migrated to version ${SPEC_VERSION}\n`);
+  }
+  if (migration.documents.size === 0 && migration.diagnostics.length === 0) {
+    io.stdout(`${file}: version ${SPEC_VERSION} already, nothing to migrate\n`);
+  }
+  return EXIT_OK;
 }
 
 async function exportModel(file: string, values: Values, io: Io): Promise<number> {

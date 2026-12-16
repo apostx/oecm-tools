@@ -18,7 +18,7 @@ function pages(directory: string): string[] {
 /** The members of a model: an example that starts with one of them is a model, or a part of one. */
 const MODEL_MEMBERS = Object.keys(
   (
-    JSON.parse(readFileSync(join(repository, 'schemas/0.1/model.schema.json'), 'utf8')) as {
+    JSON.parse(readFileSync(join(repository, 'schemas/1.0/model.schema.json'), 'utf8')) as {
       $defs: { model: { properties: Record<string, unknown> } };
     }
   ).$defs.model.properties,
@@ -35,7 +35,7 @@ function examples(page: string): Array<{ line: number; text: string }> {
     }
     const end = lines.indexOf('```', index + 1);
     const text = lines.slice(index + 1, end).join('\n');
-    found.push({ line: index + 2, text: first === 'oecm' ? text : `oecm: '0.1'\n${text}` });
+    found.push({ line: index + 2, text: first === 'oecm' ? text : `oecm: '1.0'\n${text}` });
     index = end;
   }
   return found;

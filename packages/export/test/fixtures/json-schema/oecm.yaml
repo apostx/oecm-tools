@@ -1,5 +1,5 @@
 # Every construct of the JSON Schema export, and the cases it reports.
-oecm: '0.1'
+oecm: '1.0'
 name: JSON Schema constructs
 formats:
   json-schema: { comment: The model has no schema. }

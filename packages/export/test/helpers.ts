@@ -21,7 +21,7 @@ export function loadExample(): Promise<ModelResult> {
 export async function modelOf(yaml: string): Promise<ModelResult> {
   const uri = 'file:///models/oecm.yaml';
   const result = validateResolved(
-    await resolveRoot(uri, { loader: new MemoryLoader({ [uri]: `oecm: '0.1'\n${yaml}` }) }),
+    await resolveRoot(uri, { loader: new MemoryLoader({ [uri]: `oecm: '1.0'\n${yaml}` }) }),
   );
   expect(result.diagnostics).toEqual([]);
   return result;

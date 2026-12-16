@@ -428,7 +428,7 @@
       "namespace": "orders"
     }
   ],
-  "oecm": "0.1",
+  "oecm": "1.0",
   "operations": {
     "orders/get-order": {
       "bindings": {

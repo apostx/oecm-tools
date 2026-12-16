@@ -1,7 +1,7 @@
 // BPMN 2.0.2: a process model for each flow, with its diagram, which bpmn.io and Camunda Modeler
 // open. spec/formats/bpmn.md has the coverage matrix.
 
-import { MODEL_RECORD_MEMBERS } from '@oecm/core';
+import { MODEL_RECORD_MEMBERS, SPEC_VERSION } from '@oecm/core';
 import type { Exporter } from './index.ts';
 import { compare, list, record, text, texts, uniqueDiagnostics, View, type Json } from './view.ts';
 import { escapeAttribute, escapeText, NOT_XML } from './xml.ts';
@@ -12,7 +12,7 @@ const DC = 'http://www.omg.org/spec/DD/20100524/DC';
 const DI = 'http://www.omg.org/spec/DD/20100524/DI';
 const XSI = 'http://www.w3.org/2001/XMLSchema-instance';
 /** The vocabulary of the members that BPMN has no place for, as for SKOS. */
-export const OECM_VOCABULARY = 'https://apostx.github.io/open-enterprise-context-model/vocab/0.1/';
+export const OECM_VOCABULARY = 'https://apostx.github.io/open-enterprise-context-model/vocab/1/';
 
 /** The size of the shapes of the diagram, and the space between them. */
 const SIZES: Record<string, readonly [number, number]> = {
@@ -751,7 +751,7 @@ class BpmnWriter {
     const messages = [...new Set(writers.flatMap((writer) => [...writer.messages]))].sort(compare);
     const out = [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      `<bpmn:definitions xmlns:bpmn="${BPMN_NAMESPACE}" xmlns:bpmndi="${BPMNDI}" xmlns:dc="${DC}" xmlns:di="${DI}" xmlns:xsi="${XSI}" xmlns:oecm="${OECM_VOCABULARY}" id="definitions" targetNamespace="urn:oecm:${this.#flow.replace('/', ':')}" exporter="OECM" exporterVersion="0.1">`,
+      `<bpmn:definitions xmlns:bpmn="${BPMN_NAMESPACE}" xmlns:bpmndi="${BPMNDI}" xmlns:dc="${DC}" xmlns:di="${DI}" xmlns:xsi="${XSI}" xmlns:oecm="${OECM_VOCABULARY}" id="definitions" targetNamespace="urn:oecm:${this.#flow.replace('/', ':')}" exporter="OECM" exporterVersion="${SPEC_VERSION}">`,
     ];
     for (const resource of resources) {
       out.push(

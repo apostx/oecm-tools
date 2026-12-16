@@ -60,5 +60,5 @@ export function where(result: { diagnostics: readonly Diagnostic[] }): string[] 
 
 /** A root model document with the given YAML body. */
 export function model(body: string): string {
-  return `oecm: '0.1'\n${body}`;
+  return `oecm: '1.0'\n${body}`;
 }

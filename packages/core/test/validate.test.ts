@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalize } from '../src/index.ts';
+import { canonicalize, isSupportedVersion, SPEC_VERSION } from '../src/index.ts';
 import { BASE, check, codes, model, where } from './helpers.ts';
 
 describe('versions', () => {
@@ -12,12 +12,25 @@ describe('versions', () => {
   it('refuses other versions and unquoted ones', async () => {
     expect(codes(await check({ 'oecm.yaml': "oecm: '0.2'\n" }))).toEqual(['unsupported-version']);
     expect(codes(await check({ 'oecm.yaml': 'oecm: 0.1\n' }))).toEqual(['invalid-type']);
+    const older = await check({ 'oecm.yaml': "oecm: '0.1'\n" });
+    expect(older.diagnostics[0]?.message).toContain('"oecm migrate" rewrites it');
+  });
+
+  it('reads the earlier minor versions of its major version, and no later one', () => {
+    expect(isSupportedVersion(SPEC_VERSION)).toBe(true);
+    const [major, minor] = SPEC_VERSION.split('.').map(Number) as [number, number];
+    expect(isSupportedVersion(`${major}.${minor + 1}`)).toBe(false);
+    expect(isSupportedVersion(`${major + 1}.0`)).toBe(false);
+    expect(isSupportedVersion(`${major - 1}.9`)).toBe(false);
+    for (const version of ['1', '1.0.0', '01.0', 'v1.0', '']) {
+      expect(isSupportedVersion(version), version).toBe(false);
+    }
   });
 
   it('requires nested models to state the same version, if any', async () => {
     const result = await check({
       'oecm.yaml': model(
-        "models:\n  - { oecm: '0.2' }\n  - { oecm: 0.1 }\n  - { oecm: '0.1' }\n  - {}\n",
+        "models:\n  - { oecm: '0.2' }\n  - { oecm: 0.1 }\n  - { oecm: '1.0' }\n  - {}\n",
       ),
     });
     expect(where(result)).toEqual([
@@ -386,7 +399,7 @@ types:
     });
     expect(split.diagnostics).toEqual([]);
     expect(split.normalized).toEqual({
-      oecm: '0.1',
+      oecm: '1.0',
       domains: {
         a: { language: 'fr' },
         'b/d': { language: 'de' },

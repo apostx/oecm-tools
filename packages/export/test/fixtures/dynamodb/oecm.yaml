@@ -1,6 +1,6 @@
 # Every construct of the DynamoDB export, and the cases it leaves out. The templates pass cfn-lint,
 # and their tables and items load into DynamoDB Local.
-oecm: '0.1'
+oecm: '1.0'
 name: DynamoDB constructs
 dataStores:
   shop-tables:

@@ -1,5 +1,5 @@
 /**
- * The members that the schemas of version 0.1 allow in the entities of a collection, as paths such
+ * The members that the schemas of version 1.0 allow in the entities of a collection, as paths such
  * as `columns[].name`, and the members that the entities of a model have, in the same form. A
  * path ending in `*` stands for a member whose definition contains itself, such as the fields of a
  * column; one level of it is enough.

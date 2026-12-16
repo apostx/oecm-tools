@@ -1,7 +1,7 @@
 # Every construct that the PROV-O exporter writes: the sources of a model, the citations, the
 # alternatives, reliabilities, coverage and former identifiers of its entities, and what the
 # models say about how they were made.
-oecm: '0.1'
+oecm: '1.0'
 id: shop-model
 name: Bolt
 title: Shop

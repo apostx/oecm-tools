@@ -1,5 +1,5 @@
 # Documents of every format that the documents exporter names files for, and of others.
-oecm: '0.1'
+oecm: '1.0'
 documents:
   orders-openapi:
     name: Orders API description

@@ -4,7 +4,7 @@
 import { compare, record } from './view.ts';
 
 /** The namespace of the OECM vocabulary: properties for what other vocabularies have none for. */
-export const OECM_VOCABULARY = 'https://apostx.github.io/open-enterprise-context-model/vocab/0.1/';
+export const OECM_VOCABULARY = 'https://apostx.github.io/open-enterprise-context-model/vocab/1/';
 
 /** The subject of statements: an IRI of the graph, or a blank node written where it is used. */
 export class Node {

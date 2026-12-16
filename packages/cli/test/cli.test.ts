@@ -55,7 +55,7 @@ describe('oecm validate', () => {
   it('reports problems as file:line:column and fails', async () => {
     await write({
       'oecm.yaml':
-        "oecm: '0.1'\ndomains:\n  a: { owner: nobody }\n  b: { name: B }\n  b2: { parent: a, x-ok: 1, colour: red }\n",
+        "oecm: '1.0'\ndomains:\n  a: { owner: nobody }\n  b: { name: B }\n  b2: { parent: a, x-ok: 1, colour: red }\n",
     });
     expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_INVALID);
     expect(out).toBe(
@@ -66,7 +66,7 @@ describe('oecm validate', () => {
   });
 
   it('prints related locations as notes', async () => {
-    await write({ 'oecm.yaml': "oecm: '0.1'\ndomains: { a: {} }\ngroups: { a: {} }\n" });
+    await write({ 'oecm.yaml': "oecm: '1.0'\ndomains: { a: {} }\ngroups: { a: {} }\n" });
     expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_INVALID);
     expect(out).toContain('  oecm.yaml:2:12: note: "a" is first defined here\n');
   });
@@ -74,7 +74,7 @@ describe('oecm validate', () => {
   it('fails on warnings with --strict', async () => {
     await write({
       'oecm.yaml':
-        "oecm: '0.1'\ngroups: { t: {} }\nmodels: [{ namespace: n, groups: { t: {} }, domains: { a: { owner: t } } }]\n",
+        "oecm: '1.0'\ngroups: { t: {} }\nmodels: [{ namespace: n, groups: { t: {} }, domains: { a: { owner: t } } }]\n",
     });
     expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_OK);
     expect(out).toMatch(/oecm\.yaml: valid, 1 warning\n$/);
@@ -96,7 +96,7 @@ describe('oecm validate', () => {
   });
 
   it('writes JSON', async () => {
-    await write({ 'a.yaml': "oecm: '0.1'\n", 'b.yaml': 'name: B\n' });
+    await write({ 'a.yaml': "oecm: '1.0'\n", 'b.yaml': 'name: B\n' });
     expect(await oecm('validate', '--format', 'json', 'a.yaml', 'b.yaml')).toBe(EXIT_INVALID);
     const report = JSON.parse(out) as {
       valid: boolean;
@@ -132,7 +132,7 @@ describe('oecm resolve', () => {
   });
 
   it('fails on an invalid model', async () => {
-    await write({ 'oecm.yaml': "oecm: '0.1'\ndomains: { a: { parent: b } }\n" });
+    await write({ 'oecm.yaml': "oecm: '1.0'\ndomains: { a: { parent: b } }\n" });
     expect(await oecm('resolve', 'oecm.yaml')).toBe(EXIT_INVALID);
     expect(out).toBe('');
     expect(err).toContain('error unknown-reference');
@@ -150,9 +150,9 @@ describe('oecm bundle', () => {
   });
 
   it('writes JSON for JSON models', async () => {
-    await write({ 'oecm.json': '{"oecm": "0.1", "name": "N"}' });
+    await write({ 'oecm.json': '{"oecm": "1.0", "name": "N"}' });
     expect(await oecm('bundle', 'oecm.json')).toBe(EXIT_OK);
-    expect(JSON.parse(out)).toEqual({ oecm: '0.1', name: 'N' });
+    expect(JSON.parse(out)).toEqual({ oecm: '1.0', name: 'N' });
   });
 });
 
@@ -162,7 +162,7 @@ describe('oecm lock', () => {
   const fetch = (async () => new Response(content)) as unknown as typeof globalThis.fetch;
 
   it('pins remote content, which validate then reads', async () => {
-    await write({ 'oecm.yaml': `oecm: '0.1'\nmodels: ['${remote}']\n` });
+    await write({ 'oecm.yaml': `oecm: '1.0'\nmodels: ['${remote}']\n` });
     expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_INVALID);
     expect(out).toContain('include-unpinned');
     out = '';
@@ -180,7 +180,7 @@ describe('oecm lock', () => {
   });
 
   it('reads remote content only from the allowed hosts', async () => {
-    await write({ 'oecm.yaml': `oecm: '0.1'\nmodels: ['${remote}']\n` });
+    await write({ 'oecm.yaml': `oecm: '1.0'\nmodels: ['${remote}']\n` });
     const args = ['lock', '--allow-host', 'other.example.com', 'oecm.yaml'];
     expect(await run(args, io({ fetch }))).toBe(EXIT_INVALID);
     expect(out).toContain('include-not-allowed');
@@ -196,9 +196,40 @@ describe('oecm lock', () => {
   });
 
   it('reports a broken lock file', async () => {
-    await write({ 'oecm.yaml': "oecm: '0.1'\n", 'oecm.lock.json': '{"lockfileVersion": 2}' });
+    await write({ 'oecm.yaml': "oecm: '1.0'\n", 'oecm.lock.json': '{"lockfileVersion": 2}' });
     expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_INVALID);
     expect(err).toMatch(/is not an OECM lock file of version 1/);
+  });
+});
+
+describe('oecm migrate', () => {
+  it('rewrites a model of 0.1 in place', async () => {
+    await write({
+      'oecm.yaml': "oecm: '0.1'\nmodels: [./team.yaml]\ncomponents: { api: { name: API } }\n",
+      'team.yaml':
+        "oecm: '0.1'\nnamespace: team\ncomponents: { worker: { name: Worker } }\n" +
+        'interactions:\n  calls: { source: worker, target: /api }\n',
+    });
+    expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_INVALID);
+    out = '';
+    expect(await oecm('migrate', 'oecm.yaml')).toBe(EXIT_OK);
+    expect(out).toBe('oecm.yaml: migrated to version 1.0\nteam.yaml: migrated to version 1.0\n');
+    expect(await readFile(join(cwd, 'team.yaml'), 'utf8')).toBe(
+      "oecm: '1.0'\nnamespace: team\ncomponents: { worker: { name: Worker } }\n" +
+        'interactions:\n  calls: { source: worker, target: /api, dataFlow: to-target }\n',
+    );
+    out = '';
+    expect(await oecm('migrate', 'oecm.yaml')).toBe(EXIT_OK);
+    expect(out).toBe('oecm.yaml: version 1.0 already, nothing to migrate\n');
+    expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_OK);
+  });
+
+  it('writes nothing when the model is not valid', async () => {
+    await write({ 'oecm.yaml': "oecm: '0.1'\ncomponents: { api: { system: missing } }\n" });
+    expect(await oecm('migrate', 'oecm.yaml')).toBe(EXIT_INVALID);
+    expect(out).toContain('unknown-reference');
+    expect(out).toContain('nothing was migrated');
+    expect(await readFile(join(cwd, 'oecm.yaml'), 'utf8')).toContain("oecm: '0.1'");
   });
 });
 
@@ -222,7 +253,7 @@ describe('oecm export', () => {
   });
 
   it('reports what the format needs and writes nothing', async () => {
-    await write({ 'oecm.yaml': "oecm: '0.1'\nsystems:\n  shop: {}\n" });
+    await write({ 'oecm.yaml': "oecm: '1.0'\nsystems:\n  shop: {}\n" });
     expect(await oecm('export', 'oecm.yaml', '--format', 'backstage', '-o', 'out')).toBe(
       EXIT_INVALID,
     );
@@ -234,7 +265,7 @@ describe('oecm export', () => {
 
   it('writes what it changes with warnings, and nothing with --strict', async () => {
     await write({
-      'oecm.yaml': "oecm: '0.1'\ntypes:\n  item: { fields: [{ name: 1st, scalar: int32 }] }\n",
+      'oecm.yaml': "oecm: '1.0'\ntypes:\n  item: { fields: [{ name: 1st, scalar: int32 }] }\n",
     });
     expect(await oecm('export', 'oecm.yaml', '--format', 'protobuf', '-o', 'out')).toBe(EXIT_OK);
     expect(err).toBe(
@@ -254,7 +285,7 @@ describe('oecm export', () => {
   });
 
   it('exports valid models only', async () => {
-    await write({ 'oecm.yaml': "oecm: '0.1'\nsystems:\n  shop: { owner: nobody }\n" });
+    await write({ 'oecm.yaml': "oecm: '1.0'\nsystems:\n  shop: { owner: nobody }\n" });
     expect(await oecm('export', 'oecm.yaml', '--format', 'backstage')).toBe(EXIT_INVALID);
     expect(err).toMatch(/^oecm\.yaml:3:18: error unknown-reference: /);
     expect(out).toBe('');
@@ -275,7 +306,7 @@ describe('oecm export', () => {
 describe('oecm reliability', () => {
   it('reports the reliability of entities and the claims that contradict them', async () => {
     await write({
-      'oecm.yaml': `oecm: '0.1'
+      'oecm.yaml': `oecm: '1.0'
 reliabilityRules: { halfLifeDays: 30 }
 sources: { wiki: { kind: document, capturedAt: '2026-05-02T00:00:00Z' }, scan: { kind: tool } }
 domains:
@@ -304,7 +335,7 @@ domains:
 describe('oecm index and get', () => {
   it('writes the index of a model, and reads entities through it', async () => {
     await write({
-      'oecm.yaml': `oecm: '0.1'
+      'oecm.yaml': `oecm: '1.0'
 groups: { team: { name: Team } }
 domains: { $include: ./domains.yaml }
 `,
@@ -353,7 +384,7 @@ describe('usage', () => {
     expect(out).toMatch(/^Usage: oecm <command>/);
     out = '';
     expect(await oecm('--version')).toBe(EXIT_OK);
-    expect(out).toMatch(/^oecm \d+\.\d+\.\d+ \(specification 0\.1\)\n$/);
+    expect(out).toMatch(/^oecm \d+\.\d+\.\d+ \(specification 1\.0\)\n$/);
     expect(await oecm()).toBe(EXIT_USAGE);
   });
 

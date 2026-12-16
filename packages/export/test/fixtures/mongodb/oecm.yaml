@@ -1,6 +1,6 @@
 # Every construct of the MongoDB export, and the cases it leaves out. The scripts run in mongosh on
 # MongoDB 8.0.
-oecm: '0.1'
+oecm: '1.0'
 name: MongoDB constructs
 dataStores:
   shop-docs:

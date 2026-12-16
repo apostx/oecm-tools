@@ -1,6 +1,6 @@
 # Every construct of the SQL DDL export, in both dialects, and the cases it leaves out. The scripts
 # run on PostgreSQL 16 and MySQL 8.0.
-oecm: '0.1'
+oecm: '1.0'
 name: SQL constructs
 groups:
   data-team: { name: Data team }

@@ -1,5 +1,5 @@
 # Every construct of the GraphQL export, and the cases it reports.
-oecm: '0.1'
+oecm: '1.0'
 name: GraphQL constructs
 components:
   shop: { name: Shop }

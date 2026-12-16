@@ -80,10 +80,12 @@ export {
   type ReliabilityOptions,
   type ReliabilityRules,
 } from './knowledge.ts';
+export { MIGRATES_FROM, migrateModel, type MigrationResult } from './migrate.ts';
 export { loadSchemas, schemaPath, SPEC_VERSION, validateSchema } from './schema.ts';
 export {
   isLocalId,
   isReference,
+  isSupportedVersion,
   loadModel,
   qualify,
   toUri,

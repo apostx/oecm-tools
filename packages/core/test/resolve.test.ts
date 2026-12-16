@@ -22,7 +22,7 @@ groups: { $include: ./groups.yaml }
     });
     expect(result.diagnostics).toEqual([]);
     expect(result.normalized).toEqual({
-      oecm: '0.1',
+      oecm: '1.0',
       name: 'Example',
       domains: { cards: { name: 'Cards', tags: ['a', 'y'] }, payments: { name: 'Payments' } },
       groups: { team: { name: 'Team' } },

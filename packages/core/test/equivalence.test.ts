@@ -60,14 +60,14 @@ describe('layouts of one model', () => {
   it('bundles a model reached twice once', async () => {
     const path = join(directory, 'twice.yaml');
     await writeFile(join(directory, 'shared.yaml'), 'domains: { shared: { name: Shared } }\n');
-    await writeFile(join(directory, 'a.yaml'), "oecm: '0.1'\nmodels: [./shared.yaml]\n");
-    await writeFile(path, "oecm: '0.1'\nmodels: [./a.yaml, ./shared.yaml]\n");
+    await writeFile(join(directory, 'a.yaml'), "oecm: '1.0'\nmodels: [./shared.yaml]\n");
+    await writeFile(path, "oecm: '1.0'\nmodels: [./a.yaml, ./shared.yaml]\n");
     const result = await loadModel(path);
     expect(result.diagnostics).toEqual([]);
     const bundled = bundleModel(result.resolved as Record<string, unknown>);
     expect(bundled).toEqual({
-      oecm: '0.1',
-      models: [{ oecm: '0.1', models: [{ domains: { shared: { name: 'Shared' } } }] }],
+      oecm: '1.0',
+      models: [{ oecm: '1.0', models: [{ domains: { shared: { name: 'Shared' } } }] }],
     });
   });
 });

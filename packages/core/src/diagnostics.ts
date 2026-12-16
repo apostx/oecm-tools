@@ -34,6 +34,7 @@ export const DIAGNOSTIC_SEVERITY = {
   'wrong-reference-type': 'error',
   'ambiguous-reference': 'warning',
   'former-identifier': 'warning',
+  'migrate-remote': 'warning',
   'containment-cycle': 'error',
   'duplicate-name': 'error',
   'unknown-name': 'error',

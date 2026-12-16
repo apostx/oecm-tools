@@ -1,5 +1,5 @@
 # examples/platform as one document: the same model, so the same normalized form.
-oecm: '0.1'
+oecm: '1.0'
 name: Example platform
 description: |
   The platform of Example Corp.
@@ -7,7 +7,7 @@ description: |
   It covers payments and ordering.
 x-example-review: 2026-01
 models:
-  - oecm: '0.1'
+  - oecm: '1.0'
     namespace: orders
     name: Orders service
     groups:

@@ -1,5 +1,5 @@
 # Every construct of the Structurizr export, and the cases it leaves out. Synthetic data.
-oecm: '0.1'
+oecm: '1.0'
 name: Bank "core"
 description: A made-up bank for the export tests.
 domains:

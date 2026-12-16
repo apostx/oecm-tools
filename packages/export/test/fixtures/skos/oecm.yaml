@@ -1,4 +1,4 @@
-oecm: '0.1'
+oecm: '1.0'
 formats:
   skos: { base: 'https://glossary.example.com/' }
 groups:

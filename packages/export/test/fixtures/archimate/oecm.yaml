@@ -1,5 +1,5 @@
 # Every construct that the ArchiMate exporter writes, as spec/formats/archimate.md maps it.
-oecm: '0.1'
+oecm: '1.0'
 name: Example shop
 description: The shop of Example Corp & its data.
 links: [{ url: 'https://wiki.example.com/shop' }]
