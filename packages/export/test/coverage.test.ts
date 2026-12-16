@@ -32,6 +32,9 @@ const EXTENSION = /(^|\s|")x-[a-z]/m;
 
 /** Probes by the first cell of a row; `inline` looks in the expectations of the format's tests. */
 const PROBES: Record<string, Record<string, Probe>> = {
+  archimate: {
+    Values: [/<value>\w+, \w+<\/value>/, /<value>\[\{&quot;|<value>\[\{"/],
+  },
   asyncapi: {
     Extensions: EXTENSION,
     'Extensions of Contact and License': /contact:\n( +\S[^\n]*\n)*? +x-/,

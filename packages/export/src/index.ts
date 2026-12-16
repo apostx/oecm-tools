@@ -1,6 +1,7 @@
 // Exporters: each turns a valid model into the files of one format.
 
 import type { Diagnostic, ModelResult } from '@oecm/core';
+import { archimate } from './archimate.ts';
 import { asyncapi } from './asyncapi.ts';
 import { avro } from './avro.ts';
 import { backstage } from './backstage.ts';
@@ -36,6 +37,7 @@ export interface Exporter {
 }
 
 export const EXPORTERS: Readonly<Record<string, Exporter>> = {
+  archimate,
   asyncapi,
   avro,
   backstage,
@@ -50,6 +52,7 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
 };
 
 export {
+  archimate,
   asyncapi,
   avro,
   backstage,

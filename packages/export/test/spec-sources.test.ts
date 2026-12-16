@@ -12,6 +12,7 @@ import { dirname, join } from 'node:path';
 import { file_google_protobuf_descriptor } from '@bufbuild/protobuf/wkt';
 import { DirectiveLocation, Kind } from 'graphql';
 import { describe, expect, it } from 'vitest';
+import { ELEMENT_TYPES, MEMBERS, RELATIONSHIP_TYPES, VALUES } from './archimate-definition.ts';
 import { repository } from './helpers.ts';
 import { names, page, rows } from './matrix.ts';
 
@@ -200,6 +201,18 @@ const DEFINITIONS: Record<string, () => Promise<Definition>> = {
       ...['timestamp-nanos', 'local-timestamp-millis', 'local-timestamp-micros'],
       ...['local-timestamp-nanos', 'duration', 'ascending', 'descending', 'ignore'],
     ].map((name) => ({ name, where: 'Avro' })),
+  }),
+  archimate: async () => ({
+    // The XML schema of the exchange format: see archimate-definition.ts.
+    members: [
+      ...[...ELEMENT_TYPES, ...RELATIONSHIP_TYPES].map((name) => ({ name, where: 'xsi:type' })),
+      ...Object.entries(MEMBERS).flatMap(([where, names]) =>
+        names.map((name) => ({ name, where })),
+      ),
+    ],
+    values: Object.entries(VALUES).flatMap(([where, names]) =>
+      names.map((name) => ({ name, where })),
+    ),
   }),
   skos: async () => ({
     // https://www.w3.org/TR/skos-reference/#summary
@@ -410,6 +423,7 @@ const NOT_NAMED: Record<string, Record<string, Not>> = {
     styles: { row: '`views`' },
     '--': { outside: 'A comment of the DSL, which holds no data' },
   },
+  archimate: {},
   dbml: {},
   avro: {},
   skos: {},

@@ -1,0 +1,568 @@
+// The Open Group ArchiMate Model Exchange File Format 3.1: one file with the elements and
+// relationships of the model, which Archi and other ArchiMate tools import. spec/formats/archimate.md
+// has the coverage matrix.
+
+import { MODEL_RECORD_MEMBERS } from '@oecm/core';
+import type { Exporter } from './index.ts';
+import { compare, list, record, technologyNames, text, texts, View, type Json } from './view.ts';
+
+export const ARCHIMATE_NAMESPACE = 'http://www.opengroup.org/xsd/archimate/3.0/';
+const SCHEMA_LOCATION = 'http://www.opengroup.org/xsd/archimate/3.1/archimate3_Model.xsd';
+const XSI = 'http://www.w3.org/2001/XMLSchema-instance';
+
+/** The collections that become elements, in the order of the elements, with their types. */
+export const ELEMENTS: ReadonlyArray<[collection: string, type: string]> = [
+  ['domains', 'Grouping'],
+  ['groups', 'BusinessActor'],
+  ['people', 'BusinessActor'],
+  ['actors', 'BusinessActor'],
+  ['systems', 'ApplicationComponent'],
+  ['components', 'ApplicationComponent'],
+  ['interfaces', 'ApplicationInterface'],
+  ['dataStores', 'DataObject'],
+  ['tables', 'DataObject'],
+  ['logSources', 'DataObject'],
+  ['environments', 'Grouping'],
+  ['resources', 'Node'],
+  ['deployments', 'Artifact'],
+  ['repositories', 'Artifact'],
+  ['documents', 'Artifact'],
+];
+
+/** Members that become relationships rather than properties, by entity type. */
+const STRUCTURE: Record<string, readonly string[]> = {
+  domain: ['parent'],
+  group: ['parent'],
+  person: ['memberOf'],
+  system: ['parent', 'domain', 'repositories'],
+  component: ['system', 'parent', 'domain', 'repositories'],
+  interface: ['provider'],
+  'data-store': ['provider'],
+  table: ['store', 'domain', 'relations'],
+  'log-source': ['writers'],
+  resource: ['environment', 'parent', 'system'],
+  deployment: ['component', 'system', 'environment', 'resources'],
+  interaction: ['source', 'target', 'dataAccess'],
+  relationship: ['source', 'target', 'type'],
+};
+
+/** The members of the model that are written, besides its extensions. */
+const MODEL_MEMBERS = ['name', 'title', 'language', 'description', 'links'];
+
+/** The patterns of interactions that are no call: these become flows rather than serving. */
+const FLOW_PATTERNS = new Set([
+  'one-way',
+  'publish-subscribe',
+  'point-to-point',
+  'streaming',
+  'batch',
+]);
+
+/** The relationship types of the model that are accesses. */
+const RELATIONSHIP_ACCESS: Record<string, string> = { reads: 'Read', writes: 'Write' };
+
+const ACCESS_TYPES: Record<string, string> = {
+  read: 'Read',
+  write: 'Write',
+  'read-write': 'ReadWrite',
+};
+
+/** Characters that XML 1.0 cannot hold. */
+const NOT_XML =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+
+export const archimate: Exporter = {
+  id: 'archimate',
+  name: 'ArchiMate Model Exchange File Format',
+  target: 'ArchiMate 3.1 Model Exchange File Format',
+  export(result) {
+    const view = new View(result);
+    const content = new ArchimateWriter(view).write();
+    return { files: [{ path: 'model.xml', content }], diagnostics: view.diagnostics };
+  },
+};
+
+/** The identifier of the element or relationship of an entity, as "/" is not in an xs:ID. */
+export function archimateId(id: string): string {
+  return `id-${id.replace('/', '--')}`;
+}
+
+interface Property {
+  key: string;
+  value: string;
+}
+
+/** What an element, a relationship or the model has: names, documentation and properties. */
+interface Concept {
+  names: Array<[lang: string, text: string]>;
+  documentation?: string;
+  properties: Property[];
+}
+
+interface Element extends Concept {
+  identifier: string;
+  type: string;
+}
+
+interface Relationship extends Concept {
+  identifier: string;
+  type: string;
+  source: string;
+  target: string;
+  accessType?: string;
+  directed?: boolean;
+}
+
+class ArchimateWriter {
+  readonly #view: View;
+  /** The element identifiers of the entities that become elements. */
+  readonly #ids = new Map<string, string>();
+  /** The element types of those entities. */
+  readonly #types = new Map<string, string>();
+  readonly #elements: Element[] = [];
+  readonly #relationships: Relationship[] = [];
+  readonly #identifiers = new Set<string>();
+
+  constructor(view: View) {
+    this.#view = view;
+    for (const [collection, type] of ELEMENTS) {
+      for (const [id] of view.all(collection)) {
+        this.#ids.set(id, archimateId(id));
+        this.#types.set(id, type);
+      }
+    }
+  }
+
+  write(): string {
+    const view = this.#view;
+    for (const [collection, type] of ELEMENTS) {
+      for (const [id, entity] of view.all(collection)) this.#element(id, entity, type);
+    }
+    for (const [id, entity] of view.all('interactions')) this.#interaction(id, entity);
+    for (const [id, entity] of view.all('relationships')) this.#relationship(id, entity);
+    const root = view.normalized;
+    const members = Object.fromEntries(
+      Object.entries(root).filter(([key]) => MODEL_MEMBERS.includes(key) || key.startsWith('x-')),
+    );
+    const model = this.#concept(undefined, members, new Set(), text(root['name']) ?? 'Model');
+    const relationships = this.#relationships.sort((a, b) => compare(a.identifier, b.identifier));
+    const keys = [
+      ...new Set(
+        [model, ...this.#elements, ...relationships].flatMap((concept) =>
+          concept.properties.map((property) => property.key),
+        ),
+      ),
+    ].sort(compare);
+    const definitions = new Map(keys.map((key, index) => [key, `propid-${index + 1}`]));
+    const body = (concept: Concept): string[] => conceptXml(concept, definitions);
+    const out: string[] = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      `<model xmlns="${ARCHIMATE_NAMESPACE}" xmlns:xsi="${XSI}" xsi:schemaLocation="${ARCHIMATE_NAMESPACE} ${SCHEMA_LOCATION}" identifier="model">`,
+      ...indent(body(model)),
+    ];
+    if (this.#elements.length > 0) {
+      out.push('  <elements>');
+      for (const element of this.#elements) {
+        out.push(
+          ...indent(
+            [
+              `<element identifier="${element.identifier}" xsi:type="${element.type}">`,
+              ...indent(body(element)),
+              '</element>',
+            ],
+            2,
+          ),
+        );
+      }
+      out.push('  </elements>');
+    }
+    if (relationships.length > 0) {
+      out.push('  <relationships>');
+      for (const relationship of relationships) {
+        out.push(...indent(relationshipXml(relationship, body(relationship)), 2));
+      }
+      out.push('  </relationships>');
+    }
+    if (keys.length > 0) {
+      out.push('  <propertyDefinitions>');
+      for (const key of keys) {
+        out.push(
+          `    <propertyDefinition identifier="${definitions.get(key)}" type="string">`,
+          `      <name xml:lang="en">${escape(key)}</name>`,
+          '    </propertyDefinition>',
+        );
+      }
+      out.push('  </propertyDefinitions>');
+    }
+    out.push('</model>', '');
+    return out.join('\n');
+  }
+
+  // Elements
+
+  #element(id: string, entity: Json, type: string): void {
+    const entityType = this.#view.type(id) ?? '';
+    const used = new Set(STRUCTURE[entityType] ?? []);
+    const concept = this.#concept(id, entity, used, this.#view.name(id));
+    this.#elements.push({ identifier: archimateId(id), type, ...concept });
+    this.#structure(id, entityType, entity);
+    this.#common(id, entity);
+  }
+
+  /**
+   * The names, documentation and properties of an entity, or of the model for `undefined`: the
+   * name in the entity's language and the title in English, the description (else the summary),
+   * and a property for each link and each member that has no other place.
+   */
+  #concept(id: string | undefined, entity: Json, used: Set<string>, name: string): Concept {
+    for (const member of ['name', 'title', 'summary', 'description', 'language', 'formats']) {
+      used.add(member);
+    }
+    for (const member of ['owner', 'documentation', 'links', 'properties']) used.add(member);
+    const language = text(entity['language']) ?? 'en';
+    const names: Array<[string, string]> = [[language, this.#clean(name, id, 'name')]];
+    const properties: Property[] = [];
+    const title = text(entity['title']);
+    if (title !== undefined) {
+      if (language === 'en') properties.push({ key: 'title', value: title });
+      else names.push(['en', this.#clean(title, id, 'title')]);
+    }
+    const description = text(entity['description']);
+    const summary = text(entity['summary']);
+    if (description !== undefined && summary !== undefined) {
+      properties.push({ key: 'summary', value: summary });
+    }
+    for (const link of list(entity['links'])) {
+      // The blocks of other formats, such as a Backstage icon, are theirs.
+      const { formats: _formats, ...written } = link;
+      const plain = Object.keys(written).every((key) => key === 'url');
+      const value = plain ? String(link['url']) : JSON.stringify(written);
+      properties.push({ key: 'link', value });
+    }
+    for (const [key, value] of Object.entries(entity)) {
+      if (used.has(key) || MODEL_RECORD_MEMBERS.includes(key)) continue;
+      properties.push({ key, value: this.#stringOf(key, value) });
+    }
+    for (const [key, value] of Object.entries(record(entity['properties']) ?? {})) {
+      properties.push({ key, value: String(value) });
+    }
+    const documentation = description ?? summary;
+    return {
+      names,
+      documentation:
+        documentation === undefined
+          ? undefined
+          : this.#clean(documentation, id, description === undefined ? 'summary' : 'description'),
+      properties: this.#cleanAll(properties, id),
+    };
+  }
+
+  #cleanAll(properties: Property[], id: string | undefined): Property[] {
+    return properties.map((property) => ({
+      key: property.key,
+      value: this.#clean(property.value, id, property.key),
+    }));
+  }
+
+  /** A member as the text of a property. */
+  #stringOf(key: string, value: unknown): string {
+    if (key === 'source' && record(value) !== undefined) {
+      return this.#view.sourceUrl(value) ?? JSON.stringify(value);
+    }
+    // Technologies of a name and a version read as "Go 1.22".
+    if (key === 'technologies' && Array.isArray(value)) {
+      const plain = value.every((item) => {
+        const technology = record(item);
+        return technology === undefined
+          ? typeof item === 'string'
+          : Object.keys(technology).every((member) => member === 'name' || member === 'version');
+      });
+      if (plain) return technologyNames(value).join(', ');
+    }
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
+      return value.join(', ');
+    }
+    return JSON.stringify(value);
+  }
+
+  /** The members of a part of an entity, other than those named, as properties. */
+  #propertiesOf(part: Json, skip: readonly string[]): Property[] {
+    return Object.entries(part)
+      .filter(([key]) => !skip.includes(key))
+      .map(([key, value]) => ({ key, value: this.#stringOf(key, value) }));
+  }
+
+  /** The text without the characters that XML cannot hold; a change is reported. */
+  #clean(value: string, id: string | undefined, member: string): string {
+    const cleaned = value.replace(NOT_XML, '');
+    if (cleaned === value) return value;
+    const message = `XML 1.0 cannot hold the control characters of "${member}"; they are left out`;
+    if (id === undefined) this.#view.reportIn('export-changed', message, undefined, [member]);
+    else this.#view.report('export-changed', message, id, member);
+    return cleaned;
+  }
+
+  // Relationships
+
+  /** Adds a relationship; a derived one gets an identifier from its type and its ends. */
+  #add(
+    relationship: Omit<Relationship, 'identifier' | 'names' | 'properties'> & Partial<Concept>,
+    identifier?: string,
+  ): void {
+    let key = identifier;
+    if (key === undefined) {
+      const ends = [relationship.source, relationship.target].map((end) => end.slice(3));
+      const base = `rel-${relationship.type.toLowerCase()}..${ends.join('..')}`;
+      key = base;
+      for (let n = 2; this.#identifiers.has(key); n++) key = `${base}..${n}`;
+    }
+    this.#identifiers.add(key);
+    this.#relationships.push({ names: [], properties: [], ...relationship, identifier: key });
+  }
+
+  /** A relationship between the elements of two entities, when both are written. */
+  #link(
+    type: string,
+    source: string | undefined,
+    target: string | undefined,
+    extra: Partial<Relationship> = {},
+  ): void {
+    const a = source === undefined ? undefined : this.#ids.get(source);
+    const b = target === undefined ? undefined : this.#ids.get(target);
+    if (a === undefined || b === undefined) return;
+    this.#add({ type, source: a, target: b, ...extra });
+  }
+
+  /** An association with a name, read from source to target. */
+  #associate(
+    source: string | undefined,
+    target: string | undefined,
+    name: string,
+    id?: string,
+    properties: Property[] = [],
+  ): void {
+    this.#link('Association', source, target, {
+      names: [['en', name]],
+      directed: true,
+      properties: this.#cleanAll(properties, id),
+    });
+  }
+
+  /** Containment, membership, deployment and the other references between elements. */
+  #structure(id: string, type: string, entity: Json): void {
+    const parent = text(entity['parent']);
+    const domain = text(entity['domain']);
+    switch (type) {
+      case 'domain':
+      case 'group':
+        this.#link('Composition', parent, id);
+        break;
+      case 'person':
+        for (const group of texts(entity['memberOf'])) this.#link('Aggregation', group, id);
+        break;
+      case 'system':
+        this.#link('Composition', parent, id);
+        this.#link('Aggregation', domain, id);
+        break;
+      case 'component': {
+        const system = text(entity['system']);
+        // A part is in one composition: its parent's, when it names a system too.
+        this.#link('Composition', parent ?? system, id);
+        if (parent !== undefined) this.#link('Aggregation', system, id);
+        this.#link('Aggregation', domain, id);
+        break;
+      }
+      case 'interface':
+        this.#link('Composition', text(entity['provider']), id);
+        break;
+      case 'data-store':
+        this.#associate(text(entity['provider']), id, 'provides');
+        break;
+      case 'table':
+        this.#link('Composition', text(entity['store']), id);
+        this.#link('Aggregation', domain, id);
+        for (const relation of list(entity['relations'])) {
+          const name = text(relation['name']) ?? 'references';
+          const properties = this.#propertiesOf(relation, ['table', 'name']);
+          this.#associate(id, text(relation['table']) ?? id, name, id, properties);
+        }
+        break;
+      case 'log-source':
+        for (const writer of list(entity['writers'])) {
+          const subject = String(writer['subject']);
+          const properties = this.#cleanAll(this.#propertiesOf(writer, ['subject']), id);
+          // An artifact does not access data in ArchiMate: a deployment is associated.
+          if (this.#view.type(subject) === 'deployment') {
+            this.#associate(subject, id, 'writes', id, properties);
+          } else {
+            this.#link('Access', subject, id, { accessType: 'Write', properties });
+          }
+        }
+        break;
+      case 'resource': {
+        const environment = text(entity['environment']);
+        this.#link('Composition', parent ?? environment, id);
+        if (parent !== undefined) this.#link('Aggregation', environment, id);
+        this.#associate(text(entity['system']), id, 'runs on');
+        break;
+      }
+      case 'deployment':
+        this.#link('Realization', id, text(entity['component']) ?? text(entity['system']));
+        for (const resource of texts(entity['resources'])) this.#link('Assignment', resource, id);
+        this.#link('Aggregation', text(entity['environment']), id);
+        break;
+    }
+    for (const repository of texts(entity['repositories'])) {
+      this.#associate(id, repository, 'source code');
+    }
+  }
+
+  /** The owner and the documents of an entity. */
+  #common(id: string, entity: Json): void {
+    this.#associate(text(entity['owner']), id, 'owns');
+    for (const locator of list(entity['documentation'])) {
+      const properties = this.#propertiesOf(locator, ['document']);
+      this.#associate(id, text(locator['document']), 'documented by', id, properties);
+    }
+  }
+
+  /**
+   * An interaction: the target serves the source, or, for an asynchronous one or one of the
+   * patterns of messages, the source flows to the target. The tables it reads or writes are
+   * accessed by the source.
+   */
+  #interaction(id: string, entity: Json): void {
+    const source = this.#ids.get(String(entity['source']))!;
+    const target = this.#ids.get(String(entity['target']))!;
+    // A relationship is labelled by its name, else its summary.
+    const label = text(entity['name']) ?? text(entity['summary']);
+    const labelled =
+      text(entity['name']) !== undefined || label === undefined
+        ? entity
+        : { ...entity, name: label, summary: undefined };
+    const concept = this.#concept(id, labelled, new Set(STRUCTURE['interaction']), label ?? '');
+    const flow =
+      entity['style'] === 'asynchronous' || FLOW_PATTERNS.has(text(entity['pattern']) ?? '');
+    this.#add(
+      {
+        type: flow ? 'Flow' : 'Serving',
+        source: flow ? source : target,
+        target: flow ? target : source,
+        ...concept,
+        names: label === undefined ? concept.names.slice(1) : concept.names,
+      },
+      archimateId(id),
+    );
+    this.#common(id, entity);
+    list(entity['dataAccess']).forEach((access, index) => {
+      const description = text(access['description']);
+      this.#add(
+        {
+          type: 'Access',
+          source,
+          target: this.#ids.get(String(access['table']))!,
+          documentation:
+            description === undefined ? undefined : this.#clean(description, id, 'dataAccess'),
+          accessType: ACCESS_TYPES[String(access['mode'])],
+          properties: this.#cleanAll(
+            this.#propertiesOf(access, ['table', 'mode', 'description']),
+            id,
+          ),
+        },
+        `${archimateId(id)}..access..${index + 1}`,
+      );
+    });
+  }
+
+  /**
+   * A relationship of the model: an access for "reads" and "writes" of data by what can access
+   * it, otherwise an association named by its name, else by its type.
+   */
+  #relationship(id: string, entity: Json): void {
+    const ends = [String(entity['source']), String(entity['target'])];
+    const [source, target] = ends.map((end) => this.#ids.get(end));
+    if (source === undefined || target === undefined) {
+      const end = source === undefined ? 'source' : 'target';
+      const message = `ArchiMate has no element for the ${end} of the relationship; it is left out`;
+      this.#view.report('export-left-out', message, id, end);
+      return;
+    }
+    const type = String(entity['type']);
+    const name = text(entity['name']);
+    // Systems and components read and write data stores and tables.
+    const access =
+      this.#types.get(ends[1]!) === 'DataObject' ? RELATIONSHIP_ACCESS[type] : undefined;
+    const used = new Set(STRUCTURE['relationship']);
+    const concept = this.#concept(id, entity, used, name ?? type);
+    if (access !== undefined) {
+      this.#add(
+        {
+          type: 'Access',
+          source,
+          target,
+          accessType: access,
+          ...concept,
+          names: name === undefined ? concept.names.slice(1) : concept.names,
+        },
+        archimateId(id),
+      );
+    } else {
+      if (name !== undefined) concept.properties.unshift({ key: 'type', value: type });
+      this.#add(
+        { type: 'Association', source, target, directed: true, ...concept },
+        archimateId(id),
+      );
+    }
+    this.#common(id, entity);
+  }
+}
+
+/** The names, documentation and properties, in the order of the schema. */
+function conceptXml(concept: Concept, definitions: ReadonlyMap<string, string>): string[] {
+  const out = concept.names.map(
+    ([lang, name]) => `<name xml:lang="${lang}">${escape(name)}</name>`,
+  );
+  if (concept.documentation !== undefined) {
+    out.push(`<documentation xml:lang="en">${escape(concept.documentation)}</documentation>`);
+  }
+  if (concept.properties.length > 0) {
+    out.push('<properties>');
+    for (const property of concept.properties) {
+      out.push(
+        `  <property propertyDefinitionRef="${definitions.get(property.key)}">`,
+        `    <value>${escape(property.value)}</value>`,
+        '  </property>',
+      );
+    }
+    out.push('</properties>');
+  }
+  return out;
+}
+
+function relationshipXml(relationship: Relationship, body: string[]): string[] {
+  const attributes = [
+    `identifier="${relationship.identifier}"`,
+    `source="${relationship.source}"`,
+    `target="${relationship.target}"`,
+    `xsi:type="${relationship.type}"`,
+  ];
+  if (relationship.accessType !== undefined) {
+    attributes.push(`accessType="${relationship.accessType}"`);
+  }
+  if (relationship.directed) attributes.push('isDirected="true"');
+  const start = `<relationship ${attributes.join(' ')}`;
+  return body.length === 0 ? [`${start} />`] : [`${start}>`, ...indent(body), '</relationship>'];
+}
+
+function indent(lines: readonly string[], depth = 1): string[] {
+  const pad = '  '.repeat(depth);
+  return lines.map((line) => pad + line);
+}
+
+/** Text as XML character data; attributes hold identifiers and fixed values only. */
+function escape(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
