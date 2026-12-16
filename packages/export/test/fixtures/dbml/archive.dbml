@@ -11,6 +11,13 @@ Table archived_orders {
   why reason
 }
 
-TableGroup Sales [note: 'What customers buy: "orders" and their lines.', kind: 'subdomain', owner: 'data-team', sla_hours: 24, tags: 'core'] {
+TableGroup Sales [note: 'What customers buy: "orders" and their lines.', color: #3498db, kind: 'subdomain', owner: 'data-team', sla_hours: 24, tags: 'core'] {
   archived_orders
+}
+
+DiagramView "archive-view" {
+  Tables { * }
+  Notes { * }
+  TableGroups { * }
+  Schemas { * }
 }

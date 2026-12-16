@@ -117,6 +117,9 @@ const PROBES: Record<string, Record<string, Probe>> = {
     '`-`': /^Ref[^\n]* \??-\?? /m,
     '`<>`': /^Ref[^\n]* \??<>\?? /m,
     '`?` at an end': /^Ref[^\n]* (\?[-<>]|[-<>]\?) /m,
+    "Sticky note: `Note name { 'text' }`": /^Note \w+[^\n]*\{\n {2}'/m,
+    'An element: `<role> <name>`': /^(User|Service|Database|Team|Browser) \S/m,
+    '`label: top`, `label: bottom`, `stacked`': [/^Group [^\n]*\blabel: bottom\b/m, /, stacked\b/],
   },
   graphql: {
     Schema: /^type Query \{/m,

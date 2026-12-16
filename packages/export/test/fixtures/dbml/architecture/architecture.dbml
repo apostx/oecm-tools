@@ -1,0 +1,43 @@
+---
+diagram_type: arch
+---
+
+Team Operations as ops [kind: 'team', tags: 'internal']
+Team Partner as partner [external: true, kind: 'organisation']
+User Shopper as shopper [note: 'Buys things.', kind: 'person']
+Gateway "Payments provider" as payments [type: 'stripe', external: true, kind: 'saas']
+Service "Orders API" as api [type: 'nodejs', note: 'Takes orders.', kind: 'service', technologies: '[{"name":"Node.js","version":"22"}]']
+Server "Node 1" as node_1 [kind: 'server']
+Server "Node 2" as node_2 [kind: 'server']
+Service Odd as odd
+Queue "Order queue" as queue_ [kind: 'queue']
+MCP "Shop MCP" as shop_mcp [kind: 'mcp-server', parent: 'api']
+Browser "Web shop" as web [icon: 'https://example.com/web.png', color: #336791, style: dashed, kind: 'website', tags: 'edge']
+Function worker [kind: 'function']
+Database "Orders database" as orders_db [type: 'postgres']
+Search "Search index" as search_
+
+Group Platform as platform [color: #2e7d32, stacked, tags: 'cluster'] {
+  node_1
+  node_2
+}
+
+Group "Shop core" as shop_core [tags: 'floating'] {
+  api
+  worker
+}
+
+Group Shop as shop [color: #eeeeee, style: dashed, label: bottom, note: 'The online shop.', tags: 'boundary', tier: 'gold'] {
+  web
+  shop_core
+}
+
+Link: queue_ <> worker [label: 'acknowledges; consumes']
+Link: shopper > web [label: 'browses', proto: 'https']
+Link: web > api [label: 'Places orders', proto: 'https', host: 'api.example.com', color: #f38020, style: dashed, interaction_style: 'synchronous', tags: 'critical']
+Link: api > queue_ [label: 'enqueues', pattern: 'point-to-point', tags: 'async']
+Link: api > payments [label: 'pays', proto: 'https']
+Link: ops > platform [label: 'watches']
+Link: api - orders_db [label: 'reads']
+Link: partner - shop [label: 'uses', color: #000000, tags: 'contract']
+Link: search_ - orders_db [label: 'mirrors', type: 'copies']

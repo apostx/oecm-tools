@@ -896,7 +896,7 @@ class StructurizrWriter {
   #views(): void {
     const out = this.#out;
     out.open('views');
-    const own = this.#view.all('views');
+    const own = this.#view.all('views').filter(([, entity]) => entity['kind'] !== 'data');
     if (own.length === 0) this.#generatedViews();
     else this.#ownViews(own);
     this.#styles();
@@ -1149,12 +1149,17 @@ class StructurizrWriter {
       out.line('shape', shape);
       out.close();
     }
-    for (const [, style] of styles) {
+    for (const [styleId, style] of styles) {
       const element = style['target'] === 'element';
       out.open(element ? 'element' : 'relationship', quote(String(style['tag'])));
       for (const [member, keyword] of element ? ELEMENT_STYLE : RELATIONSHIP_STYLE) {
         const value = style[member];
         if (value === undefined) continue;
+        if (value === 'none') {
+          const message = 'Structurizr has no background "none"; it is left out';
+          this.#view.report('export-left-out', message, styleId, member);
+          continue;
+        }
         const written =
           member === 'shape'
             ? String(value).replace(/-/g, '')

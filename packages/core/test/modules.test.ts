@@ -1266,4 +1266,66 @@ styles:
       'unknown-member: "shape" is not a member of a style of relationships',
     ]);
   });
+
+  const data = `dataStores: { shop-db: {}, other-db: {} }
+domains: { sales: {} }
+tables:
+  orders: { store: shop-db, domain: sales, columns: [{ name: id, type: int }] }
+  others: { store: other-db, columns: [{ name: id, type: int }] }
+`;
+
+  it('accepts data views with notes, what they include, and the styles of groups', async () => {
+    const result = await check({
+      'oecm.yaml': `oecm: '1.1'
+${data}views:
+  overview:
+    kind: data
+    scope: shop-db
+    notes: [{ name: reminder, text: Check the indexes., tags: [sticky], properties: { by: docs } }]
+  sales-view:
+    kind: data
+    scope: shop-db
+    include: { tables: [orders], domains: [sales], notes: [reminder], schemas: [public] }
+  everything: { kind: data, scope: shop-db, include: { tables: true, domains: true, notes: true, schemas: true } }
+styles:
+  sticky: { target: element, tag: sticky, background: none }
+  group: { target: element, tag: cluster, labelPosition: bottom, stacked: true }
+`,
+    });
+    expect(messages(result)).toEqual([]);
+  });
+
+  it('reports data views of other stores, unknown notes and members of other kinds', async () => {
+    const result = await check({
+      'oecm.yaml': `oecm: '1.1'
+${data}systems: { shop: {} }
+views:
+  a: { kind: data, scope: shop-db, notes: [{ name: n, text: A. }, { name: n, text: B. }] }
+  b: { kind: data, scope: shop-db, include: { tables: [others], notes: [missing], elements: [shop] } }
+  c: { kind: data, scope: shop }
+  d: { kind: landscape, notes: [{ name: n, text: C. }], include: { tables: true } }
+  e: { kind: data }
+`,
+    });
+    expect(messages(result)).toEqual([
+      'duplicate-name: a data view of "shop-db" has a note "n" already',
+      'invalid-value: table "others" is not a table of "shop-db"',
+      'unknown-name: no data view of "shop-db" has a note "missing"',
+      'unknown-member: "elements" is not a member of what a data view includes',
+      'wrong-reference-type: the scope of a data view is a data store, not a system',
+      'unknown-member: "notes" is not a member of a landscape view',
+      'unknown-member: "tables" is not a member of what a landscape view includes',
+      'missing-member: a data view needs the member "scope"',
+    ]);
+  });
+
+  it('keeps data views out of version 1.0', async () => {
+    const result = await check({
+      'oecm.yaml': model(`${data}views: { a: { kind: data, scope: shop-db } }\n`),
+    });
+    expect(messages(result)).toEqual([
+      'invalid-value: "kind" must be one of "landscape", "context", "container", "component", "deployment", "dynamic", "filtered"',
+      'wrong-reference-type: "shop-db" names a data-store; "scope" must name a system or a component',
+    ]);
+  });
 });

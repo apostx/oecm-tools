@@ -1,0 +1,13 @@
+---
+diagram_type: arch
+---
+
+Service API as api
+Database archive
+Database "empty-store" as empty_store
+Database "Old database" as legacy_old_db
+Database "Shop database" as shop_db
+
+Group Shop as shop {
+  api
+}

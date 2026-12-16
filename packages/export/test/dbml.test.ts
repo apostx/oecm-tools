@@ -20,6 +20,7 @@ function parse(content: string): Json {
 }
 
 const localId = (id: string): string => id.slice(id.indexOf('/') + 1);
+const isArchitecture = (path: string): boolean => /^_?architecture\.dbml$/.test(path);
 const values = (map: Json | undefined): Json[] => Object.values(map ?? {});
 
 /**
@@ -52,7 +53,7 @@ function snapshotTables(normalized: Json, id: string, snapshot: Json): Array<[st
 function expectReadBack(model: ModelResult, result: ExportResult, leftOut: string[] = []): number {
   const normalized = model.normalized as Json;
   let checked = 0;
-  for (const file of result.files) {
+  for (const file of result.files.filter((item) => !isArchitecture(item.path))) {
     const fileId = file.path.replace(/\.dbml$/, '');
     const snapshot = normalized['dataSnapshots']?.[fileId] as Json | undefined;
     const storeId = snapshot === undefined ? fileId : (snapshot['store'] as string);
@@ -285,7 +286,10 @@ describe('DBML export', () => {
     const model = await loadExample();
     const result = dbml.export(model);
     expect(messages(result)).toEqual([]);
-    expect(result.files.map((file) => file.path)).toEqual(['orders/orders-data.dbml']);
+    expect(result.files.map((file) => file.path)).toEqual([
+      'architecture.dbml',
+      'orders/orders-data.dbml',
+    ]);
     await expectGolden('platform/dbml', result);
     expect(expectReadBack(model, result)).toBe(2);
   });
@@ -295,6 +299,7 @@ describe('DBML export', () => {
     const result = dbml.export(model);
     await expectGolden('dbml', result);
     expect(result.files.map((file) => file.path)).toEqual([
+      'architecture.dbml',
       'archive.dbml',
       'empty-store.dbml',
       'legacy/old-db.dbml',
@@ -304,19 +309,23 @@ describe('DBML export', () => {
     ]);
     expect(messages(result)).toEqual([
       'export-left-out: a DBML file holds one data store, and table "orders" is in another one',
+      'export-left-out: DBML has no place for "description" of a diagram view; it is left out',
       'export-left-out: DBML needs at least one column in a table',
       'export-left-out: DBML allows one relation between the same columns',
       'export-left-out: a DBML file holds one data store, and table "archived-orders" is in another one',
       'export-left-out: DBML allows one lineage edge between the same ends; edges that an earlier step has are left out',
+      'export-left-out: the DBML file has no table "empty", so the diagram view leaves it out',
       'export-left-out: DBML needs at least one column in a table',
       'export-left-out: the snapshot does not give table "labels", so the DBML file leaves this out',
     ]);
     expect(result.diagnostics.map((diagnostic) => diagnostic.path)).toEqual([
       '/tables/archived-orders/relations/0',
+      '/views/archive-view/description',
       '/tables/empty',
       '/tables/order-lines/relations/1',
       '/tables/daily-sales/lineage/1/from/2',
       '/tables/daily-sales/lineage/1',
+      '/views/sales-view/include/tables/2',
       '/dataSnapshots/shop-db-production/tables/3',
       '/dataSnapshots/shop-db-production/tables/1/relations/1',
     ]);
@@ -364,18 +373,189 @@ describe('DBML export', () => {
     const code = values(db['fields']).find((field) => field['name'] === 'code')!;
     expect(metadata(code)).toEqual({ masking: 'none', pii: false, x_source: 'erp' });
     const ref = values(db['refs']).find((item) => item['name'] === 'lines_order_fk')!;
-    expect([ref['onDelete'], ref['onUpdate'], ref['note'], metadata(ref)]).toEqual([
+    expect([ref['onDelete'], ref['onUpdate'], ref['note'], ref['color'], metadata(ref)]).toEqual([
       'cascade',
       'no action',
       'The order of the line.',
-      { enforced: true, owner_team: 'data' },
+      '#79ad51',
+      { enforced: true, owner_team: 'data', tags: 'critical' },
     ]);
     const dep = values(db['deps']).find((item) => item['name'] === 'daily_rollup')!;
-    expect([dep['note'], metadata(dep)]).toEqual(['Counted each night.', { schedule: 'nightly' }]);
+    expect([dep['note'], dep['color'], metadata(dep)]).toEqual([
+      'Counted each night.',
+      '#123456',
+      { schedule: 'nightly', tags: 'nightly' },
+    ]);
     const group = values(db['tableGroups']).find((item) => item['name'] === 'Sales')!;
-    expect([group['note'], metadata(group)]).toEqual([
+    expect([group['note'], group['color'], metadata(group)]).toEqual([
       'What customers buy: "orders" and their lines.',
+      '#3498db',
       { kind: 'subdomain', owner: 'data-team', sla_hours: 24, tags: 'core' },
+    ]);
+  });
+
+  it('writes the notes of data views as sticky notes, and data views as diagram views', async () => {
+    const result = dbml.export(await loadConstructs());
+    const content = result.files.find((file) => file.path === 'shop-db.dbml')!.content;
+    const db = parse(content);
+    const metadata = (item: Json): Json =>
+      Object.fromEntries(
+        Object.entries(item['metadata']).map(([key, value]) => [key, (value as Json)['value']]),
+      );
+    expect(
+      values(db['notes']).map((note) => [
+        note['name'],
+        note['content'],
+        note['color'],
+        metadata(note),
+      ]),
+    ).toEqual([
+      [
+        'reminder',
+        "Check the 'orders' index.\nTwice.",
+        '#f4d03f',
+        { author: 'docs', tags: 'sticky' },
+      ],
+      ['floating', 'Plain text.', 'none', { tags: 'floating' }],
+    ]);
+    // A category of all items is an empty list, one that the view does not show is null.
+    const views = (Parser.parse(content, 'dbmlv2') as unknown as Json)['diagramViews'] as Json[];
+    const all = { tables: [], stickyNotes: [], tableGroups: [], schemas: [] };
+    expect(views.map((item) => [item['name'], item['visibleEntities']])).toEqual([
+      ['everything', all],
+      ['nothing', { tables: null, stickyNotes: null, tableGroups: null, schemas: null }],
+      [
+        'sales_view',
+        {
+          tables: [
+            { name: 'orders', schemaName: 'shop' },
+            { name: 'order lines', schemaName: 'shop' },
+          ],
+          stickyNotes: [{ name: 'reminder' }],
+          tableGroups: [{ name: 'Sales' }],
+          schemas: [{ name: 'shop' }],
+        },
+      ],
+      ['Overview', all],
+    ]);
+    // The data views of other stores are in their files.
+    const archive = result.files.find((file) => file.path === 'archive.dbml')!.content;
+    expect((Parser.parse(archive, 'dbmlv2') as unknown as Json)['diagramViews']).toHaveLength(1);
+  });
+
+  it('writes an architecture file with the elements, groups and links of the model', async () => {
+    const model = await loadModel(
+      join(repository, 'packages/export/test/fixtures/dbml/architecture/oecm.yaml'),
+    );
+    expect(model.diagnostics).toEqual([]);
+    const result = dbml.export(model);
+    await expectGolden('dbml/architecture', result);
+    expect(messages(result)).toEqual([
+      'export-left-out: DBML draws a dashed border or a solid one; "dotted" is left out',
+      'export-left-out: DBML reads the property "type" as its setting "type"; "type" is left out',
+      'export-left-out: DBML has no role "Spaceship"; the element is a Service',
+      'export-left-out: DBML has no background "none" for groups; it is left out',
+      'export-left-out: a system with components or systems in it is a DBML group, which has no role; it is left out',
+      'export-left-out: a DBML link joins two different elements or groups; it is left out',
+      'export-left-out: DBML links the same two ends once; the link has the label and protocol of this one, and leaves out its other members',
+      'export-left-out: DBML draws a dashed line or a solid one; "dotted" is left out',
+    ]);
+    expect(result.files.map((file) => file.path)).toEqual([
+      'architecture.dbml',
+      'orders-db.dbml',
+      'search.dbml',
+    ]);
+    const db = parse(result.files[0]!.content);
+    const metadata = (item: Json): Json =>
+      Object.fromEntries(
+        Object.entries(item['metadata']).map(([key, value]) => [key, (value as Json)['value']]),
+      );
+    const nodes = new Map(values(db['nodes']).map((node) => [node['alias'] ?? node['name'], node]));
+    const groups = new Map(values(db['groups']).map((group) => [group['alias'], group]));
+    expect(
+      [...nodes].map(([alias, node]) => [alias, node['name'], node['role'], node['type']]),
+    ).toEqual([
+      ['ops', 'Operations', 'Team', null],
+      ['partner', 'Partner', 'Team', null],
+      ['shopper', 'Shopper', 'User', null],
+      ['payments', 'Payments provider', 'Gateway', 'stripe'],
+      ['api', 'Orders API', 'Service', 'nodejs'],
+      ['node_1', 'Node 1', 'Server', null],
+      ['node_2', 'Node 2', 'Server', null],
+      ['odd', 'Odd', 'Service', null],
+      ['queue_', 'Order queue', 'Queue', null],
+      ['shop_mcp', 'Shop MCP', 'MCP', null],
+      ['web', 'Web shop', 'Browser', null],
+      ['worker', 'worker', 'Function', null],
+      ['orders_db', 'Orders database', 'Database', 'postgres'],
+      ['search_', 'Search index', 'Search', null],
+    ]);
+    const web = nodes.get('web')!;
+    expect([web['icon'], web['settings']['color'], web['settings']['style']]).toEqual([
+      'https://example.com/web.png',
+      '#336791',
+      'dashed',
+    ]);
+    const api = nodes.get('api')!;
+    expect([api['note'], metadata(api)]).toEqual([
+      'Takes orders.',
+      { kind: 'service', technologies: '[{"name":"Node.js","version":"22"}]' },
+    ]);
+    expect(metadata(nodes.get('shop_mcp')!)).toEqual({ kind: 'mcp-server', parent: 'api' });
+    // Systems with components or systems in them are groups, nested as the systems are.
+    const children = (group: Json): string[] =>
+      group['childIds'].map((childId: number, index: number) =>
+        group['childTypes'][index] === 'group'
+          ? db['groups'][childId]['alias']
+          : (db['nodes'][childId]['alias'] ?? db['nodes'][childId]['name']),
+      );
+    expect([...groups].map(([alias, group]) => [alias, group['name'], children(group)])).toEqual([
+      ['platform', 'Platform', ['node_1', 'node_2']],
+      ['shop_core', 'Shop core', ['api', 'worker']],
+      ['shop', 'Shop', ['web', 'shop_core']],
+    ]);
+    expect(groups.get('platform')!['settings']).toEqual({ color: '#2e7d32', stacked: true });
+    const shop = groups.get('shop')!;
+    expect([shop['settings'], shop['note'], metadata(shop)]).toEqual([
+      { color: '#eeeeee', style: 'dashed', label: 'bottom' },
+      'The online shop.',
+      { tags: 'boundary', tier: 'gold' },
+    ]);
+    // One link for each pair of ends; an interaction to an interface ends at its provider.
+    const end = (id: number, type: string): string =>
+      type === 'group'
+        ? db['groups'][id]['alias']
+        : (db['nodes'][id]['alias'] ?? db['nodes'][id]['name']);
+    expect(
+      values(db['links']).map((link) => [
+        end(link['fromId'], link['fromType']),
+        link['op'],
+        end(link['toId'], link['toType']),
+        link['settings'],
+      ]),
+    ).toEqual([
+      ['queue_', '<>', 'worker', { label: 'acknowledges; consumes' }],
+      ['shopper', '>', 'web', { label: 'browses', proto: 'https' }],
+      [
+        'web',
+        '>',
+        'api',
+        {
+          label: 'Places orders',
+          proto: 'https',
+          host: 'api.example.com',
+          color: '#f38020',
+          style: 'dashed',
+          interaction_style: 'synchronous',
+          tags: 'critical',
+        },
+      ],
+      ['api', '>', 'queue_', { label: 'enqueues', pattern: 'point-to-point', tags: 'async' }],
+      ['api', '>', 'payments', { label: 'pays', proto: 'https' }],
+      ['ops', '>', 'platform', { label: 'watches' }],
+      ['api', '-', 'orders_db', { label: 'reads' }],
+      ['partner', '-', 'shop', { label: 'uses', color: '#000000', tags: 'contract' }],
+      ['search_', '-', 'orders_db', { label: 'mirrors', type: 'copies' }],
     ]);
   });
 
@@ -506,8 +686,8 @@ tables:
     expect(() => parse(result.files[0]!.content)).not.toThrow();
   });
 
-  it('gives no files for a model without data stores', async () => {
-    const result = dbml.export(await modelOf('systems: { s: {} }\n'));
+  it('gives no files for a model without data stores or elements', async () => {
+    const result = dbml.export(await modelOf('domains: { d: {} }\n'));
     expect(result).toEqual({ files: [], diagnostics: [] });
   });
 });

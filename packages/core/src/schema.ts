@@ -13,6 +13,7 @@ const SCHEMA_FILES = [
   'formats/avro.schema.json',
   'formats/backstage.schema.json',
   'formats/calm.schema.json',
+  'formats/dbml.schema.json',
   'formats/graphql.schema.json',
   'formats/json-schema.schema.json',
   'formats/openapi.schema.json',

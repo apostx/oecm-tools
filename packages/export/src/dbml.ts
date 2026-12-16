@@ -1,6 +1,8 @@
 // DBML: one file for each data store, with its enums, tables, the relations and lineage between
-// its tables, and table groups for the domains of the tables; and one file for each data snapshot,
-// with the structure it gives. spec/formats/dbml.md has the coverage matrix.
+// its tables, table groups for the domains of the tables, and the sticky notes and diagram views of
+// its data views; one file for each data snapshot, with the structure it gives; and an architecture
+// file with the actors, systems, components and data stores, and the links between them.
+// spec/formats/dbml.md has the coverage matrix.
 
 import { MODEL_RECORD_MEMBERS } from '@oecm/core';
 import type { Exporter } from './index.ts';
@@ -36,6 +38,10 @@ const SETTINGS = {
   ref: ['delete', 'update', 'color', 'note', 'inactive'],
   dep: ['note', 'color'],
   group: ['note', 'color'],
+  sticky: ['color'],
+  element: ['type', 'icon', 'color', 'style', 'note', 'link'],
+  archGroup: ['color', 'style', 'note', 'label', 'stacked'],
+  link: ['label', 'proto', 'host', 'color', 'style'],
 } as const;
 
 const ACTIONS: Record<string, string> = {
@@ -90,12 +96,24 @@ const RELATION_MEMBERS = [
 ];
 const DERIVATION_MEMBERS = ['name', 'description', 'from'];
 
+/** The entity types that can be elements of an architecture file, and so have a format block. */
+const ELEMENT_TYPES = ['actor', 'system', 'component', 'data-store'];
+
 export const dbml: Exporter = {
   id: 'dbml',
   name: 'DBML',
   target: 'DBML, as @dbml/core 13 parses it',
   export(result) {
     const view = new View(result);
+    view.checkBlocks('dbml', 'DBML', (type) =>
+      ELEMENT_TYPES.includes(type ?? '') ? ['role', 'type'] : [],
+    );
+    const views = new Map<string, Array<[string, Json]>>();
+    for (const [id, item] of view.all('views')) {
+      if (item['kind'] !== 'data') continue;
+      const store = String(item['scope']);
+      views.set(store, [...(views.get(store) ?? []), [id, item]]);
+    }
     const byStore = new Map<string, Array<[string, Json]>>();
     for (const [id, table] of view.all('tables')) {
       const store = String(table['store']);
@@ -103,7 +121,14 @@ export const dbml: Exporter = {
     }
     const files = view.all('dataStores').map(([id, store]) => {
       const tables = (byStore.get(id) ?? []).map(([key, table]) => ({ key, table }));
-      const file = { id, entity: store, used: STORE_MEMBERS, store: id, engine: store['engine'] };
+      const file = {
+        id,
+        entity: store,
+        used: STORE_MEMBERS,
+        store: id,
+        engine: store['engine'],
+        views: views.get(id) ?? [],
+      };
       return { path: pathOf(id), content: new DbmlWriter(view, file, tables).write() };
     });
     for (const [id, snapshot] of view.all('dataSnapshots')) {
@@ -120,6 +145,14 @@ export const dbml: Exporter = {
         snapshot: true,
       };
       files.push({ path: pathOf(id), content: new DbmlWriter(view, file, tables).write() });
+    }
+    const architecture = new ArchitectureWriter(view).write();
+    if (architecture !== undefined) {
+      const taken = files.some((file) => file.path === 'architecture.dbml');
+      files.push({
+        path: taken ? '_architecture.dbml' : 'architecture.dbml',
+        content: architecture,
+      });
     }
     files.sort((a, b) => compare(a.path, b.path));
     return { files, diagnostics: view.diagnostics };
@@ -140,6 +173,8 @@ interface FileSource {
   store: string;
   engine: unknown;
   snapshot?: boolean;
+  /** The data views of the store, whose notes and views a store file writes. */
+  views?: Array<[string, Json]>;
 }
 
 /** A table that a file writes, by the key that relations name it by. */
@@ -195,6 +230,8 @@ class DbmlWriter {
   /** The written tables by the schema and name that DBML reads. */
   readonly #keys = new Map<string, string>();
   readonly #sections: string[][] = [];
+  /** The name of the table group of each grouped domain. */
+  readonly #groupNames = new Map<string, string>();
 
   constructor(view: View, file: FileSource, tables: TableSource[]) {
     this.#view = view;
@@ -231,6 +268,8 @@ class DbmlWriter {
     this.#refs(tables);
     this.#groups(tables);
     this.#deps(tables);
+    this.#stickyNotes();
+    this.#diagramViews(tables);
     return `${this.#sections.map((lines) => lines.join('\n')).join('\n\n')}\n`;
   }
 
@@ -310,25 +349,27 @@ class DbmlWriter {
     return `${text(table['schema']) ?? 'public'}.${text(table['name']) ?? splitId(id).localId}`;
   }
 
-  /** The background of the last element style, by identifier, for a tag or the kind of the table. */
-  #headerColor(table: Json): string | undefined {
-    const tags = [...texts(table['tags']), ...texts([table['kind']])];
-    let color: string | undefined;
-    for (const [, style] of this.#view.all('styles')) {
-      const background = text(style['background']);
-      if (style['target'] !== 'element' || background === undefined) continue;
-      if (tags.includes(String(style['tag']))) color = background;
+  /**
+   * The background of the element styles of the tags or the kind of an entity, as a DBML colour;
+   * DBML has no "none" there but for sticky notes.
+   */
+  #background(id: string, at: Array<string | number>, entity: Json, what: string): string[] {
+    const background = text(styleOf(this.#view, 'element', elementTags(entity))['background']);
+    if (background === undefined) return [];
+    if (background === 'none') {
+      const message = `DBML has no background "none" for ${what}; the style is left out`;
+      this.#report('export-left-out', message, id, at);
+      return [];
     }
-    return color;
+    return [`${what === 'a table' ? 'headercolor' : 'color'}: ${background}`];
   }
 
   #table(id: string, table: Json): void {
     const described = this.#note(table, new Set());
     const used = new Set([...TABLE_MEMBERS, ...described.used]);
-    const color = this.#headerColor(table);
     const settings = [
       ...(described.note === undefined ? [] : [`note: ${quote(described.note)}`]),
-      ...(color === undefined ? [] : [`headercolor: ${color}`]),
+      ...this.#background(id, [], table, 'a table'),
       ...this.#custom(id, [], table, used, SETTINGS.table),
     ];
     const lines = [`Table ${this.#names.get(id)!}${bracket(settings)} {`];
@@ -535,6 +576,7 @@ class DbmlWriter {
         if (relation['enforced'] === false) settings.push('inactive');
         const description = text(relation['description']);
         if (description !== undefined) settings.push(`note: ${quote(description)}`);
+        settings.push(...lineColor(this.#view, relation));
         settings.push(...this.#custom(id, at, relation, new Set(RELATION_MEMBERS), SETTINGS.ref));
         const refName = text(relation['name']);
         lines.push(
@@ -563,10 +605,12 @@ class DbmlWriter {
         continue;
       }
       seen.set(groupName, domain);
+      this.#groupNames.set(domain, groupName);
       const described = this.#note(entity, new Set());
       const used = new Set(['name', ...described.used]);
       const settings = [
         ...(described.note === undefined ? [] : [`note: ${quote(described.note)}`]),
+        ...this.#background(domain, [], entity, 'a table group'),
         ...this.#custom(domain, [], entity, used, SETTINGS.group),
       ];
       const lines = [`TableGroup ${name(groupName)}${bracket(settings)} {`];
@@ -621,6 +665,7 @@ class DbmlWriter {
         const used = new Set([...DERIVATION_MEMBERS, ...described.used]);
         const settings = [
           ...(described.note === undefined ? [] : [`note: ${quote(described.note)}`]),
+          ...lineColor(this.#view, derivation),
           ...this.#custom(id, at, derivation, used, SETTINGS.dep),
         ];
         const depName = text(derivation['name']);
@@ -633,6 +678,87 @@ class DbmlWriter {
           this.#sections.push([...lines, '}']);
         }
       });
+    }
+  }
+
+  // Data views
+
+  /** The notes of the data views of the store, as sticky notes. */
+  #stickyNotes(): void {
+    for (const [viewId, item] of this.#file.views ?? []) {
+      list(item['notes']).forEach((note, index) => {
+        const at = ['notes', index];
+        const background = text(styleOf(this.#view, 'element', texts(note['tags']))['background']);
+        const settings = [
+          ...(background === undefined ? [] : [`color: ${background}`]),
+          ...this.#custom(viewId, at, note, new Set(['name', 'text']), SETTINGS.sticky),
+        ];
+        const lines = [`Note ${name(String(note['name']))}${bracket(settings)} {`];
+        lines.push(`${INDENT}${quote(String(note['text']))}`);
+        this.#sections.push([...lines, '}']);
+      });
+    }
+  }
+
+  /** Each data view of the store, as a diagram view. */
+  #diagramViews(tables: Array<[string, Json]>): void {
+    const seen = new Map<string, string>();
+    const written = new Set(tables.map(([id]) => id));
+    for (const [viewId, item] of this.#file.views ?? []) {
+      for (const member of Object.keys(item)) {
+        if (VIEW_MEMBERS.includes(member) || MODEL_RECORD_MEMBERS.includes(member)) continue;
+        const message = `DBML has no place for "${member}" of a diagram view; it is left out`;
+        this.#view.report('export-left-out', message, viewId, member);
+      }
+      const viewName = this.#view.name(viewId);
+      const other = seen.get(viewName);
+      if (other !== undefined) {
+        const message = `DBML names a diagram view by the name of its view, and view "${other}" also has the name "${viewName}"; it is left out`;
+        this.#view.report('export-invalid-name', message, viewId, 'name');
+        continue;
+      }
+      seen.set(viewName, viewId);
+      const include = record(item['include']);
+      const lines = [`DiagramView ${name(viewName)} {`];
+      for (const [member, block] of DIAGRAM_CATEGORIES) {
+        const value = include === undefined ? true : include[member];
+        if (value === undefined) continue;
+        if (value === true) {
+          lines.push(`${INDENT}${block} { * }`);
+          continue;
+        }
+        const names = texts(value).flatMap((entry, position) => {
+          const found = this.#categoryName(member, entry, written);
+          if (found === undefined) {
+            const message = `the DBML file has no ${CATEGORY_WORDS[member]} "${entry}", so the diagram view leaves it out`;
+            this.#view.reportIn('export-left-out', message, viewId, ['include', member, position]);
+            return [];
+          }
+          return [found];
+        });
+        if (names.length === 0) continue;
+        lines.push(`${INDENT}${block} {`, ...names.map((entry) => `${INDENT}${INDENT}${entry}`));
+        lines.push(`${INDENT}}`);
+      }
+      this.#sections.push([...lines, '}']);
+    }
+  }
+
+  /** How the file names a table, table group, note or schema of a diagram view, if it has it. */
+  #categoryName(member: string, entry: string, written: ReadonlySet<string>): string | undefined {
+    switch (member) {
+      case 'tables':
+        return written.has(entry) ? this.#names.get(entry) : undefined;
+      case 'domains': {
+        const groupName = this.#groupNames.get(entry);
+        return groupName === undefined ? undefined : name(groupName);
+      }
+      case 'notes': {
+        const notes = (this.#file.views ?? []).flatMap(([, item]) => list(item['notes']));
+        return notes.some((note) => note['name'] === entry) ? name(entry) : undefined;
+      }
+      default:
+        return name(entry);
     }
   }
 
@@ -674,24 +800,9 @@ class DbmlWriter {
     used: ReadonlySet<string>,
     settings: readonly string[],
   ): string[] {
-    const result: string[] = [];
-    const written = new Map<string, string>();
-    for (const [key, value] of extras(entity, used)) {
-      const property = propertyKey(key);
-      const lower = property.toLowerCase();
-      const member = memberOf(entity, key);
-      const other = written.get(lower);
-      if (settings.includes(lower) || other !== undefined) {
-        const message = settings.includes(lower)
-          ? `DBML reads the property "${property}" as its setting "${lower}"; "${key}" is left out`
-          : `"${key}" and "${other}" become the same DBML property "${lower}"; "${key}" is left out`;
-        this.#report('export-left-out', message, id, [...at, ...member]);
-        continue;
-      }
-      written.set(lower, key);
-      result.push(`${property}: ${propertyValue(value)}`);
-    }
-    return result;
+    return custom(entity, used, settings, (message, member) =>
+      this.#report('export-left-out', message, id, [...at, ...member]),
+    );
   }
 
   /** An expression in backticks; DBML has no way to write a backtick in one. */
@@ -701,6 +812,473 @@ class DbmlWriter {
     this.#report('export-left-out', message, id, at);
     return undefined;
   }
+}
+
+/**
+ * The members of an entity without a DBML place, then the entries of "properties", as custom
+ * properties; `report` gets those that DBML would read as a setting, or as another property.
+ */
+function custom(
+  entity: Json,
+  used: ReadonlySet<string>,
+  settings: readonly string[],
+  report: (message: string, member: string[]) => void,
+): string[] {
+  const result: string[] = [];
+  const written = new Map<string, string>();
+  for (const [key, value] of extras(entity, used)) {
+    const property = propertyKey(key);
+    const lower = property.toLowerCase();
+    const other = written.get(lower);
+    if (settings.includes(lower) || other !== undefined) {
+      const message = settings.includes(lower)
+        ? `DBML reads the property "${property}" as its setting "${lower}"; "${key}" is left out`
+        : `"${key}" and "${other}" become the same DBML property "${lower}"; "${key}" is left out`;
+      report(message, memberOf(entity, key));
+      continue;
+    }
+    written.set(lower, key);
+    result.push(`${property}: ${propertyValue(value)}`);
+  }
+  return result;
+}
+
+// The architecture file
+
+/** The built-in roles of DBML architecture elements. */
+const ROLES = [
+  'Server',
+  'Function',
+  'Container',
+  'Service',
+  'Registry',
+  'Database',
+  'Cache',
+  'Queue',
+  'Topic',
+  'Storage',
+  'Bucket',
+  'Warehouse',
+  'Search',
+  'LoadBalancer',
+  'Proxy',
+  'VPN',
+  'Gateway',
+  'Firewall',
+  'Router',
+  'Secret',
+  'DNS',
+  'CDN',
+  'Internet',
+  'User',
+  'Browser',
+  'Mobile',
+  'Team',
+  'CLI',
+  'Monitoring',
+  'Logging',
+  'Alerting',
+  'Scheduler',
+  'Pipeline',
+  'Model',
+  'Agent',
+  'VectorStore',
+  'MCP',
+  'Connector',
+  'Skill',
+];
+const ROLE_BY_WORD = new Map(ROLES.map((role) => [role.toLowerCase(), role]));
+
+/** Kinds of the model whose role is not the kind written without separators. */
+const KIND_ROLES: Record<string, string> = {
+  person: 'User',
+  role: 'User',
+  organisation: 'Team',
+  organization: 'Team',
+  department: 'Team',
+  website: 'Browser',
+  'web-app': 'Browser',
+  webapp: 'Browser',
+  frontend: 'Browser',
+  spa: 'Browser',
+  'mobile-app': 'Mobile',
+  'mcp-server': 'MCP',
+  'api-gateway': 'Gateway',
+  broker: 'Queue',
+  'message-broker': 'Queue',
+  'object-storage': 'Bucket',
+  'data-warehouse': 'Warehouse',
+  'search-engine': 'Search',
+  vault: 'Secret',
+  'secret-store': 'Secret',
+  job: 'Scheduler',
+  cron: 'Scheduler',
+  'ai-agent': 'Agent',
+  llm: 'Model',
+  'vector-database': 'VectorStore',
+};
+
+/** The role of an element: of its kind, else the default of its type. */
+function roleOfKind(kind: string | undefined, fallback: string): string {
+  if (kind === undefined) return fallback;
+  const word = kind.toLowerCase();
+  return KIND_ROLES[word] ?? ROLE_BY_WORD.get(word.replace(/[-_. ]/g, '')) ?? fallback;
+}
+
+/** Words that the architecture syntax reads as its own; aliases that are one of them get "_". */
+const ARCH_WORDS = new Set([...KEYWORDS, 'link', 'group', ...ROLE_BY_WORD.keys()]);
+
+/** The collections of elements, with the default role of each. */
+const ELEMENT_COLLECTIONS: ReadonlyArray<[string, string]> = [
+  ['actors', 'User'],
+  ['systems', 'Service'],
+  ['components', 'Service'],
+  ['dataStores', 'Database'],
+];
+
+/** What one link writes: the interactions and relationships between the same two ends. */
+interface Link {
+  from: string;
+  to: string;
+  forward: boolean;
+  backward: boolean;
+  items: Array<{ id: string; entity: Json; relationship: boolean }>;
+}
+
+class ArchitectureWriter {
+  readonly #view: View;
+  /** The alias of each element and group, by identifier. */
+  readonly #aliases = new Map<string, string>();
+  /** The systems that are groups: with components or systems in them. */
+  readonly #groups = new Set<string>();
+  /** The styles that a report has been given for, so that each gets one. */
+  readonly #reported = new Set<string>();
+
+  constructor(view: View) {
+    this.#view = view;
+  }
+
+  write(): string | undefined {
+    const view = this.#view;
+    const elements = ELEMENT_COLLECTIONS.flatMap(([collection, role]) =>
+      view.all(collection).map(([id, entity]) => ({ id, entity, role })),
+    );
+    if (elements.every(({ id }) => view.type(id) === 'data-store')) return undefined;
+    for (const [, component] of view.all('components')) {
+      const system = text(component['system']);
+      if (system !== undefined) this.#groups.add(system);
+    }
+    for (const [, system] of view.all('systems')) {
+      const parent = text(system['parent']);
+      if (parent !== undefined) this.#groups.add(parent);
+    }
+    const taken = new Set<string>();
+    for (const { id } of elements) {
+      let alias = id.replace(/[^A-Za-z0-9_]/g, '_');
+      if (/^[0-9]/.test(alias)) alias = `_${alias}`;
+      while (ARCH_WORDS.has(alias.toLowerCase()) || taken.has(alias)) alias = `${alias}_`;
+      taken.add(alias);
+      this.#aliases.set(id, alias);
+    }
+    const sections: string[][] = [['---', 'diagram_type: arch', '---']];
+    const lines: string[] = [];
+    for (const { id, entity, role } of elements) {
+      if (!this.#groups.has(id)) lines.push(this.#element(id, entity, role));
+    }
+    sections.push(lines);
+    const groups = view.all('systems').filter(([id]) => this.#groups.has(id));
+    const written = new Set<string>();
+    const writeGroup = (id: string, entity: Json): void => {
+      if (written.has(id)) return;
+      written.add(id);
+      for (const [child, system] of groups) {
+        if (system['parent'] === id) writeGroup(child, system);
+      }
+      sections.push(this.#group(id, entity));
+    };
+    for (const [id, entity] of groups) writeGroup(id, entity);
+    const links = this.#links();
+    if (links.length > 0) sections.push(links);
+    return `${sections
+      .filter((section) => section.length > 0)
+      .map((section) => section.join('\n'))
+      .join('\n\n')}\n`;
+  }
+
+  #element(id: string, entity: Json, fallback: string): string {
+    const block = this.#view.block(id, 'dbml');
+    const used = new Set(['name']);
+    const explicit = text(block['role']);
+    let role = roleOfKind(text(entity['kind']), fallback);
+    if (explicit !== undefined) {
+      const known = ROLE_BY_WORD.get(explicit.toLowerCase());
+      if (known === undefined) {
+        const message = `DBML has no role "${explicit}"; the element is a ${role}`;
+        this.#view.reportIn('export-left-out', message, id, ['formats', 'dbml', 'role']);
+      } else role = known;
+    }
+    const settings: string[] = [];
+    const type = text(block['type']);
+    if (type !== undefined) settings.push(`type: ${quote(type)}`);
+    const style = this.#style('element', elementTags(entity));
+    const icon = text(style['icon']);
+    if (icon !== undefined) settings.push(`icon: ${quote(icon)}`);
+    const color = text(style['color']);
+    if (color !== undefined) settings.push(`color: ${color}`);
+    settings.push(...this.#dashed(style, 'border'));
+    // The file of a data store has its description and other members.
+    if (this.#view.type(id) !== 'data-store') {
+      if (text(entity['system']) !== undefined) used.add('system');
+      if (this.#view.type(id) === 'system' && text(entity['parent']) !== undefined) {
+        used.add('parent');
+      }
+      settings.push(...this.#described(entity, used));
+      settings.push(...this.#custom(id, entity, used, SETTINGS.element));
+    }
+    return `${role} ${this.#named(id)}${bracket(settings)}`;
+  }
+
+  #group(id: string, entity: Json): string[] {
+    const block = this.#view.block(id, 'dbml');
+    for (const member of Object.keys(block)) {
+      const message = `a system with components or systems in it is a DBML group, which has no ${member}; it is left out`;
+      this.#view.reportIn('export-left-out', message, id, ['formats', 'dbml', member]);
+    }
+    const used = new Set(['name', 'parent']);
+    const style = this.#style('element', elementTags(entity));
+    const settings: string[] = [];
+    const background = text(style['background']);
+    if (background === 'none') {
+      this.#once(style, 'background', 'DBML has no background "none" for groups; it is left out');
+    } else if (background !== undefined) settings.push(`color: ${background}`);
+    settings.push(...this.#dashed(style, 'border'));
+    const label = text(style['labelPosition']);
+    if (label !== undefined) settings.push(`label: ${label}`);
+    if (style['stacked'] === true) settings.push('stacked');
+    settings.push(...this.#described(entity, used));
+    settings.push(...this.#custom(id, entity, used, SETTINGS.archGroup));
+    const lines = [`Group ${this.#named(id)}${bracket(settings)} {`];
+    const members = [
+      ...this.#view
+        .all('components')
+        .filter(([, component]) => component['system'] === id)
+        .map(([child]) => child),
+      ...this.#view
+        .all('systems')
+        .filter(([, system]) => system['parent'] === id)
+        .map(([child]) => child),
+    ];
+    for (const member of members) lines.push(`${INDENT}${this.#aliases.get(member)!}`);
+    return [...lines, '}'];
+  }
+
+  /** The name of an element or group, and its alias when the name is not the alias. */
+  #named(id: string): string {
+    const elementName = this.#view.name(id);
+    const alias = this.#aliases.get(id)!;
+    return elementName === alias ? alias : `${name(elementName)} as ${alias}`;
+  }
+
+  /** A link for each pair of elements that interactions or relationships join. */
+  #links(): string[] {
+    const links = new Map<string, Link>();
+    const add = (id: string, entity: Json, relationship: boolean): void => {
+      const from = this.#end(String(entity['source']));
+      const to = this.#end(String(entity['target']));
+      if (from === undefined || to === undefined) {
+        if (relationship) return;
+        const message =
+          'the DBML architecture file has no element for an end of the interaction; it is left out';
+        this.#view.report('export-left-out', message, id);
+        return;
+      }
+      if (from === to) {
+        const message = 'a DBML link joins two different elements or groups; it is left out';
+        this.#view.report('export-left-out', message, id);
+        return;
+      }
+      const key = [from, to].sort().join(' ');
+      const link = links.get(key) ?? { from, to, forward: false, backward: false, items: [] };
+      if (!relationship) {
+        if (from === link.from) link.forward = true;
+        else link.backward = true;
+      }
+      link.items.push({ id, entity, relationship });
+      links.set(key, link);
+    };
+    for (const [id, entity] of this.#view.all('interactions')) add(id, entity, false);
+    for (const [id, entity] of this.#view.all('relationships')) add(id, entity, true);
+    return [...links.values()].map((link) => this.#link(link));
+  }
+
+  /** The alias of the element or group an end names; an interface is its provider. */
+  #end(id: string): string | undefined {
+    const target = this.#view.type(id) === 'interface' ? this.#view.get(id)?.['provider'] : id;
+    return this.#aliases.get(String(target));
+  }
+
+  #link(link: Link): string {
+    const op =
+      link.forward && link.backward ? '<>' : link.forward ? '>' : link.backward ? '<' : '-';
+    const distinct = (values: Array<string | undefined>): string | undefined => {
+      const found = [...new Set(values.filter((value) => value !== undefined))];
+      return found.length === 0 ? undefined : found.join('; ');
+    };
+    const label = distinct(
+      link.items.map(
+        ({ entity, relationship }) =>
+          text(entity['name']) ?? (relationship ? text(entity['type']) : text(entity['summary'])),
+      ),
+    );
+    const proto = distinct(link.items.map(({ entity }) => text(entity['protocol'])));
+    const host = distinct(link.items.flatMap(({ entity }) => this.#hosts(entity)));
+    const settings: string[] = [];
+    if (label !== undefined) settings.push(`label: ${quote(label)}`);
+    if (proto !== undefined) settings.push(`proto: ${quote(proto)}`);
+    if (host !== undefined) settings.push(`host: ${quote(host)}`);
+    const style = this.#style(
+      'relationship',
+      link.items.flatMap(({ entity, relationship }) => [
+        ...texts(entity['tags']),
+        ...(relationship ? texts([entity['type']]) : []),
+      ]),
+    );
+    const color = text(style['color']);
+    if (color !== undefined) settings.push(`color: ${color}`);
+    settings.push(...this.#dashed(style, 'line'));
+    if (link.items.length === 1) {
+      const { id, entity, relationship } = link.items[0]!;
+      const used = new Set(['source', 'target', 'protocol']);
+      if (text(entity['name']) !== undefined) used.add('name');
+      else used.add(relationship ? 'type' : 'summary');
+      // The setting "style" of a link is its line, so the style of an interaction is renamed.
+      const { style: interactionStyle, ...rest } = entity;
+      const written =
+        interactionStyle === undefined ? entity : { ...rest, interaction_style: interactionStyle };
+      settings.push(...this.#custom(id, written, used, SETTINGS.link));
+    } else {
+      for (const { id, entity, relationship } of link.items) {
+        const used = new Set(['name', 'summary', 'source', 'target', 'protocol', 'type', 'tags']);
+        if (!relationship) used.delete('type');
+        if (extras(entity, used).length === 0) continue;
+        const message =
+          'DBML links the same two ends once; the link has the label and protocol of this one, and leaves out its other members';
+        this.#view.report('export-left-out', message, id);
+      }
+    }
+    return `Link: ${link.from} ${op} ${link.to}${bracket(settings)}`;
+  }
+
+  /** The hosts of the endpoints of the interface that an interaction targets. */
+  #hosts(entity: Json): string[] {
+    const target = String(entity['target']);
+    if (this.#view.type(target) !== 'interface') return [];
+    const hosts: string[] = [];
+    for (const [, deployment] of this.#view.all('deployments')) {
+      for (const endpoint of list(deployment['endpoints'])) {
+        const url = text(endpoint['url']);
+        // A template of a URL, such as https://{region}.example.com, has no single host.
+        if (endpoint['interface'] !== target || url === undefined || url.includes('{')) continue;
+        hosts.push(new URL(url).hostname);
+      }
+    }
+    return hosts.sort(compare);
+  }
+
+  /** The note of an entity, from its description, else its summary; `used` gets the member. */
+  #described(entity: Json, used: Set<string>): string[] {
+    for (const member of ['description', 'summary']) {
+      const value = text(entity[member]);
+      if (value === undefined) continue;
+      used.add(member);
+      return [`note: ${quote(value)}`];
+    }
+    return [];
+  }
+
+  #custom(id: string, entity: Json, used: ReadonlySet<string>, settings: readonly string[]) {
+    return custom(entity, used, settings, (message, member) =>
+      this.#view.reportIn('export-left-out', message, id, member),
+    );
+  }
+
+  /** The merged styles of a target with one of the tags, with the identifier of each member. */
+  #style(target: string, tags: readonly string[]): Json {
+    const merged: Json = {};
+    const owners: Record<string, string> = {};
+    for (const [styleId, style] of this.#view.all('styles')) {
+      if (style['target'] !== target || !tags.includes(String(style['tag']))) continue;
+      Object.assign(merged, style);
+      for (const member of Object.keys(style)) owners[member] = styleId;
+    }
+    Object.defineProperty(merged, OWNERS, { value: owners });
+    return merged;
+  }
+
+  /** `style: dashed` for a dashed border or line; DBML has no dotted one. */
+  #dashed(style: Json, member: 'border' | 'line'): string[] {
+    const value = text(style[member]);
+    if (value === 'dashed') return ['style: dashed'];
+    if (value === 'dotted') {
+      this.#once(
+        style,
+        member,
+        `DBML draws a dashed ${member} or a solid one; "dotted" is left out`,
+      );
+    }
+    return [];
+  }
+
+  /** Reports a member of a style once, at the style that gives it. */
+  #once(style: Json, member: string, message: string): void {
+    const owner = (style as Record<symbol, Record<string, string>>)[OWNERS]?.[member];
+    if (owner === undefined || this.#reported.has(`${owner} ${member}`)) return;
+    this.#reported.add(`${owner} ${member}`);
+    this.#view.report('export-left-out', message, owner, member);
+  }
+}
+
+/** Where the merged style of the architecture file keeps the style of each member. */
+const OWNERS = Symbol('owners');
+
+/** Members of a data view that a diagram view writes, or that the store file writes elsewhere. */
+const VIEW_MEMBERS = ['name', 'kind', 'scope', 'include', 'notes'];
+
+/** The categories of a diagram view, by the member of "include" that gives each. */
+const DIAGRAM_CATEGORIES: ReadonlyArray<[string, string]> = [
+  ['tables', 'Tables'],
+  ['notes', 'Notes'],
+  ['domains', 'TableGroups'],
+  ['schemas', 'Schemas'],
+];
+const CATEGORY_WORDS: Record<string, string> = {
+  tables: 'table',
+  notes: 'sticky note',
+  domains: 'table group for domain',
+};
+
+/** The tags of an entity and its kind, which element styles name. */
+function elementTags(entity: Json): string[] {
+  return [...texts(entity['tags']), ...texts([entity['kind']])];
+}
+
+/**
+ * The members of the styles of a target with one of the tags, in the order of their identifiers;
+ * later styles add to earlier ones.
+ */
+function styleOf(view: View, target: string, tags: readonly string[]): Json {
+  const merged: Json = {};
+  for (const [, style] of view.all('styles')) {
+    if (style['target'] !== target || !tags.includes(String(style['tag']))) continue;
+    Object.assign(merged, style);
+  }
+  return merged;
+}
+
+/** The line colour of the relationship styles of the tags of a relation or derivation. */
+function lineColor(view: View, entity: Json): string[] {
+  const color = text(styleOf(view, 'relationship', texts(entity['tags']))['color']);
+  return color === undefined ? [] : [`color: ${color}`];
 }
 
 /** The members without a place of their own, then the entries of "properties", sorted by key. */

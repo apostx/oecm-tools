@@ -1,5 +1,5 @@
 # Every construct of the DBML export, and the cases it leaves out.
-oecm: '1.0'
+oecm: '1.1'
 name: DBML constructs
 groups:
   data-team: { name: Data team }
@@ -134,6 +134,7 @@ tables:
         targetColumns: [id]
         onDelete: cascade
         onUpdate: no-action
+        tags: [critical]
         properties: { enforced: true, owner-team: data }
       - { columns: [order_id], table: orders }
   invoices:
@@ -184,6 +185,7 @@ tables:
     lineage:
       - name: daily_rollup
         description: Counted each night.
+        tags: [nightly]
         properties: { schedule: nightly }
         from:
           - { table: orders }
@@ -204,6 +206,41 @@ tables:
       - { name: why, type: reason }
     relations:
       - { columns: [id], table: orders }
+views:
+  shop-overview:
+    kind: data
+    scope: shop-db
+    name: Overview
+    notes:
+      - name: reminder
+        text: "Check the 'orders' index.\nTwice."
+        tags: [sticky]
+        properties: { author: docs }
+      - { name: floating, text: Plain text., tags: [floating] }
+  sales-view:
+    kind: data
+    scope: shop-db
+    name: sales_view
+    include:
+      tables: [orders, order-lines, empty]
+      domains: [sales]
+      notes: [reminder]
+      schemas: [shop]
+  everything:
+    kind: data
+    scope: shop-db
+    include: { tables: true, notes: true, domains: true, schemas: true }
+  nothing:
+    kind: data
+    scope: shop-db
+    include: { schemas: [], x-reason: an empty view }
+  archive-view: { kind: data, scope: archive, description: The archive. }
+styles:
+  core: { target: element, tag: core, background: '#3498db' }
+  sticky: { target: element, tag: sticky, background: '#f4d03f' }
+  floating: { target: element, tag: floating, background: none }
+  critical: { target: relationship, tag: critical, color: '#79ad51' }
+  nightly: { target: relationship, tag: nightly, color: '#123456' }
 dataSnapshots:
   shop-db-production:
     store: shop-db

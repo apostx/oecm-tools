@@ -1,0 +1,81 @@
+# Every construct of the DBML architecture file, and the cases it leaves out.
+oecm: '1.1'
+name: DBML architecture
+actors:
+  shopper: { name: Shopper, kind: person, description: Buys things. }
+  ops: { name: Operations, kind: team, tags: [internal] }
+  partner: { name: Partner, kind: organisation, external: true }
+systems:
+  shop:
+    name: Shop
+    description: The online shop.
+    tags: [boundary]
+    properties: { tier: gold }
+    formats: { dbml: { role: Server } }
+  shop-core: { name: Shop core, parent: shop, tags: [floating] }
+  platform: { name: Platform, tags: [cluster] }
+  payments:
+    name: Payments provider
+    kind: saas
+    external: true
+    formats: { dbml: { role: gateway, type: stripe } }
+components:
+  web: { name: Web shop, kind: website, system: shop, tags: [edge] }
+  api:
+    name: Orders API
+    kind: service
+    system: shop-core
+    summary: Takes orders.
+    technologies: [{ name: Node.js, version: '22' }]
+    properties: { type: internal }
+    formats: { dbml: { type: nodejs } }
+  worker: { kind: function, system: shop-core }
+  node-1: { name: Node 1, kind: server, system: platform }
+  node-2: { name: Node 2, kind: server, system: platform }
+  queue: { name: Order queue, kind: queue }
+  shop-mcp: { name: Shop MCP, kind: mcp-server, parent: api }
+  odd: { name: Odd, formats: { dbml: { role: Spaceship } } }
+dataStores:
+  orders-db: { name: Orders database, engine: PostgreSQL 16, formats: { dbml: { type: postgres } } }
+  search: { name: Search index, kind: search }
+interfaces:
+  orders-http: { provider: api, protocol: https }
+environments:
+  prod: {}
+deployments:
+  api-prod:
+    component: api
+    environment: prod
+    endpoints:
+      - { url: 'https://api.example.com/orders', interface: orders-http }
+      - url: 'https://{region}.example.com/orders'
+        interface: orders-http
+        variables: { region: { default: eu } }
+interactions:
+  browse: { source: shopper, target: web, name: browses, protocol: https }
+  call:
+    source: web
+    target: orders-http
+    summary: Places orders
+    protocol: https
+    style: synchronous
+    tags: [critical]
+  enqueue: { source: api, target: queue, name: enqueues, pattern: point-to-point, tags: [async] }
+  consume: { source: worker, target: queue, name: consumes }
+  ack: { source: queue, target: worker, name: acknowledges, description: Tells the queue it is done. }
+  pay: { source: api, target: payments, name: pays, protocol: https }
+  itself: { source: api, target: api, name: retries }
+  watch: { source: ops, target: platform, name: watches }
+relationships:
+  api-reads-db: { type: reads, source: api, target: orders-db }
+  search-copies: { type: copies, source: search, target: orders-db, name: mirrors }
+  partner-uses: { type: uses, source: partner, target: shop, tags: [contract] }
+styles:
+  edge: { target: element, tag: edge, color: '#336791', icon: 'https://example.com/web.png', border: dashed }
+  boundary: { target: element, tag: boundary, background: '#eeeeee', border: dashed, labelPosition: bottom }
+  cluster: { target: element, tag: cluster, background: '#2e7d32', stacked: true }
+  floating: { target: element, tag: floating, background: none }
+  internal: { target: element, tag: internal, border: dotted }
+  critical: { target: relationship, tag: critical, color: '#f38020', line: dashed }
+  async: { target: relationship, tag: async, line: dotted }
+  contract: { target: relationship, tag: contract, color: '#000000' }

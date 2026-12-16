@@ -1,0 +1,20 @@
+---
+diagram_type: arch
+---
+
+User Customer as customer [external: true, kind: 'person']
+Service "Payment provider" as payment_provider [note: 'Takes card payments for the shop.', external: true, owner: 'platform']
+Service "Order validation" as orders_order_validation [kind: 'module', parent: 'orders/orders-api']
+Service "Orders API" as orders_orders_api [note: 'Takes and tracks orders.', kind: 'service', owner: 'orders/team', source: '{"path":"services/api","repository":"orders/orders-repo"}', technologies: 'TypeScript, Node.js']
+Database "Orders database" as orders_orders_db [kind: 'database', owner: 'orders/team', technologies: 'PostgreSQL']
+Database "Orders data" as orders_orders_data
+
+Group "Example shop" as shop [note: 'Where customers buy from Example Corp.', domain: 'commerce', owner: 'platform'] {
+  orders_orders_api
+  orders_orders_db
+}
+
+Link: customer > orders_orders_api [label: 'Places and tracks orders', proto: 'https', host: 'api.example.com', interaction_style: 'synchronous']
+Link: orders_orders_api > payment_provider [label: 'Charges payments', proto: 'https', interaction_style: 'synchronous']
+Link: orders_orders_api > orders_orders_db [label: 'Reads and writes orders', interaction_style: 'synchronous', technologies: 'SQL']
+Link: orders_orders_api - orders_orders_data [label: 'reads; writes']

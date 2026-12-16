@@ -69,7 +69,7 @@ Table shop."order lines" {
   }
 }
 
-Table shop.orders [note: 'One row for each order.', _1st_party: true, aliases: 'purchases', data_class: 'internal', kind: 'table', lifecycle: 'active', links: '[{"url":"https://docs.example.com/orders"}]', owner: 'data-team', rows: 120000, summary: 'Orders', tags: 'core, finance', x_review: '{"by":"data-team"}'] {
+Table shop.orders [note: 'One row for each order.', headercolor: #3498db, _1st_party: true, aliases: 'purchases', data_class: 'internal', kind: 'table', lifecycle: 'active', links: '[{"url":"https://docs.example.com/orders"}]', owner: 'data-team', rows: 120000, summary: 'Orders', tags: 'core, finance', x_review: '{"by":"data-team"}'] {
   id bigint [pk, increment, not null]
   status shop.order_status [not null, default: 'pending', note: 'Where the order is; see \'status\'.']
   total numeric(10,2) [default: 0, check: `total >= 0`, check: `total < 1000000`]
@@ -114,11 +114,11 @@ Table shop."stock-items" {
 Ref: shop.orders.id ?- invoices.order_id [delete: restrict, update: set null]
 Ref: invoices.(order_id, line) > shop."order lines".(order_id, line)
 Ref: invoices.label_id ?<>? "note".label [delete: set default]
-Ref lines_order_fk: shop."order lines".order_id > shop.orders.id [delete: cascade, update: no action, note: 'The order of the line.', enforced: true, owner_team: 'data']
+Ref lines_order_fk: shop."order lines".order_id > shop.orders.id [delete: cascade, update: no action, note: 'The order of the line.', color: #79ad51, enforced: true, owner_team: 'data', tags: 'critical']
 Ref parent: shop."stock-items".parent_id ?> shop."stock-items".id [inactive]
 Ref: shop."stock-items".warehouse < shop."stock-items".sku [inactive]
 
-TableGroup Sales [note: 'What customers buy: "orders" and their lines.', kind: 'subdomain', owner: 'data-team', sla_hours: 24, tags: 'core'] {
+TableGroup Sales [note: 'What customers buy: "orders" and their lines.', color: #3498db, kind: 'subdomain', owner: 'data-team', sla_hours: 24, tags: 'core'] {
   invoices
   shop."order lines"
   shop.orders
@@ -128,11 +128,11 @@ TableGroup stock [note: 'Goods in the warehouse.'] {
   shop."stock-items"
 }
 
-Dep daily_rollup [note: 'Counted each night.', schedule: 'nightly'] {
+Dep daily_rollup [note: 'Counted each night.', color: #123456, schedule: 'nightly', tags: 'nightly'] {
   shop.orders -> shop.daily_sales
 }
 
-Dep daily_rollup [note: 'Counted each night.', schedule: 'nightly'] {
+Dep daily_rollup [note: 'Counted each night.', color: #123456, schedule: 'nightly', tags: 'nightly'] {
   shop."order lines".order_id -> shop.daily_sales.order_count
   shop."order lines".line -> shop.daily_sales.order_count
 }
@@ -140,4 +140,45 @@ Dep daily_rollup [note: 'Counted each night.', schedule: 'nightly'] {
 Dep {
   shop.orders.total -> shop.daily_sales.revenue
   shop.orders.total -> shop.daily_sales.avg_total
+}
+
+Note reminder [color: #f4d03f, author: 'docs', tags: 'sticky'] {
+  'Check the \'orders\' index.\nTwice.'
+}
+
+Note floating [color: none, tags: 'floating'] {
+  'Plain text.'
+}
+
+DiagramView everything {
+  Tables { * }
+  Notes { * }
+  TableGroups { * }
+  Schemas { * }
+}
+
+DiagramView nothing {
+}
+
+DiagramView sales_view {
+  Tables {
+    shop.orders
+    shop."order lines"
+  }
+  Notes {
+    reminder
+  }
+  TableGroups {
+    Sales
+  }
+  Schemas {
+    shop
+  }
+}
+
+DiagramView Overview {
+  Tables { * }
+  Notes { * }
+  TableGroups { * }
+  Schemas { * }
 }

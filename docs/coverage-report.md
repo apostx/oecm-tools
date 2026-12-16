@@ -19,7 +19,7 @@ model does not hold ([conformance](../spec/conformance.md#format-support)).
 | [Backstage catalog](../spec/formats/backstage.md) v1alpha1     | The entity policies and kind validators of `@backstage/catalog-model` 1.10; read back against the model             | The entity schemas of `@backstage/catalog-model`                      | supported |
 | [FINOS CALM](../spec/formats/calm.md) 1.3                      | Schema of `@finos/calm-schema` 1.3.0 and the reference rules of the CALM validator; `calm validate --strict` (1.75) | The CALM 1.3 meta-schemas                                             | partial   |
 | [Structurizr DSL](../spec/formats/structurizr.md) 6.2          | The parser of `structurizr-dsl` 6.2.4, read back against the model                                                  | The tokens of `structurizr-dsl` 6.2.4 and its language reference      | partial   |
-| [DBML](../spec/formats/dbml.md)                                | `@dbml/core` 13.1, read back table by table                                                                         | The constructs of the DBML documentation                              | partial   |
+| [DBML](../spec/formats/dbml.md)                                | `@dbml/core` 13.1, read back table by table, and the elements, groups and links of architecture files               | The constructs of the DBML documentation                              | supported |
 | [SKOS](../spec/formats/skos.md) 2009, in Turtle                | N3.js 2.13 parses the Turtle; the triples are read back                                                             | The classes and properties of the SKOS reference, with SKOS-XL        | supported |
 | [ArchiMate](../spec/formats/archimate.md) 3.1 exchange format  | The XML schemas of the exchange format with xmllint, and the relationships that ArchiMate allows; read back         | The XML schema of the exchange format                                 | partial   |
 | [BPMN](../spec/formats/bpmn.md) 2.0.2                          | bpmn-moddle 10.4, the parser of bpmn.io, and the XML schema of BPMN 2.0 with xmllint; read back                     | The metamodel of bpmn-moddle                                          | partial   |
@@ -37,7 +37,6 @@ model does not hold ([conformance](../spec/conformance.md#format-support)).
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | CALM          | Decorators, timelines, evidence                                                                                                                                                                                | Patterns and the `options` relationship, which are rules for architectures                                 |
 | Structurizr   | Custom elements; deployment groups; `custom` and `image` views; element style `iconPosition` and `properties`; relationship style `jump`, `width`, `properties`; `light` and `dark` styles; the `default` view | Positions and vertices; `theme`, `themes`, `branding`, `terminology`; `configuration`; `!docs` and `!adrs` |
-| DBML          | Architecture files (`diagram_type: arch`)                                                                                                                                                                      | `color` of tables, groups and dependencies; sticky notes; `DiagramView`                                    |
 | ArchiMate     | Behaviour, motivation and strategy elements; diagrams                                                                                                                                                          | The organizations (folders) of elements; metadata of the file                                              |
 | BPMN          | Collaborations, choreographies, process data, loops                                                                                                                                                            | Settings of engines: implementations, scripts, auditing, expression languages                              |
 | SQL DDL       | Views, generated columns, partitions, routines                                                                                                                                                                 | `SET standard_conforming_strings`                                                                          |
@@ -77,7 +76,7 @@ each value is in the file of its format, or the file changes when the value does
 
 The requirement is that each knowledge area has at least one **supported** format: one whose every
 construct, of the version named, the model can hold and export. Holding all of an area's data, as
-above, does not meet it. Four areas meet it; for the others it stays open, for a later minor
+above, does not meet it. Five areas meet it; for the others it stays open, for a later minor
 version. Closing it only adds optional members, so models written now stay valid and need no
 change.
 
@@ -90,7 +89,7 @@ change.
 | Enterprise architecture | Open                                                            | ArchiMate: behaviour, motivation and strategy elements, diagrams      |
 | Software architecture   | Open                                                            | CALM: decorators, timelines, evidence, patterns                       |
 | Flows                   | Open                                                            | BPMN: collaborations, choreographies, process data, loops             |
-| Relational databases    | Open                                                            | DBML: architecture files, colours                                     |
+| Relational databases    | DBML (from version 1.1)                                         |                                                                       |
 | MongoDB                 | Open                                                            | MongoDB: views, capped collections, limits of values, partial indexes |
 | Elasticsearch           | Open                                                            | Elasticsearch: settings, analyzers, aliases, parameters of fields     |
 | DynamoDB                | Open                                                            | DynamoDB: capacities, streams, expiry, encryption, vector indexes     |
@@ -162,7 +161,7 @@ Without these tools and servers, the tests that need them are skipped;
 - The gaps of the partial formats above, and so the
   [supported format for each area](#outstanding-a-supported-format-for-each-area), which stays open.
 - One version of each format is supported: OpenAPI 3.0, AsyncAPI 2, Protocol Buffers editions and
-  proto2, Avro IDL, GraphQL executable documents and DBML architecture files are not written.
+  proto2, Avro IDL and GraphQL executable documents are not written.
 - The matrices of Avro, DBML, SKOS, SQL DDL, MongoDB and Elasticsearch are checked against lists
   of their constructs taken from their specifications, since these formats have no
   machine-readable definition.

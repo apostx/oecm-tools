@@ -308,6 +308,25 @@ systems:
 `);
   });
 
+  it('leaves data views to DBML, and generates the views when there are no others', async () => {
+    const result = structurizr.export(
+      await modelOf(
+        `systems: { shop: {} }
+dataStores: { db: {} }
+views: { tables: { kind: data, scope: db } }
+styles: { notes: { target: element, tag: note, background: none, color: '#000000' } }
+`,
+        '1.1',
+      ),
+    );
+    expect(messages(result)).toEqual([
+      'export-left-out: Structurizr has no background "none"; it is left out',
+    ]);
+    const content = result.files[0]!.content;
+    expect(content).toContain('systemLandscape');
+    expect(content).not.toContain('background none');
+  });
+
   it('writes groups without a separator when domains do not nest', async () => {
     const model = await modelOf(`domains: { sales: { name: Sales/EU } }
 systems: { shop: { domain: sales } }

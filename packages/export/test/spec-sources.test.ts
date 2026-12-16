@@ -174,6 +174,8 @@ const DEFINITIONS: Record<string, () => Promise<Definition>> = {
       ...['TablePartial', 'pk', 'primary key', 'null', 'not null', 'unique', 'default'],
       ...['increment', 'check', 'checks', 'ref', 'Ref', 'delete', 'update', 'color'],
       ...['indexes', 'type', 'name', 'records', 'Dep', 'DiagramView', 'as'],
+      ...['Tables', 'Notes', 'TableGroups', 'Schemas', 'diagram_type', 'Group', 'Link'],
+      ...['icon', 'style', 'label', 'stacked', 'proto', 'host'],
     ].map((name) => ({ name, where: 'DBML' })),
     values: [
       '>',
@@ -185,6 +187,16 @@ const DEFINITIONS: Record<string, () => Promise<Definition>> = {
       'set null',
       'set default',
       'no action',
+      'none',
+      'dashed',
+      'top',
+      'bottom',
+      // The built-in roles of architecture elements.
+      ...['Server', 'Function', 'Container', 'Service', 'Registry', 'Database', 'Cache', 'Queue'],
+      ...['Topic', 'Storage', 'Bucket', 'Warehouse', 'Search', 'LoadBalancer', 'Proxy', 'VPN'],
+      ...['Gateway', 'Firewall', 'Router', 'Secret', 'DNS', 'CDN', 'Internet', 'User', 'Browser'],
+      ...['Mobile', 'Team', 'CLI', 'Monitoring', 'Logging', 'Alerting', 'Scheduler', 'Pipeline'],
+      ...['Model', 'Agent', 'VectorStore', 'MCP', 'Connector', 'Skill'],
     ].map((name) => ({ name, where: 'DBML' })),
   }),
   avro: async () => ({
