@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canonicalize, isSupportedVersion, SPEC_VERSION } from '../src/index.ts';
+import { canonicalize, isSupportedVersion, SPEC_VERSION, validateSchema } from '../src/index.ts';
 import { BASE, check, codes, model, where } from './helpers.ts';
 
 describe('versions', () => {
@@ -25,6 +25,16 @@ describe('versions', () => {
     for (const version of ['1', '1.0.0', '01.0', 'v1.0', '']) {
       expect(isSupportedVersion(version), version).toBe(false);
     }
+  });
+
+  it('has a model schema that accepts the versions this tool reads, for editors', () => {
+    const [major, minor] = SPEC_VERSION.split('.').map(Number) as [number, number];
+    for (let earlier = 0; earlier <= minor; earlier++) {
+      expect(validateSchema({ oecm: `${major}.${earlier}` }).valid, `${major}.${earlier}`).toBe(
+        true,
+      );
+    }
+    expect(validateSchema({ oecm: `${major}.${minor + 1}` }).valid).toBe(false);
   });
 
   it('requires nested models to state the same version, if any', async () => {
