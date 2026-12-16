@@ -1,6 +1,6 @@
 # Every member of the entities of each area, for areas.test.ts: the format that holds an area
 # must keep each of these values. The values are made up, and each is written only once.
-oecm: '1.0'
+oecm: '1.1'
 name: Lending library
 groups:
   library-org:

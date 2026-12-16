@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { canonicalize, integrityOf } from '@oecm/core';
+import { canonicalize, integrityOf, SPEC_VERSION } from '@oecm/core';
 import { EXIT_INVALID, EXIT_OK, EXIT_USAGE, run, type Io } from '../src/cli.ts';
 
 const repository = fileURLToPath(new URL('../../../', import.meta.url));
@@ -213,14 +213,16 @@ describe('oecm migrate', () => {
     expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_INVALID);
     out = '';
     expect(await oecm('migrate', 'oecm.yaml')).toBe(EXIT_OK);
-    expect(out).toBe('oecm.yaml: migrated to version 1.0\nteam.yaml: migrated to version 1.0\n');
+    expect(out).toBe(
+      `oecm.yaml: migrated to version ${SPEC_VERSION}\nteam.yaml: migrated to version ${SPEC_VERSION}\n`,
+    );
     expect(await readFile(join(cwd, 'team.yaml'), 'utf8')).toBe(
-      "oecm: '1.0'\nnamespace: team\ncomponents: { worker: { name: Worker } }\n" +
+      `oecm: '${SPEC_VERSION}'\nnamespace: team\ncomponents: { worker: { name: Worker } }\n` +
         'interactions:\n  calls: { source: worker, target: /api, dataFlow: to-target }\n',
     );
     out = '';
     expect(await oecm('migrate', 'oecm.yaml')).toBe(EXIT_OK);
-    expect(out).toBe('oecm.yaml: version 1.0 already, nothing to migrate\n');
+    expect(out).toBe(`oecm.yaml: version ${SPEC_VERSION} is read as it is, nothing to migrate\n`);
     expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_OK);
   });
 
@@ -384,7 +386,7 @@ describe('usage', () => {
     expect(out).toMatch(/^Usage: oecm <command>/);
     out = '';
     expect(await oecm('--version')).toBe(EXIT_OK);
-    expect(out).toMatch(/^oecm \d+\.\d+\.\d+ \(specification 1\.0\)\n$/);
+    expect(out).toMatch(/^oecm \d+\.\d+\.\d+ \(specification 1\.1\)\n$/);
     expect(await oecm()).toBe(EXIT_USAGE);
   });
 

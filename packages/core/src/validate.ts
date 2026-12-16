@@ -296,7 +296,7 @@ class ModelValidator {
     if (this.#resolution.failedIncludes.size > 0) this.#collectFailed(root, []);
     if (!this.#checkVersion(root)) return;
     this.#collectModels(root, [], undefined, new Map());
-    const schema = validateSchema(root);
+    const schema = validateSchema(root, this.#version);
     for (const collection of schema.collections) this.#collections.set(collection.path, collection);
     for (const error of schema.errors) this.#reportSchemaError(error);
     this.#indexEntities();

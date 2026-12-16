@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 import { Ajv2020, type ErrorObject, type ValidateFunction } from 'ajv/dist/2020.js';
 import addFormatsModule from 'ajv-formats';
 
-export const SPEC_VERSION = '1.0';
+export const SPEC_VERSION = '1.1';
 
 const SCHEMA_FILES = [
   'core.schema.json',
@@ -63,25 +63,30 @@ interface Collector {
 }
 
 let collector: Collector | undefined;
-let validator: ValidateFunction | undefined;
+const validators = new Map<string, ValidateFunction>();
 
 const require = createRequire(import.meta.url);
 
-/** Path of a schema file of this version, such as "core.schema.json". */
-export function schemaPath(file: string): string {
-  return require.resolve(`@oecm/schemas/${SPEC_VERSION}/${file}`);
+/** Path of a schema file of a version, by default this one, such as "core.schema.json". */
+export function schemaPath(file: string, version: string = SPEC_VERSION): string {
+  return require.resolve(`@oecm/schemas/${version}/${file}`);
 }
 
-/** The JSON Schemas of this version, keyed by file name relative to the version directory. */
-export function loadSchemas(): Record<string, Record<string, unknown>> {
+/** The JSON Schemas of a version, keyed by file name relative to the version directory. */
+export function loadSchemas(
+  version: string = SPEC_VERSION,
+): Record<string, Record<string, unknown>> {
   const schemas: Record<string, Record<string, unknown>> = {};
   for (const file of SCHEMA_FILES) {
-    schemas[file] = JSON.parse(readFileSync(schemaPath(file), 'utf8')) as Record<string, unknown>;
+    schemas[file] = JSON.parse(readFileSync(schemaPath(file, version), 'utf8')) as Record<
+      string,
+      unknown
+    >;
   }
   return schemas;
 }
 
-function compile(): ValidateFunction {
+function compile(version: string): ValidateFunction {
   // Strict mode keeps the schemas clean; "required" may name members defined through "$ref".
   const ajv = new Ajv2020({
     allErrors: true,
@@ -134,7 +139,7 @@ function compile(): ValidateFunction {
       return true;
     },
   });
-  const schemas = loadSchemas();
+  const schemas = loadSchemas(version);
   for (const [file, schema] of Object.entries(schemas)) {
     index(schema);
     if (file !== 'model.schema.json') ajv.addSchema(schema);
@@ -220,8 +225,12 @@ export function evaluatesMember(schema: unknown, member: string): boolean {
 }
 
 /** Validates a resolved root model. Not reentrant: validations run one at a time. */
-export function validateSchema(root: unknown): SchemaResult {
-  validator ??= compile();
+export function validateSchema(root: unknown, version: string = SPEC_VERSION): SchemaResult {
+  let validator = validators.get(version);
+  if (!validator) {
+    validator = compile(version);
+    validators.set(version, validator);
+  }
   const collected: Collector = { collections: [], references: [] };
   collector = collected;
   try {

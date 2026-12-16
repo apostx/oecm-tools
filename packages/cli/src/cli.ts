@@ -345,7 +345,9 @@ async function migrate(file: string, values: Values, io: Io): Promise<number> {
     io.stdout(`${displayPath(path, io.cwd)}: migrated to version ${SPEC_VERSION}\n`);
   }
   if (migration.documents.size === 0 && migration.diagnostics.length === 0) {
-    io.stdout(`${file}: version ${SPEC_VERSION} already, nothing to migrate\n`);
+    io.stdout(
+      `${file}: version ${migration.from ?? SPEC_VERSION} is read as it is, nothing to migrate\n`,
+    );
   }
   return EXIT_OK;
 }
