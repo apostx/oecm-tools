@@ -1,0 +1,165 @@
+apiVersion: backstage.io/v1alpha1
+kind: System
+metadata:
+  name: tooling
+  title: AI tooling
+spec:
+  owner: group:default/ai-team
+---
+apiVersion: backstage.io/v1alpha1
+kind: Component
+metadata:
+  name: search
+  title: Search
+spec:
+  type: service
+  lifecycle: production
+  owner: group:default/ai-team
+  system: system:default/tooling
+  providesApis:
+    - api:default/local-mcp
+    - api:default/search-mcp
+---
+apiVersion: backstage.io/v1alpha1
+kind: Group
+metadata:
+  name: ai-team
+  title: AI team
+spec:
+  type: team
+  profile:
+    displayName: AI team
+  children: []
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: local-mcp
+spec:
+  type: mcp-server
+  lifecycle: production
+  owner: group:default/ai-team
+  system: system:default/tooling
+  remotes:
+    - type: stdio
+      url: npx -y @example/search-mcp
+---
+apiVersion: backstage.io/v1alpha1
+kind: API
+metadata:
+  name: search-mcp
+  title: Search MCP server
+spec:
+  type: mcp-server
+  lifecycle: experimental
+  owner: group:default/ai-team
+  system: system:default/tooling
+  remotes:
+    - type: streamable-http
+      url: https://search.example.com/mcp
+    - type: sse
+      url: https://search.example.com/sse
+---
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: broken-rule
+spec:
+  type: rule
+  lifecycle: production
+  owner: group:default/ai-team
+  system: system:default/tooling
+---
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: review-plugin
+spec:
+  type: plugin
+  lifecycle: production
+  owner: group:default/ai-team
+  system: system:default/tooling
+  skills:
+    - airesource:default/review-skill
+  version: 2.0.0
+---
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: review-skill
+  title: Code review
+  description: Reviews changes.
+  annotations:
+    backstage.io/source-location: url:https://git.example.com/ai/skills/tree/HEAD/review/
+  tags:
+    - review
+spec:
+  type: skill
+  lifecycle: production
+  owner: group:default/ai-team
+  system: system:default/tooling
+  disciplines:
+    - backend
+    - web
+  categories:
+    - quality
+  agents:
+    - claude-code
+  dependsOn:
+    - airesource:default/style-rule
+  version: 1.2.0
+  allowedTools: Read Bash(git:*)
+  license: Apache-2.0
+  compatibility: Node.js 22
+---
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: style-rule
+spec:
+  type: rule
+  lifecycle: deprecated
+  owner: group:default/ai-team
+  category: style
+  rationale: One style everywhere.
+---
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: tools
+spec:
+  type: marketplace
+  lifecycle: production
+  owner: group:default/ai-team
+  system: system:default/tooling
+  plugins:
+    - airesource:default/review-plugin
+---
+apiVersion: backstage.io/v1alpha1
+kind: AiResource
+metadata:
+  name: untyped
+spec:
+  lifecycle: production
+  owner: group:default/ai-team
+  system: system:default/tooling
+---
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata:
+  name: details
+spec:
+  target: ./details/catalog-info.yaml
+---
+apiVersion: backstage.io/v1alpha1
+kind: Location
+metadata:
+  name: other-repositories
+  title: Other repositories
+  description: The catalogs of the other teams.
+spec:
+  type: url
+  targets:
+    - https://git.example.com/a/catalog-info.yaml
+    - https://git.example.com/b/catalog-info.yaml
+  presence: optional

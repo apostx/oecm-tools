@@ -40,7 +40,7 @@ interface Area {
 const AREAS: readonly Area[] = [
   ...['domains', 'groups', 'people', 'actors', 'systems', 'components', 'interactions']
     .concat(['relationships', 'environments', 'resources', 'deployments', 'logSources'])
-    .concat(['repositories'])
+    .concat(['repositories', 'aiResources'])
     .map((collection) => ({ collection, format: 'archimate' })),
   { collection: 'interfaces', format: 'archimate', without: CONTRACT },
   { collection: 'documents', format: 'archimate', without: ['content'] },

@@ -398,7 +398,7 @@ class DocumentWriter {
     for (const [, deployment] of this.#view.all('deployments')) {
       const environment = text(deployment['environment']);
       for (const endpoint of list(deployment['endpoints'])) {
-        if (endpoint['interface'] !== this.#id) continue;
+        if (endpoint['interface'] !== this.#id || endpoint['url'] === undefined) continue;
         const server: Json = { url: endpoint['url'] };
         if (environment !== undefined) server['description'] = this.#view.name(environment);
         const variables = record(endpoint['variables']);

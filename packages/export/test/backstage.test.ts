@@ -6,6 +6,7 @@ import {
   EntityPolicies,
   FieldFormatEntityPolicy,
   groupEntityV1alpha1Validator,
+  locationEntityV1alpha1Validator,
   NoForeignRootFieldsEntityPolicy,
   resourceEntityV1alpha1Validator,
   SchemaValidEntityPolicy,
@@ -13,6 +14,14 @@ import {
   userEntityV1alpha1Validator,
   type Entity,
 } from '@backstage/catalog-model';
+import {
+  aiResourceEntityV1alpha1Validator,
+  marketplaceAiResourceEntityV1alpha1Validator,
+  mcpServerApiEntityValidator,
+  pluginAiResourceEntityV1alpha1Validator,
+  ruleAiResourceEntityV1alpha1Validator,
+  skillAiResourceEntityV1alpha1Validator,
+} from '@backstage/catalog-model/alpha';
 import { describe, expect, it } from 'vitest';
 import { parseAllDocuments } from 'yaml';
 import { backstage } from '../src/index.ts';
@@ -23,9 +32,20 @@ const validators: Record<string, { check(entity: Entity): Promise<boolean> }> = 
   Component: componentEntityV1alpha1Validator,
   Domain: domainEntityV1alpha1Validator,
   Group: groupEntityV1alpha1Validator,
+  Location: locationEntityV1alpha1Validator,
+  AiResource: aiResourceEntityV1alpha1Validator,
   Resource: resourceEntityV1alpha1Validator,
   System: systemEntityV1alpha1Validator,
   User: userEntityV1alpha1Validator,
+};
+
+/** The validators of the types of AI resources, and of the APIs of MCP servers. */
+const typed: Record<string, { check(entity: Entity): Promise<boolean> }> = {
+  'AiResource/skill': skillAiResourceEntityV1alpha1Validator,
+  'AiResource/rule': ruleAiResourceEntityV1alpha1Validator,
+  'AiResource/plugin': pluginAiResourceEntityV1alpha1Validator,
+  'AiResource/marketplace': marketplaceAiResourceEntityV1alpha1Validator,
+  'API/mcp-server': mcpServerApiEntityValidator,
 };
 
 const policy = EntityPolicies.allOf([
@@ -72,6 +92,149 @@ describe('Backstage exporter', () => {
       await expect(policy.enforce(structuredClone(entity))).resolves.toBeDefined();
       await expect(validators[entity.kind]!.check(entity)).resolves.toBe(true);
     }
+  });
+
+  it('writes AI resources, MCP servers and locations that the catalog model accepts', async () => {
+    const result = backstage.export(
+      await modelOf(
+        `formats:
+  backstage:
+    owner: group:default/guests
+    locations:
+      - { name: other-repositories, title: Other repositories, description: The catalogs of the other teams., type: url, targets: ['https://git.example.com/a/catalog-info.yaml', 'https://git.example.com/b/catalog-info.yaml'], presence: optional }
+      - { name: details, target: ./details/catalog-info.yaml }
+groups: { ai-team: { name: AI team, kind: team } }
+systems: { tooling: { name: AI tooling, owner: ai-team } }
+components: { search: { name: Search, kind: service, system: tooling } }
+interfaces:
+  search-mcp: { name: Search MCP server, provider: search, protocol: mcp, lifecycle: experimental }
+  local-mcp: { provider: search, protocol: MCP }
+  unreachable-mcp: { provider: search, protocol: mcp }
+environments: { prod: {} }
+deployments:
+  search-prod:
+    component: search
+    environment: prod
+    endpoints:
+      - { url: 'https://search.example.com/mcp', interface: search-mcp, transport: streamable-http }
+      - { url: 'https://search.example.com/sse', interface: search-mcp, transport: sse }
+      - { command: npx -y @example/search-mcp, interface: local-mcp }
+  search-standby:
+    component: search
+    environment: prod
+    endpoints: [{ url: 'https://search.example.com/mcp', interface: search-mcp, transport: streamable-http }]
+aiResources:
+  review-skill:
+    name: Code review
+    summary: Reviews changes.
+    kind: skill
+    system: tooling
+    version: 1.2.0
+    disciplines: [backend, web]
+    categories: [quality]
+    agents: [claude-code]
+    allowedTools: Read Bash(git:*)
+    license: Apache-2.0
+    compatibility: Node.js 22
+    dependsOn: [style-rule]
+    tags: [Review]
+    source: { repository: skills, path: review }
+  style-rule: { kind: rule, owner: ai-team, category: style, rationale: One style everywhere., lifecycle: deprecated }
+  review-plugin: { kind: plugin, system: tooling, skills: [review-skill], version: 2.0.0 }
+  tools: { kind: marketplace, system: tooling, plugins: [review-plugin] }
+  broken-rule: { kind: rule, system: tooling }
+  untyped: { system: tooling }
+repositories: { skills: { url: 'https://git.example.com/ai/skills', kind: git } }
+`,
+        '1.1',
+      ),
+    );
+    expect(messages(result)).toEqual([
+      'export-left-out: a Backstage MCP server needs remotes: give a deployment an endpoint for the interface; the interface is left out',
+      'export-missing-member: Backstage needs "category" for an AI resource of type rule',
+      'export-missing-member: Backstage needs "rationale" for an AI resource of type rule',
+      'export-missing-member: Backstage needs a type: set "kind"',
+    ]);
+    await expectGolden('backstage/ai', result);
+    const exported = entities(result.files[0]!.content);
+    const byName = (name: string): Entity =>
+      exported.find((entity) => entity.metadata.name === name)!;
+    for (const entity of exported) {
+      await expect(policy.enforce(structuredClone(entity))).resolves.toBeDefined();
+      const type = String(entity.spec?.['type']);
+      const validator = typed[`${entity.kind}/${type}`] ?? validators[entity.kind]!;
+      if (['broken-rule', 'untyped'].includes(entity.metadata.name)) {
+        // The members that the exporter reports as missing.
+        await expect(validator.check(entity), entity.metadata.name).rejects.toThrow();
+      } else {
+        await expect(validator.check(entity), entity.metadata.name).resolves.toBe(true);
+      }
+    }
+    expect(byName('search-mcp').spec).toEqual({
+      type: 'mcp-server',
+      lifecycle: 'experimental',
+      owner: 'group:default/ai-team',
+      system: 'system:default/tooling',
+      remotes: [
+        { type: 'streamable-http', url: 'https://search.example.com/mcp' },
+        { type: 'sse', url: 'https://search.example.com/sse' },
+      ],
+    });
+    expect(byName('local-mcp').spec?.['remotes']).toEqual([
+      { type: 'stdio', url: 'npx -y @example/search-mcp' },
+    ]);
+    expect(byName('search').spec?.['providesApis']).toEqual([
+      'api:default/local-mcp',
+      'api:default/search-mcp',
+    ]);
+    expect(byName('review-skill').metadata.annotations).toEqual({
+      'backstage.io/source-location': 'url:https://git.example.com/ai/skills/tree/HEAD/review/',
+    });
+    expect(byName('review-skill').spec).toEqual({
+      type: 'skill',
+      lifecycle: 'production',
+      owner: 'group:default/ai-team',
+      system: 'system:default/tooling',
+      disciplines: ['backend', 'web'],
+      categories: ['quality'],
+      agents: ['claude-code'],
+      dependsOn: ['airesource:default/style-rule'],
+      version: '1.2.0',
+      allowedTools: 'Read Bash(git:*)',
+      license: 'Apache-2.0',
+      compatibility: 'Node.js 22',
+    });
+    expect(byName('review-plugin').spec?.['skills']).toEqual(['airesource:default/review-skill']);
+    expect(byName('tools').spec?.['plugins']).toEqual(['airesource:default/review-plugin']);
+    expect(byName('style-rule').spec).toMatchObject({ category: 'style', lifecycle: 'deprecated' });
+    expect(byName('other-repositories')).toEqual({
+      apiVersion: 'backstage.io/v1alpha1',
+      kind: 'Location',
+      metadata: {
+        name: 'other-repositories',
+        title: 'Other repositories',
+        description: 'The catalogs of the other teams.',
+      },
+      spec: {
+        type: 'url',
+        targets: [
+          'https://git.example.com/a/catalog-info.yaml',
+          'https://git.example.com/b/catalog-info.yaml',
+        ],
+        presence: 'optional',
+      },
+    });
+    expect(byName('details').spec).toEqual({ target: './details/catalog-info.yaml' });
+    expect(exported.map((entity) => entity.kind).slice(-8)).toEqual([
+      'AiResource',
+      'AiResource',
+      'AiResource',
+      'AiResource',
+      'AiResource',
+      'AiResource',
+      'Location',
+      'Location',
+    ]);
   });
 
   it('writes the same bytes for the same model', async () => {

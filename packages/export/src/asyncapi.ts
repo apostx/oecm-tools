@@ -439,7 +439,7 @@ class DocumentWriter {
     for (const [deployment, value] of this.#view.all('deployments')) {
       const environment = text(value['environment']);
       list(value['endpoints']).forEach((endpoint, index) => {
-        if (endpoint['interface'] !== this.#id) return;
+        if (endpoint['interface'] !== this.#id || endpoint['url'] === undefined) return;
         const server = this.#server(endpoint, environment, {
           id: deployment,
           tokens: ['endpoints', index],

@@ -836,12 +836,11 @@ class ContractRules {
     const endpoints = value['endpoints'];
     if (!Array.isArray(endpoints)) return;
     endpoints.forEach((endpoint, index) => {
-      if (!isPlainObject(endpoint) || typeof endpoint['url'] !== 'string') return;
+      if (!isPlainObject(endpoint)) return;
       const at = [...base, 'endpoints', String(index)];
       const variables = isPlainObject(endpoint['variables']) ? endpoint['variables'] : {};
-      const used = new Set(
-        [...endpoint['url'].matchAll(/\{([^{}]*)\}/g)].map((match) => match[1]!),
-      );
+      const url = typeof endpoint['url'] === 'string' ? endpoint['url'] : '';
+      const used = new Set([...url.matchAll(/\{([^{}]*)\}/g)].map((match) => match[1]!));
       for (const name of used) {
         if (!Object.hasOwn(variables, name)) {
           this.#context.report('unknown-name', `the endpoint has no variable "${name}"`, [

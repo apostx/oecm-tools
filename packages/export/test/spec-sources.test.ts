@@ -474,11 +474,6 @@ const NOT_NAMED: Record<string, Record<string, Not>> = {
     'units.json#rate-unit#*': { outside: 'Units that no CALM 1.3 document uses' },
   },
   backstage: {
-    'AiResource.v1alpha1.marketplace#*': { row: '`AiResource`' },
-    'AiResource.v1alpha1.plugin#*': { row: '`AiResource`' },
-    'AiResource.v1alpha1.rule#*': { row: '`AiResource`' },
-    'AiResource.v1alpha1.skill#*': { row: '`AiResource`' },
-    'Location.v1alpha1#*': { row: '`Location`' },
     'backstage.io/v1beta1': {
       outside:
         'An older `apiVersion` that catalogs still read; the files are `backstage.io/v1alpha1`',

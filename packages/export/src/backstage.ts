@@ -1,5 +1,6 @@
 // Backstage Software Catalog: catalog-info.yaml with Domain, System, Component, Resource, Group,
-// User and API entities (backstage.io/v1alpha1). spec/formats/backstage.md has the coverage matrix.
+// User, API, AiResource and Location entities (backstage.io/v1alpha1). spec/formats/backstage.md
+// has the coverage matrix.
 
 import type { ModelResult } from '@oecm/core';
 import { stringify } from 'yaml';
@@ -20,8 +21,24 @@ const KINDS: Record<string, string> = {
   group: 'Group',
   person: 'User',
   interface: 'API',
+  'ai-resource': 'AiResource',
 };
-const KIND_ORDER = Object.values(KINDS);
+const KIND_ORDER = [...Object.values(KINDS), 'Location'];
+
+/** The members of AI resources that Backstage holds, written as they are, in this order. */
+const AI_TEXTS = ['version', 'category', 'rationale', 'allowedTools', 'license', 'compatibility'];
+const AI_LISTS = ['disciplines', 'categories', 'agents'];
+const AI_REFERENCES = ['dependsOn', 'skills', 'plugins'];
+
+/** The members that Backstage requires of AI resources of a kind. */
+const AI_REQUIRED: Record<string, readonly string[]> = {
+  rule: ['category', 'rationale'],
+  plugin: ['skills'],
+  marketplace: ['plugins'],
+};
+
+/** The members of a location of the model's block, written in its spec. */
+const LOCATION_SPEC = ['type', 'target', 'targets', 'presence'];
 
 const LIFECYCLES: Record<string, string> = { active: 'production' };
 
@@ -63,7 +80,7 @@ export const backstage: Exporter = {
         : type !== undefined && KINDS[type]
           ? ['annotations', 'labels']
           : type === undefined
-            ? ['owner']
+            ? ['owner', 'locations']
             : [],
     );
     const entities = new BackstageWriter(view, definitions(result)).write();
@@ -154,6 +171,11 @@ class BackstageWriter {
     }
     const apis: Json[] = [];
     for (const [id, value] of view.all('interfaces')) {
+      if (isMcp(value)) {
+        const api = this.#mcpServer(id, value);
+        if (api !== undefined) apis.push(api);
+        continue;
+      }
       const definition = this.#definition(id, value);
       if (definition === undefined) continue;
       this.#apis.add(id);
@@ -221,6 +243,10 @@ class BackstageWriter {
         }),
       );
     }
+    for (const [id, resource] of view.all('aiResources')) {
+      entities.push(this.#aiResource(id, resource));
+    }
+    entities.push(...this.#locations());
     return entities.sort(
       (a, b) =>
         KIND_ORDER.indexOf(String(a['kind'])) - KIND_ORDER.indexOf(String(b['kind'])) ||
@@ -254,6 +280,86 @@ class BackstageWriter {
       ),
     });
     return { apiVersion: API_VERSION, kind, metadata, spec: compact(spec) };
+  }
+
+  /** An MCP server: an API of type mcp-server whose remotes are the endpoints that reach it. */
+  #mcpServer(id: string, value: Json): Json | undefined {
+    const remotes: Json[] = [];
+    const seen = new Set<string>();
+    for (const [, deployment] of this.#view.all('deployments')) {
+      for (const endpoint of list(deployment['endpoints'])) {
+        if (endpoint['interface'] !== id) continue;
+        const command = text(endpoint['command']);
+        const url = text(endpoint['url']) ?? command ?? '';
+        const type =
+          text(endpoint['transport']) ?? (command === undefined ? 'streamable-http' : 'stdio');
+        const key = `${type} ${url}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        remotes.push({ type, url });
+      }
+    }
+    if (remotes.length === 0) {
+      this.#view.report(
+        'export-left-out',
+        'a Backstage MCP server needs remotes: give a deployment an endpoint for the interface; the interface is left out',
+        id,
+      );
+      return undefined;
+    }
+    this.#apis.add(id);
+    const provider = text(value['provider']);
+    return this.#entity('API', id, value, {
+      type: 'mcp-server',
+      lifecycle: lifecycle(value),
+      owner: this.#owner(id, value),
+      system: this.#ref(provider === undefined ? undefined : this.#systemOf(provider)),
+      remotes,
+    });
+  }
+
+  #aiResource(id: string, resource: Json): Json {
+    const type = this.#required(id, resource, 'kind', 'a type');
+    for (const member of AI_REQUIRED[type ?? ''] ?? []) {
+      if (resource[member] === undefined) {
+        this.#view.report(
+          'export-missing-member',
+          `Backstage needs "${member}" for an AI resource of type ${type}`,
+          id,
+        );
+      }
+    }
+    const spec: Json = {
+      type,
+      lifecycle: lifecycle(resource),
+      owner: this.#owner(id, resource),
+      system: this.#ref(resource['system']),
+    };
+    for (const member of AI_LISTS) spec[member] = texts(resource[member]);
+    for (const member of AI_REFERENCES) {
+      spec[member] = texts(resource[member]).map((target) => this.#ref(target)!);
+    }
+    for (const member of AI_TEXTS) spec[member] = text(resource[member]);
+    return this.#entity('AiResource', id, resource, spec);
+  }
+
+  /** The locations of the model's block: where a catalog reads further catalog files. */
+  #locations(): Json[] {
+    return list(this.#view.block(undefined, 'backstage')['locations']).map((location) => {
+      const name = String(location['name']); // the schema allows only Backstage names
+      const spec: Json = {};
+      for (const member of LOCATION_SPEC) spec[member] = location[member];
+      return {
+        apiVersion: API_VERSION,
+        kind: 'Location',
+        metadata: compact({
+          name,
+          title: text(location['title']),
+          description: text(location['description']),
+        }),
+        spec: compact(spec),
+      };
+    });
   }
 
   #annotations(entity: Json): Json {
@@ -470,6 +576,11 @@ class BackstageWriter {
       .filter((ref): ref is string => ref !== undefined);
     return [...new Set(refs)].sort(compare);
   }
+}
+
+/** Whether an interface is an MCP server, which Backstage describes by its remotes. */
+function isMcp(entity: Json): boolean {
+  return text(entity['protocol'])?.toLowerCase() === 'mcp';
 }
 
 function lifecycle(entity: Json): string {

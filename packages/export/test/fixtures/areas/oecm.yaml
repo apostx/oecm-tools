@@ -177,6 +177,7 @@ interfaces:
       - { document: lending-api-doc, method: put, path: /loan-api }
       - { document: loan-events-doc, channel: channel-loan-api, message: message-loan-api }
   loan-events: { name: Loan events, provider: loan-service, protocol: kafka, exceptEnvironments: [test-env] }
+  loan-mcp: { name: Loan MCP server, provider: loan-service, protocol: mcp }
 interactions:
   portal-calls-loans:
     name: Calls loans
@@ -308,6 +309,7 @@ deployments:
         interface: loan-api
         variables:
           region: { default: eu, enum: [eu, us], description: The region of the readers }
+      - { command: npx -y @library/loan-mcp, interface: loan-mcp, transport: stdio }
     healthChecks:
       - { name: liveness, url: 'https://loans.example.com/health', interval: 30, timeout: 5 }
     environments: [prod-env]
@@ -939,3 +941,37 @@ terms:
   due-date-term: { name: Due date, glossary: lending-terms }
   open-loan-term: { name: Open loan, glossary: lending-terms }
   gift-term: { name: Gift, glossary: lending-terms, status: deprecated, replacedBy: [loan-term] }
+aiResources:
+  loan-skill:
+    name: Loan desk
+    title: The loan desk skill
+    language: en-GB
+    kind: skill
+    system: library-system
+    version: 1.4.0
+    source: { repository: library-repo, path: skills/loan-desk, revision: b7c8d9e }
+    disciplines: [backend]
+    agents: [claude-code]
+    license: Apache-2.0
+    dependsOn: [loan-rule]
+    categories: [lending]
+    allowedTools: Read Bash(git:*)
+    compatibility: Node.js 22
+    owner: lending-team
+    lifecycle: active
+    environments: [prod-env]
+    summary: Helps with loans.
+    description: How to open and close loans at the desk.
+    aliases: [Desk skill]
+    tags: [ai-tag]
+    properties: { reviewed: true }
+    links: [{ url: 'https://example.com/skills/loan-desk', title: Skill page, type: guide }]
+    documentation:
+      - { document: lending-api-doc, pointer: /x-skill, label: The skill }
+      - { document: lending-api-doc, operationId: op-loan-skill }
+      - { document: lending-api-doc, method: put, path: /loan-skill }
+      - { document: loan-events-doc, channel: channel-loan-skill, message: message-loan-skill }
+  loan-rule:
+    { kind: rule, system: library-system, category: architecture, rationale: Loans go through the loan API., exceptEnvironments: [test-env] }
+  loan-plugin: { kind: plugin, system: library-system, skills: [loan-skill] }
+  library-marketplace: { kind: marketplace, system: library-system, plugins: [loan-plugin] }

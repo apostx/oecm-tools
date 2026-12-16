@@ -16,7 +16,7 @@ model does not hold ([conformance](../spec/conformance.md#format-support)).
 | [Protocol Buffers](../spec/formats/protobuf.md) proto3         | buf 1.76 and protoc 33.2, which give the same descriptors; read back with `@bufbuild/protobuf` 2.17                 | `google/protobuf/descriptor.proto`                                    | supported |
 | [GraphQL](../spec/formats/graphql.md) September 2025           | graphql-js 17.1: parse, the type system rules, and read back                                                        | The AST kinds and directive locations of graphql-js                   | supported |
 | [Apache Avro](../spec/formats/avro.md) 1.12                    | avro-js 1.12.2 and the Java library of Avro 1.12.2, which find the same definitions; values written and read        | The constructs of the Avro 1.12.0 specification                       | supported |
-| [Backstage catalog](../spec/formats/backstage.md) v1alpha1     | The entity policies and kind validators of `@backstage/catalog-model` 1.10; read back against the model             | The entity schemas of `@backstage/catalog-model`                      | partial   |
+| [Backstage catalog](../spec/formats/backstage.md) v1alpha1     | The entity policies and kind validators of `@backstage/catalog-model` 1.10; read back against the model             | The entity schemas of `@backstage/catalog-model`                      | supported |
 | [FINOS CALM](../spec/formats/calm.md) 1.3                      | Schema of `@finos/calm-schema` 1.3.0 and the reference rules of the CALM validator; `calm validate --strict` (1.75) | The CALM 1.3 meta-schemas                                             | partial   |
 | [Structurizr DSL](../spec/formats/structurizr.md) 6.2          | The parser of `structurizr-dsl` 6.2.4, read back against the model                                                  | The tokens of `structurizr-dsl` 6.2.4 and its language reference      | partial   |
 | [DBML](../spec/formats/dbml.md)                                | `@dbml/core` 13.1, read back table by table                                                                         | The constructs of the DBML documentation                              | partial   |
@@ -35,7 +35,6 @@ model does not hold ([conformance](../spec/conformance.md#format-support)).
 
 | Format        | Not covered yet                                                                                                                                                                                                | Presentation or not model data                                                                             |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Backstage     | `AiResource`; the `spec.remotes` of APIs of type `mcp-server`                                                                                                                                                  | `Location`, which tells a catalog where to read catalog files                                              |
 | CALM          | Decorators, timelines, evidence                                                                                                                                                                                | Patterns and the `options` relationship, which are rules for architectures                                 |
 | Structurizr   | Custom elements; deployment groups; `custom` and `image` views; element style `iconPosition` and `properties`; relationship style `jump`, `width`, `properties`; `light` and `dark` styles; the `default` view | Positions and vertices; `theme`, `themes`, `branding`, `terminology`; `configuration`; `!docs` and `!adrs` |
 | DBML          | Architecture files (`diagram_type: arch`)                                                                                                                                                                      | `color` of tables, groups and dependencies; sticky notes; `DiagramView`                                    |
@@ -62,14 +61,14 @@ reports it in a diagnostic, and `oecm export --strict` fails on it.
 No single format holds the whole model, but each area has a format that holds all of its data. The
 other formats of an area write what their viewers show.
 
-| Area                                                                                                                             | Format that holds all of it | Notes                                                                                                          |
-| -------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| Domains, groups, people, actors, systems, components, interfaces, interactions, deployment, log sources, repositories, documents | ArchiMate                   | Members without an ArchiMate concept are properties; the contracts of interfaces are in the contract formats   |
-| Data stores, tables with their columns, keys, indexes, checks, relations, lineage and rows, snapshots                            | ArchiMate                   | As properties of their elements; DBML, SQL, MongoDB, Elasticsearch and DynamoDB write the structures for tools |
-| Flows                                                                                                                            | BPMN                        |                                                                                                                |
-| Glossary                                                                                                                         | SKOS                        |                                                                                                                |
-| The content of documents                                                                                                         | Documents                   | Unchanged                                                                                                      |
-| Sources, citations and reliability of the data                                                                                   | PROV-O                      |                                                                                                                |
+| Area                                                                                                                                           | Format that holds all of it | Notes                                                                                                          |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Domains, groups, people, actors, systems, components, interfaces, interactions, deployment, log sources, repositories, documents, AI resources | ArchiMate                   | Members without an ArchiMate concept are properties; the contracts of interfaces are in the contract formats   |
+| Data stores, tables with their columns, keys, indexes, checks, relations, lineage and rows, snapshots                                          | ArchiMate                   | As properties of their elements; DBML, SQL, MongoDB, Elasticsearch and DynamoDB write the structures for tools |
+| Flows                                                                                                                                          | BPMN                        |                                                                                                                |
+| Glossary                                                                                                                                       | SKOS                        |                                                                                                                |
+| The content of documents                                                                                                                       | Documents                   | Unchanged                                                                                                      |
+| Sources, citations and reliability of the data                                                                                                 | PROV-O                      |                                                                                                                |
 
 A test keeps the table true on a model that has every member that the schemas allow in these areas:
 each value is in the file of its format, or the file changes when the value does.
@@ -78,7 +77,7 @@ each value is in the file of its format, or the file changes when the value does
 
 The requirement is that each knowledge area has at least one **supported** format: one whose every
 construct, of the version named, the model can hold and export. Holding all of an area's data, as
-above, does not meet it. Three areas meet it; for the others it stays open, for a later minor
+above, does not meet it. Four areas meet it; for the others it stays open, for a later minor
 version. Closing it only adds optional members, so models written now stay valid and need no
 change.
 
@@ -87,9 +86,9 @@ change.
 | Contracts               | JSON Schema, OpenAPI, AsyncAPI, Protocol Buffers, GraphQL, Avro |                                                                       |
 | Documents               | Documents                                                       |                                                                       |
 | Glossary                | SKOS (from version 1.1)                                         |                                                                       |
+| Service catalog         | Backstage (from version 1.1)                                    |                                                                       |
 | Enterprise architecture | Open                                                            | ArchiMate: behaviour, motivation and strategy elements, diagrams      |
 | Software architecture   | Open                                                            | CALM: decorators, timelines, evidence, patterns                       |
-| Service catalog         | Open                                                            | Backstage: AI resources, MCP servers, locations                       |
 | Flows                   | Open                                                            | BPMN: collaborations, choreographies, process data, loops             |
 | Relational databases    | Open                                                            | DBML: architecture files, colours                                     |
 | MongoDB                 | Open                                                            | MongoDB: views, capped collections, limits of values, partial indexes |

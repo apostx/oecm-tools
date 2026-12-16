@@ -32,6 +32,7 @@ const SCHEMA_FILES = [
   'modules/documents.schema.json',
   'modules/flows.schema.json',
   'modules/views.schema.json',
+  'modules/ai.schema.json',
   'model.schema.json',
 ];
 
@@ -78,10 +79,13 @@ export function loadSchemas(
 ): Record<string, Record<string, unknown>> {
   const schemas: Record<string, Record<string, unknown>> = {};
   for (const file of SCHEMA_FILES) {
-    schemas[file] = JSON.parse(readFileSync(schemaPath(file, version), 'utf8')) as Record<
-      string,
-      unknown
-    >;
+    let path: string;
+    try {
+      path = schemaPath(file, version);
+    } catch {
+      continue; // a module of a later version
+    }
+    schemas[file] = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
   }
   return schemas;
 }

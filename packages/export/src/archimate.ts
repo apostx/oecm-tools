@@ -29,6 +29,7 @@ export const ELEMENTS: ReadonlyArray<[collection: string, type: string]> = [
   ['deployments', 'Artifact'],
   ['repositories', 'Artifact'],
   ['documents', 'Artifact'],
+  ['aiResources', 'Artifact'],
 ];
 
 /** Members that become relationships rather than properties, by entity type. */
@@ -47,6 +48,7 @@ const STRUCTURE: Record<string, readonly string[]> = {
   deployment: ['component', 'system', 'environment', 'resources'],
   interaction: ['source', 'target', 'dataAccess'],
   relationship: ['source', 'target', 'type'],
+  'ai-resource': ['system', 'dependsOn', 'skills', 'plugins'],
 };
 
 /** The members of the model that are written, besides its extensions. */
@@ -417,6 +419,13 @@ class ArchimateWriter {
         this.#associate(text(entity['system']), id, 'runs on');
         break;
       }
+      case 'ai-resource':
+        this.#associate(id, text(entity['system']), 'part of');
+        for (const target of texts(entity['dependsOn'])) this.#associate(id, target, 'depends on');
+        for (const part of [...texts(entity['skills']), ...texts(entity['plugins'])]) {
+          this.#link('Aggregation', id, part);
+        }
+        break;
       case 'deployment':
         this.#link('Realization', id, text(entity['component']) ?? text(entity['system']));
         for (const resource of texts(entity['resources'])) this.#link('Assignment', resource, id);
