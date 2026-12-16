@@ -184,14 +184,8 @@ function checkTable(
   structureOf: (table: Entity) => unknown = (table) => table.value,
 ): void {
   const columns = columnNames(value);
-  if (Array.isArray(value['columns'])) {
-    const named = value['columns'].flatMap((column, index) =>
-      isPlainObject(column) && typeof column['name'] === 'string'
-        ? [{ name: column['name'], tokens: [...base, 'columns', String(index), 'name'] }]
-        : [],
-    );
-    checkUnique(context, named, (name) => `another column of the table is named "${name}"`);
-  }
+  const paths = fieldPaths(value);
+  checkFieldNames(context, value['columns'], [...base, 'columns'], 'column of the table');
   const own = 'the table';
   /** Reports a column name that `has` lacks; `has` is undefined when the columns are unknown. */
   const known = (
@@ -223,8 +217,8 @@ function checkTable(
     if (!Array.isArray(index['columns'])) return;
     index['columns'].forEach((part, position) => {
       const tokens = [...base, 'indexes', at, 'columns', String(position)];
-      if (typeof part === 'string') known(part, tokens, own, columns);
-      else if (isPlainObject(part)) known(part['column'], [...tokens, 'column'], own, columns);
+      if (typeof part === 'string') known(part, tokens, own, paths);
+      else if (isPlainObject(part)) known(part['column'], [...tokens, 'column'], own, paths);
     });
   });
   each(value['relations'], (relation, at) => {
@@ -380,6 +374,53 @@ function each(value: unknown, visit: (item: Record<string, unknown>, index: stri
   value.forEach((item, index) => {
     if (isPlainObject(item)) visit(item, String(index));
   });
+}
+
+/** Reports names that another column, or another field of the same value, has already. */
+function checkFieldNames(
+  context: RuleContext,
+  columns: unknown,
+  tokens: string[],
+  what: string,
+): void {
+  if (!Array.isArray(columns)) return;
+  const named: Named[] = [];
+  columns.forEach((column, index) => {
+    if (!isPlainObject(column)) return;
+    const at = [...tokens, String(index)];
+    if (typeof column['name'] === 'string')
+      named.push({ name: column['name'], tokens: [...at, 'name'] });
+    checkNested(context, column, at);
+  });
+  checkUnique(context, named, (name) => `another ${what} is named "${name}"`);
+}
+
+/** Checks the fields of a column or item, and those of its items, at any depth. */
+function checkNested(context: RuleContext, value: Record<string, unknown>, tokens: string[]): void {
+  checkFieldNames(context, value['fields'], [...tokens, 'fields'], 'field of the value');
+  if (isPlainObject(value['items'])) checkNested(context, value['items'], [...tokens, 'items']);
+}
+
+/**
+ * The names of the columns of a table, and the paths of their fields at any depth, such as
+ * `address.city`, through items too; undefined when the table does not list its columns.
+ */
+function fieldPaths(table: Record<string, unknown>): Set<string> | undefined {
+  if (!Array.isArray(table['columns'])) return undefined;
+  const paths = new Set<string>();
+  const add = (columns: unknown, prefix: string): void =>
+    each(columns, (column) => {
+      if (typeof column['name'] !== 'string') return;
+      const path = prefix + column['name'];
+      paths.add(path);
+      let value: unknown = column;
+      while (isPlainObject(value)) {
+        add(value['fields'], `${path}.`);
+        value = value['items'];
+      }
+    });
+  add(table['columns'], '');
+  return paths;
 }
 
 /** The names of the columns of a table; undefined when it does not list them, so they are unknown. */

@@ -392,6 +392,40 @@ tables:
     ]);
   });
 
+  it('takes nested fields, and checks their names and the paths that indexes give', async () => {
+    const result = await check({
+      'oecm.yaml': model(`dataStores: { s: { kind: document } }
+tables:
+  orders:
+    store: s
+    columns:
+      - name: customer
+        type: object
+        fields:
+          - { name: name, type: string }
+          - { name: name, type: string }
+          - name: address
+            type: object
+            fields: [{ name: city, type: string }]
+      - name: lines
+        type: array
+        items:
+          type: object
+          fields: [{ name: sku, type: string }, { name: sku, type: string }]
+      - { name: tags, type: array, items: { type: string, nullable: false } }
+    indexes:
+      - { columns: [customer.address.city, lines.sku, tags] }
+      - { columns: [customer.zip, { column: lines.qty }] }
+`),
+    });
+    expect(messages(result)).toEqual([
+      'duplicate-name: another field of the value is named "name"',
+      'duplicate-name: another field of the value is named "sku"',
+      'unknown-name: the table has no column "customer.zip"',
+      'unknown-name: the table has no column "lines.qty"',
+    ]);
+  });
+
   it('reports column names that name no column', async () => {
     const result = await check({
       'oecm.yaml': model(`dataStores: { s: {} }
