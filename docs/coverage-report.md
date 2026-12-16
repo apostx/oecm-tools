@@ -75,6 +75,30 @@ other formats of an area write what their viewers show.
 A test keeps the table true on a model that has every member that the schemas allow in these areas:
 each value is in the file of its format, or the file changes when the value does.
 
+## Outstanding: a supported format for each area
+
+The requirement is that each knowledge area has at least one **supported** format: one whose every
+construct, of the version named, the model can hold and export. Holding all of an area's data, as
+above, does not meet it. Two areas meet it; for the others it stays open, for a later minor
+version. Closing it only adds optional members, so models written now stay valid and need no
+change.
+
+| Area                    | Supported format                                                | Nearest format, and what it lacks                                     |
+| ----------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Contracts               | JSON Schema, OpenAPI, AsyncAPI, Protocol Buffers, GraphQL, Avro |                                                                       |
+| Documents               | Documents                                                       |                                                                       |
+| Enterprise architecture | Open                                                            | ArchiMate: behaviour, motivation and strategy elements, diagrams      |
+| Software architecture   | Open                                                            | CALM: decorators, timelines, evidence, patterns                       |
+| Service catalog         | Open                                                            | Backstage: AI resources, MCP servers, locations                       |
+| Flows                   | Open                                                            | BPMN: collaborations, choreographies, process data, loops             |
+| Relational databases    | Open                                                            | DBML: architecture files, colours                                     |
+| MongoDB                 | Open                                                            | MongoDB: views, capped collections, limits of values, partial indexes |
+| Elasticsearch           | Open                                                            | Elasticsearch: settings, analyzers, aliases, parameters of fields     |
+| DynamoDB                | Open                                                            | DynamoDB: capacities, streams, expiry, encryption, vector indexes     |
+| Lineage                 | Open                                                            | OpenLineage: runs, queries, statistics, data quality                  |
+| Provenance              | Open                                                            | PROV-O: activities, bundles, collections, revisions                   |
+| Glossary                | Open                                                            | SKOS: SKOS-XL, ordered collections, plain notes                       |
+
 ## How the coverage is verified
 
 - **Matrix against the official definition.** For each format, a test reads its official
@@ -137,7 +161,8 @@ Without these tools and servers, the tests that need them are skipped;
 
 ## Remaining limitations
 
-- The gaps of the partial formats above.
+- The gaps of the partial formats above, and so the
+  [supported format for each area](#outstanding-a-supported-format-for-each-area), which stays open.
 - One version of each format is supported: OpenAPI 3.0, AsyncAPI 2, Protocol Buffers editions and
   proto2, Avro IDL, GraphQL executable documents and DBML architecture files are not written.
 - The matrices of Avro, DBML, SKOS, SQL DDL, MongoDB and Elasticsearch are checked against lists
