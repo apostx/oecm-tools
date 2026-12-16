@@ -182,6 +182,10 @@ const PROBES: Record<string, Record<string, Probe>> = {
     '`oecm:*`': /oecm:\w+/,
     '`skos:historyNote`, `skos:changeNote`': /skos:historyNote/,
   },
+  mongodb: {
+    'A script': /^db\.createCollection\(/m,
+    'Keys: `1`, `-1`': [/\{"[\w.]+":1[,}]/, /"[\w.]+":-1[,}]/],
+  },
   sql: {
     '`CREATE TYPE … AS ENUM`': /^CREATE TYPE \S+ AS ENUM \(/m,
     '`DEFAULT`: a string, number, `TRUE`, `FALSE`, `NULL`': [

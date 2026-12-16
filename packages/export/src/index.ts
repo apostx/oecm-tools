@@ -10,6 +10,7 @@ import { calm } from './calm.ts';
 import { dbml } from './dbml.ts';
 import { graphql } from './graphql.ts';
 import { jsonSchema } from './json-schema.ts';
+import { mongodb } from './mongodb.ts';
 import { openapi } from './openapi.ts';
 import { protobuf } from './protobuf.ts';
 import { skos } from './skos.ts';
@@ -48,6 +49,7 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   dbml,
   graphql,
   'json-schema': jsonSchema,
+  mongodb,
   openapi,
   protobuf,
   skos,
@@ -65,6 +67,7 @@ export {
   dbml,
   graphql,
   jsonSchema,
+  mongodb,
   openapi,
   protobuf,
   skos,

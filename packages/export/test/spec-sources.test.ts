@@ -239,6 +239,52 @@ const DEFINITIONS: Record<string, () => Promise<Definition>> = {
       names.map((name) => ({ name, where })),
     ),
   }),
+  mongodb: async () => ({
+    // MongoDB 8.0: the keywords that $jsonSchema takes and its BSON types, the options of
+    // db.createCollection and of createIndex, and the index key values; and the mongosh methods
+    // and Extended JSON types that the scripts use.
+    members: [
+      ...['additionalItems', 'additionalProperties', 'allOf', 'anyOf', 'bsonType'],
+      ...['dependencies', 'description', 'enum', 'exclusiveMaximum', 'exclusiveMinimum'],
+      ...['items', 'maximum', 'maxItems', 'maxLength', 'maxProperties', 'minimum', 'minItems'],
+      ...['minLength', 'minProperties', 'not', 'oneOf', 'pattern', 'patternProperties'],
+      ...['properties', 'required', 'title', 'type', 'uniqueItems'],
+    ]
+      .map((name) => ({ name, where: '$jsonSchema' }))
+      .concat(
+        [
+          ...['capped', 'size', 'max', 'timeseries', 'expireAfterSeconds', 'clusteredIndex'],
+          ...['changeStreamPreAndPostImages', 'validator', 'validationLevel'],
+          ...['validationAction', 'collation', 'storageEngine', 'indexOptionDefaults'],
+          ...['viewOn', 'pipeline', 'writeConcern', 'encryptedFields', 'comment'],
+        ].map((name) => ({ name, where: 'createCollection' })),
+        [
+          ...['name', 'unique', 'sparse', 'partialFilterExpression', 'hidden', 'weights'],
+          ...['default_language', 'language_override', 'textIndexVersion'],
+          ...['2dsphereIndexVersion', 'bits', 'min', 'max', 'wildcardProjection'],
+          ...['expireAfterSeconds', 'collation', 'storageEngine'],
+        ].map((name) => ({ name, where: 'createIndex' })),
+        [
+          ...['db.getSiblingDB', 'db.createCollection', 'createIndex', 'insertMany'],
+          ...['EJSON.deserialize', '_id'],
+        ].map((name) => ({ name, where: 'mongosh' })),
+        [
+          ...['$numberDecimal', '$numberDouble', '$numberLong', '$numberInt', '$date'],
+          ...['$oid'],
+        ].map((name) => ({ name, where: 'Extended JSON' })),
+      ),
+    values: [
+      ...['double', 'string', 'object', 'array', 'binData', 'objectId', 'bool', 'date', 'null'],
+      ...['regex', 'javascript', 'int', 'timestamp', 'long', 'decimal', 'minKey', 'maxKey'],
+    ]
+      .map((name) => ({ name, where: 'bsonType' }))
+      .concat([
+        ...['1', '-1', 'text', '2dsphere', '2d', 'hashed', '$**'].map((name) => ({
+          name,
+          where: 'index keys',
+        })),
+      ]),
+  }),
   sql: async () => ({
     // The data definition statements of PostgreSQL 16 and MySQL 8.0: the clauses of CREATE TABLE,
     // CREATE INDEX and ALTER TABLE, and the other statements that create objects of a database.
@@ -508,6 +554,7 @@ const NOT_NAMED: Record<string, Record<string, Not>> = {
   dbml: {},
   avro: {},
   skos: {},
+  mongodb: {},
   sql: {},
 };
 

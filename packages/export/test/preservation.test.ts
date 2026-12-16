@@ -35,6 +35,7 @@ const SCOPE: Record<string, readonly string[]> = {
   dbml: ['dataStores', 'tables', 'dataSnapshots'],
   graphql: ['interfaces', 'operations', 'types'],
   'json-schema': ['types'],
+  mongodb: ['dataStores', 'tables', 'dataSnapshots'],
   openapi: ['interfaces', 'operations', 'types', 'securitySchemes'],
   protobuf: ['interfaces', 'operations', 'messages', 'types'],
   skos: ['glossaries', 'topics', 'terms'],
@@ -59,6 +60,11 @@ const ELSEWHERE = 'Requests and types that no message refers to are written by o
 const NO_DOCUMENT = 'An interface without operations of the format has no document';
 
 const UNWRITTEN: Record<string, readonly Unwritten[]> = {
+  mongodb: [
+    ['platform', '/models/0/dataStores/orders-data', 'Not in the files', 'A relational store'],
+    ['platform', '/models/0/tables/', 'Not in the files', 'Tables of a relational store'],
+    ['own', '/dataStores/shop-docs/enums/0/values/1/description', 'Not in the files', 'No place'],
+  ],
   sql: [
     [
       'platform',
