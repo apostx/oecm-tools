@@ -143,7 +143,7 @@ interface FileSource {
 }
 
 /** A table that a file writes, by the key that relations name it by. */
-interface TableSource {
+export interface TableSource {
   key: string;
   table: Json;
   /** Where its members are in the model, when not in the table entity of the key. */
@@ -156,7 +156,7 @@ interface TableSource {
  * members of the model's table. A structure of a table that the model does not have is keyed by
  * the snapshot and its position, which no relation names.
  */
-function tableOfStructure(
+export function tableOfStructure(
   view: View,
   snapshot: string,
   structure: Json,

@@ -7,7 +7,7 @@
  * The texts are the values of `name`, `title`, `summary`, `description`, `url`, `definition` and
  * `note`, wherever they are in the entities of the collections that the format writes. A text is
  * found when each of its lines is in a file, or in a string of a JSON or YAML file, with spaces
- * collapsed, also once the escapes of string literals are undone.
+ * collapsed, also once the escapes of string literals, and the doubled quotes of SQL, are undone.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -38,6 +38,7 @@ const SCOPE: Record<string, readonly string[]> = {
   openapi: ['interfaces', 'operations', 'types', 'securitySchemes'],
   protobuf: ['interfaces', 'operations', 'messages', 'types'],
   skos: ['glossaries', 'topics', 'terms'],
+  sql: ['dataStores', 'tables', 'dataSnapshots'],
   structurizr: [
     ...['actors', 'systems', 'components', 'environments', 'resources', 'deployments'],
     ...['interactions', 'relationships', 'flows', 'views', 'styles'],
@@ -58,6 +59,18 @@ const ELSEWHERE = 'Requests and types that no message refers to are written by o
 const NO_DOCUMENT = 'An interface without operations of the format has no document';
 
 const UNWRITTEN: Record<string, readonly Unwritten[]> = {
+  sql: [
+    [
+      'platform',
+      '/models/0/dataStores/orders-data/enums/0/values/0/description',
+      'Not in the files',
+      'No place',
+    ],
+    ['own', '/dataStores/shop-db/enums/0/values/0/description', 'Not in the files', 'No place'],
+    ['own', '/dataStores/shop-mysql/enums/0/name', 'Not in the files', 'MySQL enums have no names'],
+    ['own', '/tables/orders/summary', 'Not in the files', 'Beside a description'],
+    ['own', '/tables/customer-orders/relations/0/description', 'Not in the files', 'MySQL'],
+  ],
   asyncapi: [
     ['platform', '/models/0/types/problem', 'Not in the files', ELSEWHERE],
     ['platform', '/models/0/operations/list-orders', 'Not in the files', ELSEWHERE],
@@ -169,7 +182,7 @@ function haystack(files: readonly { path: string; content: string }[]): string {
     }
   };
   for (const file of files) {
-    parts.push(file.content, unquote(file.content));
+    parts.push(file.content, unquote(file.content), unquote(file.content.replace(/''/g, "'")));
     if (/\.(json|ya?ml|avsc|avpr)$/.test(file.path)) {
       for (const document of parseAllDocuments(file.content)) strings(document.toJS());
     }
@@ -228,7 +241,10 @@ describe.each(Object.keys(EXPORTERS))('%s', (format) => {
   });
 });
 
-/** Text with the escapes of string literals, such as `\\'` and `\\n`, undone. */
+/**
+ * Text with the escapes of string literals, such as `\\'` and `\\n`, undone; the caller undoes the
+ * doubled quotes of SQL.
+ */
 function unquote(text: string): string {
   return text.replace(/\\n/g, '\n').replace(/\\(["'\\])/g, '$1');
 }

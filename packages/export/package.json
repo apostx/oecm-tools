@@ -23,11 +23,14 @@
     "@finos/calm-schema": "1.3.0",
     "@seriousme/openapi-schema-validator": "^2.12.0",
     "@types/n3": "^1.26.6",
+    "@types/pg": "^8.23.1",
     "ajv": "^8.20.0",
     "avro-js": "1.12.2",
     "bpmn-moddle": "^10.4.0",
     "fast-xml-parser": "^5.12.1",
     "graphql": "^17.1.0",
-    "n3": "^2.13.12"
+    "mysql2": "^3.27.0",
+    "n3": "^2.13.12",
+    "pg": "^8.23.1"
   }
 }

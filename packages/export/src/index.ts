@@ -13,6 +13,7 @@ import { jsonSchema } from './json-schema.ts';
 import { openapi } from './openapi.ts';
 import { protobuf } from './protobuf.ts';
 import { skos } from './skos.ts';
+import { sql } from './sql.ts';
 import { structurizr } from './structurizr.ts';
 
 export interface ExportFile {
@@ -50,6 +51,7 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   openapi,
   protobuf,
   skos,
+  sql,
   structurizr,
 };
 
@@ -66,5 +68,6 @@ export {
   openapi,
   protobuf,
   skos,
+  sql,
   structurizr,
 };

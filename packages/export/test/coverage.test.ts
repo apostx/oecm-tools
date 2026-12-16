@@ -182,6 +182,20 @@ const PROBES: Record<string, Record<string, Probe>> = {
     '`oecm:*`': /oecm:\w+/,
     '`skos:historyNote`, `skos:changeNote`': /skos:historyNote/,
   },
+  sql: {
+    '`CREATE TYPE … AS ENUM`': /^CREATE TYPE \S+ AS ENUM \(/m,
+    '`DEFAULT`: a string, number, `TRUE`, `FALSE`, `NULL`': [
+      /DEFAULT '/,
+      /DEFAULT \d/,
+      /DEFAULT TRUE/,
+      /DEFAULT FALSE/,
+      /DEFAULT NULL/,
+    ],
+    '`INSERT INTO … VALUES`': /^INSERT INTO \S+ \([^)]*\) VALUES$/m,
+    '`ALTER TABLE … ADD … FOREIGN KEY … REFERENCES`':
+      /^ALTER TABLE \S+ ADD (CONSTRAINT \S+ )?FOREIGN KEY \([^)]*\) REFERENCES /m,
+  },
+
   structurizr: {
     identifier: [/^ +[\w-]+__[\w-]+ = container "/m, /^ +[\w-]+__[\w-]+ = [\w-]+ -> /m],
     name: /= softwareSystem "[^"]+"/,
