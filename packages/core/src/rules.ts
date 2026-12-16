@@ -18,6 +18,8 @@ export interface RuleContext {
   entities: ReadonlyMap<string, Entity>;
   /** The entity that the reference at a JSON Pointer names; undefined when it names none. */
   referenced(path: string): Entity | undefined;
+  /** The language of the names of an entity: its own, inherited, or English. */
+  language(entity: Entity): string;
   report(
     code: DiagnosticCode,
     message: string,

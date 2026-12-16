@@ -4,7 +4,7 @@
 
 import { MODEL_RECORD_MEMBERS } from '@oecm/core';
 import type { Exporter } from './index.ts';
-import { data, Graph, iriRef, literal, OECM_VOCABULARY, vocabulary } from './turtle.ts';
+import { data, Graph, iriRef, literal, Node, OECM_VOCABULARY, vocabulary } from './turtle.ts';
 import { list, text, texts, View, type Json } from './view.ts';
 
 export { OECM_VOCABULARY };
@@ -16,6 +16,7 @@ const PREFIXES: ReadonlyArray<[string, string]> = [
   ['rdf', 'http://www.w3.org/1999/02/22-rdf-syntax-ns#'],
   ['rdfs', 'http://www.w3.org/2000/01/rdf-schema#'],
   ['skos', 'http://www.w3.org/2004/02/skos/core#'],
+  ['skosxl', 'http://www.w3.org/2008/05/skos-xl#'],
   ['xsd', 'http://www.w3.org/2001/XMLSchema#'],
 ];
 
@@ -56,6 +57,23 @@ const TEXTS: Readonly<Record<string, string>> = {
   editorialNote: 'skos:editorialNote',
 };
 
+/** The kinds of SKOS-XL labels, with the property for each. */
+const XL_KINDS: Readonly<Record<string, string>> = {
+  pref: 'skosxl:prefLabel',
+  alt: 'skosxl:altLabel',
+  hidden: 'skosxl:hiddenLabel',
+};
+
+/** The kinds of SKOS-XL labels, as the text of a diagnostic names them. */
+const XL_NAMES: Readonly<Record<string, string>> = {
+  pref: 'a preferred',
+  alt: 'an alternative',
+  hidden: 'a hidden',
+};
+
+/** The entity types that have labels. */
+const LABELLED = ['glossary', 'topic', 'term'];
+
 /** Lists of names, in the language of the names of the entity, with the property for each. */
 const NAME_LISTS: Readonly<Record<string, string>> = {
   aliases: 'skos:altLabel',
@@ -68,7 +86,9 @@ export const skos: Exporter = {
   target: 'SKOS (W3C Recommendation 2009) in RDF 1.1 Turtle',
   export(result) {
     const view = new View(result);
-    view.checkBlocks('skos', 'SKOS', (type) => (type === undefined ? ['base'] : ['iri']));
+    view.checkBlocks('skos', 'SKOS', (type) =>
+      type === undefined ? ['base'] : LABELLED.includes(type) ? ['iri', 'labels'] : ['iri'],
+    );
     const writer = new SkosWriter(view);
     const content = writer.write();
     return {
@@ -99,7 +119,12 @@ class SkosWriter {
       this.#common(id, glossary, 'glossary');
     }
     for (const [id, topic] of topics) {
-      this.#add(id, 'a', 'skos:Collection');
+      const order = references(topic['memberOrder']);
+      this.#add(id, 'a', order.length > 0 ? 'skos:OrderedCollection' : 'skos:Collection');
+      if (order.length > 0) {
+        const items = order.map((member) => this.#iri(member));
+        this.#add(id, 'skos:memberList', `( ${items.join(' ')} )`);
+      }
       this.#common(id, topic, 'topic');
       const parent = text(topic['parent']);
       if (parent !== undefined) this.#add(parent, 'skos:member', this.#iri(id));
@@ -141,6 +166,94 @@ class SkosWriter {
         this.#add(id, vocabulary(member), data(value));
       }
     }
+    this.#xlLabels(id, entity);
+  }
+
+  /** The labels of an entity in further languages, and their texts. */
+  #translation(id: string, translation: Json): void {
+    const language = text(translation['language']);
+    if (language === undefined) return;
+    for (const [member, value] of Object.entries(translation)) {
+      if (member === 'language') continue;
+      if (member === 'name') {
+        this.#add(id, 'skos:prefLabel', literal(String(value), language));
+      } else if (TEXTS[member] !== undefined) {
+        this.#add(id, TEXTS[member], literal(String(value), language));
+      } else if (NAME_LISTS[member] !== undefined) {
+        for (const item of texts(value)) this.#add(id, NAME_LISTS[member], literal(item, language));
+      } else if (member === 'abbreviation') {
+        this.#add(id, 'skos:altLabel', literal(String(value), language));
+        this.#add(id, 'oecm:abbreviation', literal(String(value), language));
+      } else if (member === 'examples' || member === 'notes') {
+        const property = member === 'examples' ? 'skos:example' : 'skos:note';
+        for (const item of texts(value)) this.#add(id, property, literal(item, language));
+      }
+    }
+    const extensions = Object.entries(translation).filter(([member]) => member.startsWith('x-'));
+    if (extensions.length === 0) return;
+    const node = new Node().add('dct:language', literal(language));
+    for (const [member, value] of extensions) node.add(vocabulary(member), data(value));
+    this.#graph.node(this.#iri(id)).add('oecm:translation', node);
+  }
+
+  /** The labels of an entity in each kind, as language and text. */
+  #labels(id: string, entity: Json): Record<string, Set<string>> {
+    const own = this.#language(id).toLowerCase();
+    const labels: Record<string, Set<string>> = {
+      pref: new Set(),
+      alt: new Set(),
+      hidden: new Set(),
+    };
+    const add = (kind: string, language: string, form: unknown): void => {
+      if (typeof form === 'string') labels[kind]!.add(`${language.toLowerCase()}\n${form}`);
+    };
+    const names = (language: string, from: Json): void => {
+      for (const alias of texts(from['aliases'])) add('alt', language, alias);
+      add('alt', language, from['abbreviation']);
+      for (const hidden of texts(from['hiddenLabels'])) add('hidden', language, hidden);
+    };
+    add('pref', own, this.#view.name(id));
+    add('pref', 'en', entity['title']);
+    names(own, entity);
+    for (const translation of list(entity['translations'])) {
+      const language = text(translation['language']);
+      if (language === undefined) continue;
+      add('pref', language, translation['name']);
+      names(language, translation);
+    }
+    return labels;
+  }
+
+  /** The labels of an entity as resources of SKOS-XL; each is one of its labels. */
+  #xlLabels(id: string, entity: Json): void {
+    const given = list(this.#view.block(id, 'skos')['labels']);
+    if (given.length === 0) return;
+    const labels = this.#labels(id, entity);
+    given.forEach((label, index) => {
+      const kind = text(label['kind']) ?? 'pref';
+      const form = text(label['form']) ?? '';
+      const language = text(label['language']) ?? this.#language(id);
+      if (!labels[kind]?.has(`${language.toLowerCase()}\n${form}`)) {
+        this.#view.reportIn(
+          'export-left-out',
+          `SKOS-XL label "${form}" is not ${XL_NAMES[kind]} label of the entity in "${language}"; it is left out`,
+          id,
+          ['formats', 'skos', 'labels', index],
+        );
+        return;
+      }
+      const iri = iriRef(text(label['iri']) ?? `${this.#plainIri(id)}/label/${index + 1}`);
+      this.#add(id, XL_KINDS[kind]!, iri);
+      const node = this.#graph.node(iri);
+      node.add('a', 'skosxl:Label').add('skosxl:literalForm', literal(form, language));
+      for (const note of texts(label['notes'])) node.add('skos:note', literal(note, 'en'));
+      for (const relation of list(label['relations'])) {
+        const other = text(relation['label']);
+        if (other === undefined) continue;
+        const property = text(relation['property']);
+        node.add(property === undefined ? 'skosxl:labelRelation' : iriRef(property), iriRef(other));
+      }
+    });
   }
 
   /** Writes the members that need more than one statement; returns whether `member` is one. */
@@ -176,6 +289,14 @@ class SkosWriter {
         if (type !== 'term') return false;
         for (const topic of references(value)) this.#add(topic, 'skos:member', this.#iri(id));
         return true;
+      case 'notes':
+        for (const note of texts(value)) this.#add(id, 'skos:note', literal(note, 'en'));
+        return true;
+      case 'translations':
+        for (const translation of list(value)) this.#translation(id, translation);
+        return true;
+      case 'memberOrder':
+        return type === 'topic';
       case 'abbreviation':
         this.#add(id, 'skos:altLabel', literal(String(value), language));
         this.#add(id, 'oecm:abbreviation', literal(String(value), language));
@@ -238,7 +359,11 @@ class SkosWriter {
   }
 
   #iri(id: string): string {
-    return iriRef(text(this.#view.block(id, 'skos')['iri']) ?? `${this.#base}${id}`);
+    return iriRef(this.#plainIri(id));
+  }
+
+  #plainIri(id: string): string {
+    return text(this.#view.block(id, 'skos')['iri']) ?? `${this.#base}${id}`;
   }
 
   #language(id: string): string {

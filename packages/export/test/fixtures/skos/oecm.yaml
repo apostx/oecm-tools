@@ -1,4 +1,4 @@
-oecm: '1.0'
+oecm: '1.1'
 formats:
   skos: { base: 'https://glossary.example.com/' }
 groups:
@@ -22,8 +22,15 @@ glossaries:
     reviewers: [ada]
     exclusive: false
     lifecycle: active
+    notes: [Kept by the finance team.]
+    translations:
+      - { language: de, name: Glossar des Zahlungsverkehrs, summary: Die Wörter des Zahlungsverkehrs. }
 topics:
-  money: { name: Money, glossary: payments-glossary }
+  money:
+    name: Money
+    glossary: payments-glossary
+    memberOrder: [wallet-topics, currency]
+    translations: [{ language: de, name: Geld, notes: [Alles über Geld.] }]
   wallet-topics: { name: Wallets, glossary: payments-glossary, parent: money }
 terms:
   currency:
@@ -47,7 +54,17 @@ terms:
     broader: [currency]
     glossary: payments-glossary
     formats:
-      skos: { iri: 'https://currencies.example.com/EUR' }
+      skos:
+        iri: 'https://currencies.example.com/EUR'
+        labels:
+          - { kind: pref, form: Euro, iri: 'https://currencies.example.com/EUR/name' }
+          - kind: alt
+            form: EUR
+            notes: [The code of ISO 4217.]
+            relations:
+              - property: 'https://vocabulary.example.com/abbreviationOf'
+                label: 'https://currencies.example.com/EUR/name'
+              - { label: 'https://currencies.example.com/EUR/name' }
   wallet:
     name: Portefeuille
     title: Wallet
@@ -75,5 +92,29 @@ terms:
     links: [{ url: 'https://wiki.example.com/Wallet', title: Wallet page, type: wiki }]
     properties: { confidential: false, weight: 2 }
     x-team-code: W1
+    notes: [Customers see it in the app.]
+    translations:
+      - language: de
+        name: Geldbörse
+        aliases: [Börse]
+        hiddenLabels: [Geldboerse]
+        abbreviation: GB
+        summary: Das Geld eines Kunden.
+        description: Eine für jede Währung.
+        definition: Das Geld, das ein Kunde bei uns hält, in einer Währung.
+        usage: Keine Zahlungskarte.
+        history: Bis 2024 Börse genannt.
+        editorialNote: Mit der Rechtsabteilung prüfen.
+        examples: [Der Kunde hat die Geldbörse aufgeladen.]
+        notes: [Kunden sehen sie in der App.]
+        x-reviewed: true
+      - { language: fr, definition: "L'argent qu'un client garde chez nous, dans une devise." }
+      - { language: en, aliases: [Purse] }
+    formats:
+      skos:
+        labels:
+          - { kind: pref, form: Geldbörse, language: de }
+          - { kind: hidden, form: portefeuile }
+          - { kind: pref, form: Wallet, language: en }
   balance: { name: Balance, glossary: payments-glossary, broader: [wallet], antonyms: [debt] }
   debt: { name: Debt, status: deprecated, replacedBy: [balance], lifecycle: retired }

@@ -844,6 +844,9 @@ glossaries:
     aliases: [Lending glossary]
     tags: [glossary-tag]
     properties: { term-count: 4 }
+    notes: [Kept by the lending team.]
+    translations:
+      - { language: de, name: Ausleihbegriffe, aliases: [Ausleihglossar], summary: Die Wörter der Ausleihe., description: Die Wörter des Ausleihteams., notes: [Vom Ausleihteam gepflegt.] }
     links: [{ url: 'https://example.com/glossary', title: Glossary page, type: glossary }]
     documentation:
       - { document: lending-api-doc, pointer: /x-glossary, label: The glossary }
@@ -863,6 +866,10 @@ topics:
     aliases: [Borrow words]
     tags: [topic-tag]
     properties: { colour-code: green }
+    notes: [The first topic.]
+    memberOrder: [loan-term, fines-topic]
+    translations:
+      - { language: de, name: Ausleihen, aliases: [Ausleihwörter], summary: Wörter über das Ausleihen., description: Die Wörter über das Ausleihen von Büchern., notes: [Das erste Thema.] }
     links: [{ url: 'https://example.com/topics', title: Topics page, type: index }]
     documentation:
       - { document: lending-api-doc, pointer: /x-topic, label: The topic }
@@ -906,6 +913,21 @@ terms:
     aliases: [Borrowing]
     tags: [term-tag]
     properties: { legal-weight: 2 }
+    notes: [Every loan has a due date.]
+    translations:
+      - language: de
+        name: Ausleihe
+        aliases: [Leihe]
+        hiddenLabels: [Ausleie]
+        abbreviation: AL
+        summary: Ein ausgeliehenes Buch.
+        description: Ein Buch, das ein Leser ausgeliehen hat.
+        definition: Ein Buch, das ein Leser genommen hat und zurückbringen muss.
+        usage: Kein Verkauf.
+        history: Bis 2020 Leihen genannt.
+        editorialNote: Mit den Juristen prüfen.
+        examples: [Der Leser hat drei Ausleihen.]
+        notes: [Jede Ausleihe hat ein Fälligkeitsdatum.]
     links: [{ url: 'https://example.com/terms/loan', title: Loan term, type: definition }]
     documentation:
       - { document: lending-api-doc, pointer: /x-term, label: The term }

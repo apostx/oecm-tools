@@ -1077,6 +1077,51 @@ terms:
       'containment-cycle: "b" leads back to itself: "b" → "c" → "b"',
     ]);
   });
+
+  it('accepts notes, translations and ordered topics from version 1.1 on', async () => {
+    const body = `glossaries:
+  g: { name: Glossary, notes: [A note.], translations: [{ language: de, name: Glossar }] }
+topics:
+  t: { glossary: g, memberOrder: [b, a, u] }
+  u: { glossary: g, parent: t }
+terms:
+  a: { name: Wallet, language: fr, title: Wallet, glossary: g, topics: [t], translations: [{ language: fr, definition: Texte. }, { language: en, aliases: [Purse] }, { language: de, name: Börse, definition: Text. }] }
+  b: { glossary: g, topics: [t] }
+`;
+    expect(messages(await check({ 'oecm.yaml': `oecm: '1.1'\n${body}` }))).toEqual([]);
+    expect(messages(await check({ 'oecm.yaml': model(body) }))).toEqual([
+      'unknown-member: "notes" is not a member of glossary "g"',
+      'unknown-member: "translations" is not a member of glossary "g"',
+      'unknown-member: "memberOrder" is not a member of topic "t"',
+      'unknown-member: "translations" is not a member of term "a"',
+    ]);
+  });
+
+  it('reports translations that repeat a language and orders that are not the members', async () => {
+    const result = await check({
+      'oecm.yaml': `oecm: '1.1'
+glossaries:
+  g: { translations: [{ language: de, definition: Text. }] }
+topics:
+  t: { memberOrder: [a, c] }
+  u: { parent: t }
+terms:
+  a: { topics: [t], translations: [{ language: en, name: Name, definition: Text. }] }
+  b: { topics: [t], language: fr, title: B, translations: [{ language: fr, name: Nom }, { language: en, name: B }, { language: de }, { language: DE }] }
+  c: {}
+`,
+    });
+    expect(messages(result)).toEqual([
+      'unknown-member: "definition" is not a member of "translations[0]"',
+      'invalid-value: the order leaves out members of the topic: "u", "b"',
+      'invalid-value: "c" is not in the topic: it does not name it in "topics" or as "parent"',
+      'invalid-value: the names are in "en" already',
+      'invalid-value: the texts of a model are in English already',
+      'invalid-value: the names are in "fr" already',
+      'invalid-value: the title is the English name',
+      'invalid-value: another translation is into "DE"',
+    ]);
+  });
 });
 
 describe('the flows module', () => {

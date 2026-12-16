@@ -415,15 +415,21 @@ const DEFINITIONS: Record<string, () => Promise<Definition>> = {
     ].map((name) => ({ name, where: 'SQL' })),
   }),
   skos: async () => ({
-    // https://www.w3.org/TR/skos-reference/#summary
     members: [
-      ...['Concept', 'ConceptScheme', 'Collection', 'OrderedCollection', 'inScheme'],
-      ...['hasTopConcept', 'topConceptOf', 'altLabel', 'hiddenLabel', 'prefLabel', 'notation'],
-      ...['changeNote', 'definition', 'editorialNote', 'example', 'historyNote', 'note'],
-      ...['scopeNote', 'broader', 'broaderTransitive', 'narrower', 'narrowerTransitive'],
-      ...['related', 'semanticRelation', 'member', 'memberList', 'mappingRelation'],
-      ...['broadMatch', 'closeMatch', 'exactMatch', 'narrowMatch', 'relatedMatch'],
-    ].map((name) => ({ name: `skos:${name}`, where: 'SKOS' })),
+      // https://www.w3.org/TR/skos-reference/#summary
+      ...[
+        ...['Concept', 'ConceptScheme', 'Collection', 'OrderedCollection', 'inScheme'],
+        ...['hasTopConcept', 'topConceptOf', 'altLabel', 'hiddenLabel', 'prefLabel', 'notation'],
+        ...['changeNote', 'definition', 'editorialNote', 'example', 'historyNote', 'note'],
+        ...['scopeNote', 'broader', 'broaderTransitive', 'narrower', 'narrowerTransitive'],
+        ...['related', 'semanticRelation', 'member', 'memberList', 'mappingRelation'],
+        ...['broadMatch', 'closeMatch', 'exactMatch', 'narrowMatch', 'relatedMatch'],
+      ].map((name) => ({ name: `skos:${name}`, where: 'SKOS' })),
+      // https://www.w3.org/TR/skos-reference/#xl
+      ...['Label', 'literalForm', 'prefLabel', 'altLabel', 'hiddenLabel', 'labelRelation'].map(
+        (name) => ({ name: `skosxl:${name}`, where: 'SKOS-XL' }),
+      ),
+    ],
     values: [],
   }),
 };

@@ -20,7 +20,7 @@ model does not hold ([conformance](../spec/conformance.md#format-support)).
 | [FINOS CALM](../spec/formats/calm.md) 1.3                      | Schema of `@finos/calm-schema` 1.3.0 and the reference rules of the CALM validator; `calm validate --strict` (1.75) | The CALM 1.3 meta-schemas                                             | partial   |
 | [Structurizr DSL](../spec/formats/structurizr.md) 6.2          | The parser of `structurizr-dsl` 6.2.4, read back against the model                                                  | The tokens of `structurizr-dsl` 6.2.4 and its language reference      | partial   |
 | [DBML](../spec/formats/dbml.md)                                | `@dbml/core` 13.1, read back table by table                                                                         | The constructs of the DBML documentation                              | partial   |
-| [SKOS](../spec/formats/skos.md) 2009, in Turtle                | N3.js 2.13 parses the Turtle; the triples are read back                                                             | The classes and properties of the SKOS reference                      | partial   |
+| [SKOS](../spec/formats/skos.md) 2009, in Turtle                | N3.js 2.13 parses the Turtle; the triples are read back                                                             | The classes and properties of the SKOS reference, with SKOS-XL        | supported |
 | [ArchiMate](../spec/formats/archimate.md) 3.1 exchange format  | The XML schemas of the exchange format with xmllint, and the relationships that ArchiMate allows; read back         | The XML schema of the exchange format                                 | partial   |
 | [BPMN](../spec/formats/bpmn.md) 2.0.2                          | bpmn-moddle 10.4, the parser of bpmn.io, and the XML schema of BPMN 2.0 with xmllint; read back                     | The metamodel of bpmn-moddle                                          | partial   |
 | [SQL DDL](../spec/formats/sql.md), PostgreSQL 16 and MySQL 8.0 | The scripts run in PostgreSQL 16 and MySQL 8.0; the catalogs are read back                                          | The data definition statements of PostgreSQL and MySQL                | partial   |
@@ -39,7 +39,6 @@ model does not hold ([conformance](../spec/conformance.md#format-support)).
 | CALM          | Decorators, timelines, evidence                                                                                                                                                                                | Patterns and the `options` relationship, which are rules for architectures                                 |
 | Structurizr   | Custom elements; deployment groups; `custom` and `image` views; element style `iconPosition` and `properties`; relationship style `jump`, `width`, `properties`; `light` and `dark` styles; the `default` view | Positions and vertices; `theme`, `themes`, `branding`, `terminology`; `configuration`; `!docs` and `!adrs` |
 | DBML          | Architecture files (`diagram_type: arch`)                                                                                                                                                                      | `color` of tables, groups and dependencies; sticky notes; `DiagramView`                                    |
-| SKOS          | `skos:note`; ordered collections; labels in further languages; SKOS-XL labels                                                                                                                                  |                                                                                                            |
 | ArchiMate     | Behaviour, motivation and strategy elements; diagrams                                                                                                                                                          | The organizations (folders) of elements; metadata of the file                                              |
 | BPMN          | Collaborations, choreographies, process data, loops                                                                                                                                                            | Settings of engines: implementations, scripts, auditing, expression languages                              |
 | SQL DDL       | Views, generated columns, partitions, routines                                                                                                                                                                 | `SET standard_conforming_strings`                                                                          |
@@ -79,7 +78,7 @@ each value is in the file of its format, or the file changes when the value does
 
 The requirement is that each knowledge area has at least one **supported** format: one whose every
 construct, of the version named, the model can hold and export. Holding all of an area's data, as
-above, does not meet it. Two areas meet it; for the others it stays open, for a later minor
+above, does not meet it. Three areas meet it; for the others it stays open, for a later minor
 version. Closing it only adds optional members, so models written now stay valid and need no
 change.
 
@@ -87,6 +86,7 @@ change.
 | ----------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------- |
 | Contracts               | JSON Schema, OpenAPI, AsyncAPI, Protocol Buffers, GraphQL, Avro |                                                                       |
 | Documents               | Documents                                                       |                                                                       |
+| Glossary                | SKOS (from version 1.1)                                         |                                                                       |
 | Enterprise architecture | Open                                                            | ArchiMate: behaviour, motivation and strategy elements, diagrams      |
 | Software architecture   | Open                                                            | CALM: decorators, timelines, evidence, patterns                       |
 | Service catalog         | Open                                                            | Backstage: AI resources, MCP servers, locations                       |
@@ -97,7 +97,6 @@ change.
 | DynamoDB                | Open                                                            | DynamoDB: capacities, streams, expiry, encryption, vector indexes     |
 | Lineage                 | Open                                                            | OpenLineage: runs, queries, statistics, data quality                  |
 | Provenance              | Open                                                            | PROV-O: activities, bundles, collections, revisions                   |
-| Glossary                | Open                                                            | SKOS: SKOS-XL, ordered collections, plain notes                       |
 
 ## How the coverage is verified
 

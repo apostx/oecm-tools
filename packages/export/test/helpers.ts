@@ -18,10 +18,13 @@ export function loadExample(): Promise<ModelResult> {
 }
 
 /** A valid model from one YAML document. */
-export async function modelOf(yaml: string): Promise<ModelResult> {
+/** A valid model from the members after `oecm`, which states `version`. */
+export async function modelOf(yaml: string, version = '1.0'): Promise<ModelResult> {
   const uri = 'file:///models/oecm.yaml';
   const result = validateResolved(
-    await resolveRoot(uri, { loader: new MemoryLoader({ [uri]: `oecm: '1.0'\n${yaml}` }) }),
+    await resolveRoot(uri, {
+      loader: new MemoryLoader({ [uri]: `oecm: '${version}'\n${yaml}` }),
+    }),
   );
   expect(result.diagnostics).toEqual([]);
   return result;

@@ -780,6 +780,10 @@ class ModelValidator {
         const target = targets.get(path);
         return target === undefined ? undefined : this.entities.get(target);
       },
+      language: (entity) => {
+        const own = isPlainObject(entity.value) ? entity.value['language'] : undefined;
+        return typeof own === 'string' ? own : (this.#modelLanguage(entity.model) ?? 'en');
+      },
       report: (code, text, tokens, prefer) => this.#report(code, text, tokens, prefer),
     });
   }

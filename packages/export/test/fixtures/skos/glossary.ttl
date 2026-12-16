@@ -4,7 +4,19 @@
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix skosxl: <http://www.w3.org/2008/05/skos-xl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://currencies.example.com/EUR/label/2>
+  a skosxl:Label ;
+  <https://vocabulary.example.com/abbreviationOf> <https://currencies.example.com/EUR/name> ;
+  skos:note "The code of ISO 4217."@en ;
+  skosxl:labelRelation <https://currencies.example.com/EUR/name> ;
+  skosxl:literalForm "EUR"@en .
+
+<https://currencies.example.com/EUR/name>
+  a skosxl:Label ;
+  skosxl:literalForm "Euro"@en .
 
 <https://currencies.example.com/EUR>
   a skos:Concept ;
@@ -13,7 +25,9 @@
   skos:broader <https://glossary.example.com/currency> ;
   skos:inScheme <https://glossary.example.com/payments-glossary> ;
   skos:notation "978" ;
-  skos:prefLabel "Euro"@en .
+  skos:prefLabel "Euro"@en ;
+  skosxl:altLabel <https://currencies.example.com/EUR/label/2> ;
+  skosxl:prefLabel <https://currencies.example.com/EUR/name> .
 
 <https://glossary.example.com/ada>
   oecm:entityType "person" ;
@@ -55,21 +69,24 @@
   rdfs:label "Finance"@en .
 
 <https://glossary.example.com/money>
-  a skos:Collection ;
+  a skos:OrderedCollection ;
   skos:inScheme <https://glossary.example.com/payments-glossary> ;
   skos:member <https://glossary.example.com/wallet-topics>, <https://glossary.example.com/currency> ;
-  skos:prefLabel "Money"@en .
+  skos:memberList ( <https://glossary.example.com/wallet-topics> <https://glossary.example.com/currency> ) ;
+  skos:note "Alles über Geld."@de ;
+  skos:prefLabel "Money"@en, "Geld"@de .
 
 <https://glossary.example.com/payments-glossary>
   a skos:ConceptScheme ;
-  dct:abstract "The words of payments."@en ;
+  dct:abstract "The words of payments."@en, "Die Wörter des Zahlungsverkehrs."@de ;
   oecm:domain <https://glossary.example.com/payments> ;
   oecm:exclusive "false"^^xsd:boolean ;
   oecm:lifecycle "active" ;
   oecm:owner <https://glossary.example.com/finance> ;
   oecm:reviewer <https://glossary.example.com/ada> ;
   skos:hasTopConcept <https://glossary.example.com/currency>, <https://glossary.example.com/wallet> ;
-  skos:prefLabel "Payments glossary"@en .
+  skos:note "Kept by the finance team."@en ;
+  skos:prefLabel "Payments glossary"@en, "Glossar des Zahlungsverkehrs"@de .
 
 <https://glossary.example.com/payments>
   oecm:entityType "domain" ;
@@ -85,9 +102,23 @@
   skos:member <https://glossary.example.com/wallet> ;
   skos:prefLabel "Wallets"@en .
 
+<https://glossary.example.com/wallet/label/1>
+  a skosxl:Label ;
+  skosxl:literalForm "Geldbörse"@de .
+
+<https://glossary.example.com/wallet/label/2>
+  a skosxl:Label ;
+  skosxl:literalForm "portefeuile"@fr .
+
+<https://glossary.example.com/wallet/label/3>
+  a skosxl:Label ;
+  skosxl:literalForm "Wallet"@en .
+
 <https://glossary.example.com/wallet>
   a skos:Concept ;
-  dct:description "The \"wallets\" of customers.\nOne for each currency."@en ;
+  dct:abstract "Das Geld eines Kunden."@de ;
+  dct:description "The \"wallets\" of customers.\nOne for each currency."@en, "Eine für jede Währung."@de ;
+  oecm:abbreviation "GB"@de ;
   oecm:environment <https://glossary.example.com/production> ;
   oecm:level "intermediate" ;
   oecm:owner <https://glossary.example.com/finance> ;
@@ -97,20 +128,27 @@
   oecm:scope "company" ;
   oecm:status "approved" ;
   oecm:tag "core" ;
+  oecm:translation [
+    dct:language "de" ;
+    oecm:x-reviewed "true"^^xsd:boolean
+  ] ;
   oecm:x-team-code "W1" ;
   rdfs:seeAlso <https://wiki.example.com/Wallet> ;
-  skos:altLabel "Porte-monnaie"@fr ;
-  skos:definition "The money a customer keeps with us, in one currency."@en ;
-  skos:editorialNote "Check the definition with legal."@en ;
-  skos:example "The customer topped up the wallet."@en ;
-  skos:hiddenLabel "portefeuile"@fr ;
-  skos:historyNote "Called purse until 2024."@en ;
+  skos:altLabel "Porte-monnaie"@fr, "GB"@de, "Börse"@de, "Purse"@en ;
+  skos:definition "The money a customer keeps with us, in one currency."@en, "Das Geld, das ein Kunde bei uns hält, in einer Währung."@de, "L'argent qu'un client garde chez nous, dans une devise."@fr ;
+  skos:editorialNote "Check the definition with legal."@en, "Mit der Rechtsabteilung prüfen."@de ;
+  skos:example "The customer topped up the wallet."@en, "Der Kunde hat die Geldbörse aufgeladen."@de ;
+  skos:hiddenLabel "portefeuile"@fr, "Geldboerse"@de ;
+  skos:historyNote "Called purse until 2024."@en, "Bis 2024 Börse genannt."@de ;
   skos:inScheme <https://glossary.example.com/payments-glossary> ;
   skos:narrower <https://glossary.example.com/balance> ;
-  skos:prefLabel "Portefeuille"@fr, "Wallet"@en ;
+  skos:note "Customers see it in the app."@en, "Kunden sehen sie in der App."@de ;
+  skos:prefLabel "Portefeuille"@fr, "Wallet"@en, "Geldbörse"@de ;
   skos:related <https://glossary.example.com/currency> ;
-  skos:scopeNote "Not a payment card."@en ;
-  skos:topConceptOf <https://glossary.example.com/payments-glossary> .
+  skos:scopeNote "Keine Zahlungskarte."@de, "Not a payment card."@en ;
+  skos:topConceptOf <https://glossary.example.com/payments-glossary> ;
+  skosxl:hiddenLabel <https://glossary.example.com/wallet/label/2> ;
+  skosxl:prefLabel <https://glossary.example.com/wallet/label/1>, <https://glossary.example.com/wallet/label/3> .
 
 <https://glossary.example.com/wallets>
   dct:subject <https://glossary.example.com/wallet> ;
