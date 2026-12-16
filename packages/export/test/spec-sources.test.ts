@@ -239,6 +239,34 @@ const DEFINITIONS: Record<string, () => Promise<Definition>> = {
       names.map((name) => ({ name, where })),
     ),
   }),
+  dynamodb: async () => {
+    // The resource schema of AWS::DynamoDB::Table, the sections of a template and the attributes
+    // of a resource, and the members of a request of BatchWriteItem.
+    const table = fromSchema(
+      definitionsOf(
+        readJson(
+          join(repository, 'packages/export/test/parsers/cloudformation/aws-dynamodb-table.json'),
+        ),
+      ),
+      () => false,
+    );
+    const template = [
+      ...['AWSTemplateFormatVersion', 'Description', 'Metadata', 'Parameters', 'Rules'],
+      ...['Mappings', 'Conditions', 'Transform', 'Resources', 'Outputs'],
+    ].map((name) => ({ name, where: 'template' }));
+    const resource = [
+      ...['Type', 'Properties', 'Metadata', 'DependsOn', 'Condition', 'DeletionPolicy'],
+      ...['UpdatePolicy', 'UpdateReplacePolicy', 'CreationPolicy'],
+    ].map((name) => ({ name, where: 'resource' }));
+    const batch = [
+      ...['PutRequest', 'Item', 'DeleteRequest', 'S', 'N', 'B', 'BOOL', 'NULL', 'M', 'L'],
+      ...['SS', 'NS', 'BS'],
+    ].map((name) => ({ name, where: 'BatchWriteItem' }));
+    return {
+      members: [...table.members, ...template, ...resource, ...batch],
+      values: table.values,
+    };
+  },
   elasticsearch: async () => ({
     // Elasticsearch 8.17: the body of a request that creates an index, the members of a mapping
     // and its metadata fields, the mapping parameters of fields, the bulk actions, and the
@@ -586,6 +614,7 @@ const NOT_NAMED: Record<string, Record<string, Not>> = {
   dbml: {},
   avro: {},
   skos: {},
+  dynamodb: {},
   elasticsearch: {},
   mongodb: {},
   sql: {},

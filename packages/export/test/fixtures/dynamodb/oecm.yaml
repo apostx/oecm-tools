@@ -1,0 +1,160 @@
+# Every construct of the DynamoDB export, and the cases it leaves out. The templates pass cfn-lint,
+# and their tables and items load into DynamoDB Local.
+oecm: '0.1'
+name: DynamoDB constructs
+dataStores:
+  shop-tables:
+    name: Shop tables
+    summary: Orders by customer.
+    description: |-
+      The key-value store of the shop.
+      It holds "orders" and C:\data paths.
+    kind: key-value
+    engine: Amazon DynamoDB
+    enums:
+      - name: status
+        description: Where an order is.
+        values: [{ name: pending }, { name: paid, description: Paid in full. }]
+      - name: unused
+        values: [{ name: one }]
+  cache:
+    kind: key-value
+    engine: Redis 7
+tables:
+  orders:
+    store: shop-tables
+    title: Orders
+    description: One item for each order.
+    columns:
+      - { name: customer, type: S, nullable: false, description: Who ordered. }
+      - { name: placed, type: N, description: 'When, in seconds since 1970, such as "1700000000".' }
+      - { name: status, type: status }
+      - { name: total, type: number, default: 0, checks: [{ expression: total >= 0 }] }
+      - { name: note, type: string, nullable: true, title: Note }
+      - { name: paid, type: BOOL }
+      - { name: receipt, type: B }
+      - { name: gone, type: 'NULL' }
+      - name: address
+        type: M
+        description: Where it goes.
+        fields:
+          - { name: city, type: S, description: The city. }
+          - { name: lines, type: L, items: { type: S, description: A line. } }
+      - { name: tags, type: SS }
+      - { name: counts, type: NS }
+      - { name: blobs, type: BS }
+      - { name: sku, type: S, unique: true }
+      - { name: legacy, type: varchar(20) }
+      - { name: created, type: S, defaultExpression: now() }
+    primaryKey: { columns: [customer, placed], name: orders_pk, description: The customer and when. }
+    uniqueKeys:
+      - { columns: [sku] }
+    indexes:
+      - { name: by-status, columns: [status, placed], description: Orders by status. }
+      - { columns: [sku] }
+      - { name: by-customer-total, columns: [customer, total], type: local }
+      - { name: bad-local, columns: [status, total], type: local }
+      - { name: by-note, columns: [note], type: hash, unique: true }
+      - { name: by-receipt, columns: [{ column: receipt, order: desc }] }
+      - { name: by-paid, columns: [paid] }
+      - { name: by-three, columns: [customer, placed, total] }
+      - { name: by-expression, columns: [{ expression: lower(note) }] }
+      - { name: x, columns: [sku] }
+    checks:
+      - { expression: total > 0 }
+    records:
+      rows:
+        - customer: ann
+          placed: 1700000000
+          status: pending
+          total: 9.5
+          note: "it's \"quoted\""
+          paid: false
+          receipt: aGVsbG8=
+          gone: null
+          created: { expression: now() }
+        - { customer: bob, placed: '1700000100', status: paid, total: 12, paid: true }
+        - { customer: cid, total: 1 }
+        - { customer: dan, placed: 1700000200, total: lots }
+  customers:
+    store: shop-tables
+    schema: crm
+    kind: collection
+    columns:
+      - { name: email, type: S }
+    primaryKey: { columns: [email], type: hash }
+  events:
+    store: shop-tables
+    description: Any items.
+    columns:
+      - { name: id, type: S }
+      - { name: at, type: N }
+    primaryKey: { columns: [id, at] }
+    relations:
+      - { columns: [id], table: orders, targetColumns: [customer] }
+  nokey:
+    store: shop-tables
+    columns: [{ name: a, type: S }]
+  bad-key:
+    store: shop-tables
+    columns: [{ name: a, type: BOOL }]
+    primaryKey: { columns: [a] }
+  bad-name:
+    store: shop-tables
+    name: bad name
+    columns: [{ name: a, type: S }]
+    primaryKey: { columns: [a] }
+  samples:
+    store: shop-tables
+    columns: [{ name: value, type: S }]
+    primaryKey: { columns: [value] }
+    records:
+      example: true
+      rows: [{ value: an example }]
+  numbers:
+    store: shop-tables
+    summary: More items than one request takes.
+    columns: [{ name: n, type: N }]
+    primaryKey: { columns: [n] }
+    records:
+      rows:
+        - { n: 1 }
+        - { n: 2 }
+        - { n: 3 }
+        - { n: 4 }
+        - { n: 5 }
+        - { n: 6 }
+        - { n: 7 }
+        - { n: 8 }
+        - { n: 9 }
+        - { n: 10 }
+        - { n: 11 }
+        - { n: 12 }
+        - { n: 13 }
+        - { n: 14 }
+        - { n: 15 }
+        - { n: 16 }
+        - { n: 17 }
+        - { n: 18 }
+        - { n: 19 }
+        - { n: 20 }
+        - { n: 21 }
+        - { n: 22 }
+        - { n: 23 }
+        - { n: 24 }
+        - { n: 25 }
+        - { n: 26 }
+dataSnapshots:
+  shop-tables-captured:
+    store: shop-tables
+    origin: captured
+    capturedAt: 2026-10-05
+    tables:
+      - table: events
+        columns:
+          - { name: id, type: S }
+          - { name: at, type: N }
+        primaryKey: { columns: [id, at] }
+      - name: audit
+        columns: [{ name: at, type: N }]
+        primaryKey: { columns: [at] }

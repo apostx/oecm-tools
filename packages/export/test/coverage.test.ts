@@ -182,6 +182,10 @@ const PROBES: Record<string, Record<string, Probe>> = {
     '`oecm:*`': /oecm:\w+/,
     '`skos:historyNote`, `skos:changeNote`': /skos:historyNote/,
   },
+  dynamodb: {
+    'A template': /^AWSTemplateFormatVersion: "2010-09-09"$/m,
+    'An items file': /^\{\n {2}"[\w.-]+": \[\n {4}\{\n {6}"PutRequest"/m,
+  },
   elasticsearch: {
     'A file': /^PUT \/[\w-]+\n\{\n {2}"mappings"/m,
     '`PUT /<index>`': /^PUT \/[\w-]+$/m,

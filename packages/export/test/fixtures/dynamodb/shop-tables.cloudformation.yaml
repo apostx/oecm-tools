@@ -1,0 +1,197 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Shop tables
+Metadata:
+  Name: Shop tables
+  Summary: Orders by customer.
+  Description: |-
+    The key-value store of the shop.
+    It holds "orders" and C:\data paths.
+  Enums:
+    - Name: status
+      Description: Where an order is.
+      Values:
+        - Name: pending
+        - Name: paid
+          Description: Paid in full.
+Resources:
+  CustomersTable:
+    Type: AWS::DynamoDB::Table
+    Metadata:
+      Attributes:
+        - AttributeName: email
+          AttributeType: S
+    Properties:
+      TableName: customers
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: email
+          AttributeType: S
+      KeySchema:
+        - AttributeName: email
+          KeyType: HASH
+  EventsTable:
+    Type: AWS::DynamoDB::Table
+    Metadata:
+      Description: Any items.
+      Attributes:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: at
+          AttributeType: "N"
+    Properties:
+      TableName: events
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: at
+          AttributeType: "N"
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+        - AttributeName: at
+          KeyType: RANGE
+  NumbersTable:
+    Type: AWS::DynamoDB::Table
+    Metadata:
+      Description: More items than one request takes.
+      Attributes:
+        - AttributeName: "n"
+          AttributeType: "N"
+    Properties:
+      TableName: numbers
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: "n"
+          AttributeType: "N"
+      KeySchema:
+        - AttributeName: "n"
+          KeyType: HASH
+  OrdersTable:
+    Type: AWS::DynamoDB::Table
+    Metadata:
+      Title: Orders
+      Description: One item for each order.
+      KeyDescription: The customer and when.
+      Attributes:
+        - AttributeName: customer
+          AttributeType: S
+          Nullable: false
+          Description: Who ordered.
+        - AttributeName: placed
+          AttributeType: "N"
+          Description: When, in seconds since 1970, such as "1700000000".
+        - AttributeName: status
+          Enum: status
+        - AttributeName: total
+          AttributeType: "N"
+        - AttributeName: note
+          AttributeType: S
+          Nullable: true
+          Title: Note
+        - AttributeName: paid
+          AttributeType: BOOL
+        - AttributeName: receipt
+          AttributeType: B
+        - AttributeName: gone
+          AttributeType: "NULL"
+        - AttributeName: address
+          AttributeType: M
+          Description: Where it goes.
+          Fields:
+            - AttributeName: city
+              AttributeType: S
+              Description: The city.
+            - AttributeName: lines
+              AttributeType: L
+              Items:
+                AttributeType: S
+                Description: A line.
+        - AttributeName: tags
+          AttributeType: SS
+        - AttributeName: counts
+          AttributeType: NS
+        - AttributeName: blobs
+          AttributeType: BS
+        - AttributeName: sku
+          AttributeType: S
+        - AttributeName: legacy
+        - AttributeName: created
+          AttributeType: S
+      Indexes:
+        - IndexName: by-status
+          Description: Orders by status.
+    Properties:
+      TableName: orders
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: customer
+          AttributeType: S
+        - AttributeName: placed
+          AttributeType: "N"
+        - AttributeName: status
+          AttributeType: S
+        - AttributeName: sku
+          AttributeType: S
+        - AttributeName: total
+          AttributeType: "N"
+        - AttributeName: note
+          AttributeType: S
+        - AttributeName: receipt
+          AttributeType: B
+      KeySchema:
+        - AttributeName: customer
+          KeyType: HASH
+        - AttributeName: placed
+          KeyType: RANGE
+      GlobalSecondaryIndexes:
+        - IndexName: by-status
+          KeySchema:
+            - AttributeName: status
+              KeyType: HASH
+            - AttributeName: placed
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: sku-index
+          KeySchema:
+            - AttributeName: sku
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: by-note
+          KeySchema:
+            - AttributeName: note
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+        - IndexName: by-receipt
+          KeySchema:
+            - AttributeName: receipt
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+      LocalSecondaryIndexes:
+        - IndexName: by-customer-total
+          KeySchema:
+            - AttributeName: customer
+              KeyType: HASH
+            - AttributeName: total
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+  SamplesTable:
+    Type: AWS::DynamoDB::Table
+    Metadata:
+      Attributes:
+        - AttributeName: value
+          AttributeType: S
+    Properties:
+      TableName: samples
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: value
+          AttributeType: S
+      KeySchema:
+        - AttributeName: value
+          KeyType: HASH
