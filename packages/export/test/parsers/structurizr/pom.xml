@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The official Structurizr DSL parser, for the optional check of the Structurizr export.
+     CONTRIBUTING.md says how to run it. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>oecm.test</groupId>
+  <artifactId>structurizr-parser</artifactId>
+  <version>0</version>
+  <dependencies>
+    <dependency>
+      <groupId>com.structurizr</groupId>
+      <artifactId>structurizr-dsl</artifactId>
+      <version>6.2.4</version>
+    </dependency>
+  </dependencies>
+</project>

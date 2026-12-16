@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Derived",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name"
+  ],
+  "unevaluatedProperties": false,
+  "allOf": [
+    {
+      "$ref": "#/$defs/Base"
+    },
+    {
+      "$ref": "#/$defs/More"
+    }
+  ],
+  "$defs": {
+    "Base": {
+      "title": "Base",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "More": {
+      "title": "More",
+      "type": "object",
+      "properties": {
+        "note": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

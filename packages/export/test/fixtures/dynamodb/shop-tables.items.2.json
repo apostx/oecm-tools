@@ -1,0 +1,78 @@
+{
+  "numbers": [
+    {
+      "PutRequest": {
+        "Item": {
+          "n": {
+            "N": "26"
+          }
+        }
+      }
+    }
+  ],
+  "orders": [
+    {
+      "PutRequest": {
+        "Item": {
+          "customer": {
+            "S": "ann"
+          },
+          "gone": {
+            "NULL": true
+          },
+          "note": {
+            "S": "it's \"quoted\""
+          },
+          "paid": {
+            "BOOL": false
+          },
+          "placed": {
+            "N": "1700000000"
+          },
+          "receipt": {
+            "B": "aGVsbG8="
+          },
+          "status": {
+            "S": "pending"
+          },
+          "total": {
+            "N": "9.5"
+          }
+        }
+      }
+    },
+    {
+      "PutRequest": {
+        "Item": {
+          "customer": {
+            "S": "bob"
+          },
+          "paid": {
+            "BOOL": true
+          },
+          "placed": {
+            "N": "1700000100"
+          },
+          "status": {
+            "S": "paid"
+          },
+          "total": {
+            "N": "12"
+          }
+        }
+      }
+    },
+    {
+      "PutRequest": {
+        "Item": {
+          "customer": {
+            "S": "dan"
+          },
+          "placed": {
+            "N": "1700000200"
+          }
+        }
+      }
+    }
+  ]
+}

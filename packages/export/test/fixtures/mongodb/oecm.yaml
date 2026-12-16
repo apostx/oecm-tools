@@ -1,0 +1,156 @@
+# Every construct of the MongoDB export, and the cases it leaves out. The scripts run in mongosh on
+# MongoDB 8.0.
+oecm: '1.0'
+name: MongoDB constructs
+dataStores:
+  shop-docs:
+    name: Shop documents
+    summary: Orders as documents.
+    description: |-
+      The document store of the shop.
+      It holds "orders" and C:\data paths.
+    kind: document
+    engine: MongoDB 8.0
+    enums:
+      - name: status
+        values: [{ name: pending }, { name: paid, description: Paid in full. }]
+      - name: unused
+        values: [{ name: one }]
+  catalog:
+    kind: document
+  couch:
+    kind: document
+    engine: CouchDB 3
+  shop-db:
+    kind: relational
+    engine: PostgreSQL 16
+tables:
+  orders:
+    store: shop-docs
+    title: Orders
+    description: One document for each order.
+    columns:
+      - { name: _id, type: objectId }
+      - { name: number, type: string, nullable: false, description: 'The number, such as "A-1".' }
+      - { name: status, type: status, nullable: false }
+      - { name: total, type: decimal, default: 0, checks: [{ expression: total >= 0 }] }
+      - { name: note, type: string, nullable: true, title: Note }
+      - name: customer
+        type: object
+        description: Who ordered.
+        fields:
+          - { name: name, type: string, nullable: false }
+          - { name: email, type: string }
+          - name: address
+            type: object
+            fields:
+              - { name: city, type: string }
+              - { name: geo, type: object, description: A GeoJSON point. }
+      - name: lines
+        type: array
+        description: What was ordered.
+        items:
+          type: object
+          description: A line.
+          fields:
+            - { name: sku, type: string, nullable: false }
+            - { name: quantity, type: int }
+      - { name: tags, type: array, items: { type: string, nullable: true } }
+      - { name: matrix, type: array, items: { type: array, items: { type: double } } }
+      - { name: legacy, type: varchar(20) }
+      - { name: code, type: string, unique: true }
+      - { name: created, type: date }
+      - { name: weight, type: double }
+      - { name: views, type: long }
+      - { name: count, type: int }
+      - { name: place, type: array, items: { type: double } }
+    primaryKey: { columns: [_id], type: hash }
+    uniqueKeys:
+      - { columns: [number, status], name: orders_number_status }
+    indexes:
+      - name: orders_status_created
+        columns: [status, { column: created, order: desc }]
+      - { columns: [customer.address.city, lines.sku], name: orders_city_sku }
+      - { columns: [{ column: customer.address.geo }], type: 2dsphere }
+      - { columns: [note], type: text, name: orders_note_text }
+      - { columns: [customer.email], type: hashed }
+      - { columns: [code], unique: true, type: btree }
+      - { columns: [code], type: gin }
+      - { columns: [{ expression: lower(code) }] }
+      - { columns: [place], type: 2d, name: orders_place }
+    checks:
+      - { expression: total > 0 }
+    records:
+      rows:
+        - _id: 65f000000000000000000001
+          number: A-1
+          status: pending
+          total: 9.5
+          code: C1
+          weight: 2
+          views: 7
+          count: 3
+          created: { expression: new Date() }
+        - number: A-2
+          status: paid
+          total: '12.25'
+          code: C2
+          created: 2026-10-05T10:00:00Z
+          note: "it's \"quoted\""
+  customers:
+    store: shop-docs
+    schema: crm
+    name: customers
+    columns:
+      - { name: email, type: string }
+    primaryKey: { columns: [email], name: customers_email }
+  events:
+    store: shop-docs
+    description: Any documents.
+  order-summary:
+    store: shop-docs
+    kind: view
+    columns: [{ name: total, type: decimal }]
+  bad-name:
+    store: shop-docs
+    name: $cmd
+    columns: [{ name: a, type: string }]
+  bad-db:
+    store: shop-docs
+    schema: my.db
+    columns: [{ name: a, type: string }]
+  samples:
+    store: shop-docs
+    columns: [{ name: value, type: string }]
+    records:
+      example: true
+      rows: [{ value: an example }]
+  values:
+    store: shop-docs
+    columns:
+      - { name: data, type: binData }
+      - { name: flag, type: bool }
+      - { name: nothing, type: 'null', nullable: true }
+      - { name: pattern, type: regex }
+      - { name: code, type: javascript }
+      - { name: at, type: timestamp }
+      - { name: low, type: minKey }
+      - { name: high, type: maxKey }
+  products:
+    store: catalog
+    columns: [{ name: name, type: string }]
+dataSnapshots:
+  shop-docs-captured:
+    store: shop-docs
+    origin: captured
+    capturedAt: 2026-10-05
+    tables:
+      - table: orders
+        columns:
+          - { name: _id, type: objectId }
+          - { name: number, type: string }
+      - name: audit
+        columns: [{ name: at, type: date }]
+  shop-db-captured:
+    store: shop-db
+    origin: captured

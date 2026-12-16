@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Lists",
+  "type": "array",
+  "items": {
+    "type": "integer",
+    "format": "int32"
+  },
+  "contains": {
+    "type": "integer",
+    "format": "int32",
+    "minimum": 10
+  },
+  "minContains": 1,
+  "maxContains": 3,
+  "unevaluatedItems": false
+}

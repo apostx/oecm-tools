@@ -1,0 +1,310 @@
+{
+  "protocol": "Store",
+  "namespace": "shop",
+  "doc": "Storefront API\n\nWhat shoppers use.",
+  "types": [
+    {
+      "type": "record",
+      "name": "Money",
+      "namespace": "oecm",
+      "doc": "An amount of money.",
+      "fields": [
+        {
+          "name": "amount",
+          "type": {"type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2}
+        },
+        {"name": "currency", "type": "string", "default": "EUR"}
+      ]
+    },
+    {
+      "type": "enum",
+      "name": "Status",
+      "namespace": "shop",
+      "doc": "Whether a product can be bought.",
+      "aliases": ["Availability"],
+      "symbols": ["IN_STOCK", "SOLD_OUT", "UNKNOWN"],
+      "default": "UNKNOWN",
+      "since": 2
+    },
+    {
+      "type": "enum",
+      "name": "ProductKind",
+      "namespace": "com.example.catalogue",
+      "symbols": ["physical", "digital"]
+    },
+    {
+      "type": "record",
+      "name": "ProductDimensions",
+      "namespace": "com.example.catalogue",
+      "fields": [
+        {"name": "width", "type": "double"},
+        {"name": "height", "type": "double"}
+      ]
+    },
+    {
+      "type": "record",
+      "name": "PaymentCard",
+      "namespace": "shop",
+      "doc": "A card payment.",
+      "fields": [
+        {"name": "number", "type": "string"},
+        {
+          "name": "expires",
+          "type": {"type": "int", "logicalType": "date"}
+        }
+      ]
+    },
+    {
+      "type": "record",
+      "name": "PaymentVoucher",
+      "namespace": "shop",
+      "doc": "Voucher\n\nThe code of a voucher.",
+      "fields": [
+        {"name": "value", "type": "string"}
+      ]
+    },
+    {
+      "type": "record",
+      "name": "PaymentVariant5",
+      "namespace": "shop",
+      "fields": [
+        {"name": "provider", "type": "string"}
+      ]
+    },
+    {
+      "type": "record",
+      "name": "Product",
+      "namespace": "com.example.catalogue",
+      "doc": "Product\n\nSomething the store sells.\n\nA product of the catalogue.\n\nPrices are in the currency of the store.",
+      "aliases": ["Item", "com.example.legacy.Product"],
+      "fields": [
+        {
+          "name": "id",
+          "type": {"type": "string", "logicalType": "uuid"}
+        },
+        {
+          "name": "name",
+          "type": {"type": "string", "avro.java.string": "String"},
+          "doc": "Name\n\nWhat the product is called.",
+          "order": "descending",
+          "aliases": ["title"],
+          "field-id": 2
+        },
+        {"name": "price", "type": "oecm.Money"},
+        {"name": "status", "type": "shop.Status", "default": "IN_STOCK"},
+        {"name": "kind", "type": "com.example.catalogue.ProductKind", "default": "digital"},
+        {
+          "name": "tags",
+          "type": {"type": "array", "items": "string"},
+          "default": ["new"]
+        },
+        {
+          "name": "attributes",
+          "type": [
+            "null",
+            {"type": "map", "values": "string"}
+          ],
+          "default": null
+        },
+        {
+          "name": "stock",
+          "type": [
+            "null",
+            {"type": "map", "values": "int"}
+          ],
+          "default": null
+        },
+        {
+          "name": "dimensions",
+          "type": ["null", "com.example.catalogue.ProductDimensions"],
+          "doc": "The size of the box.",
+          "default": null
+        },
+        {
+          "name": "payment",
+          "type": [
+            "null",
+            "shop.PaymentCard",
+            "string",
+            "shop.PaymentVoucher",
+            "oecm.Money",
+            "shop.PaymentVariant5",
+            "int",
+            "boolean"
+          ],
+          "default": null
+        },
+        {"name": "rating", "type": "float", "default": 4.5, "order": "ignore"},
+        {
+          "name": "legacy_code",
+          "type": ["null", "string"],
+          "default": null
+        }
+      ],
+      "owner": "catalogue",
+      "revision": 3
+    },
+    {
+      "type": "error",
+      "name": "GetProductNotFound",
+      "namespace": "shop",
+      "doc": "No product has the identifier.",
+      "fields": [
+        {"name": "title", "type": "string"},
+        {
+          "name": "detail",
+          "type": ["null", "string"],
+          "default": null
+        }
+      ]
+    },
+    {
+      "type": "error",
+      "name": "GetProductGone",
+      "namespace": "shop",
+      "doc": "Gone\n\nWhen the product was removed.",
+      "fields": [
+        {
+          "name": "value",
+          "type": {"type": "long", "logicalType": "timestamp-micros"}
+        }
+      ]
+    },
+    {
+      "type": "record",
+      "name": "SearchInputFilter",
+      "namespace": "shop",
+      "fields": [
+        {
+          "name": "text",
+          "type": ["null", "string"],
+          "default": null
+        },
+        {
+          "name": "maxPrice",
+          "type": ["null", "oecm.Money"],
+          "default": null
+        }
+      ]
+    },
+    {
+      "type": "record",
+      "name": "SearchResponse",
+      "namespace": "shop",
+      "doc": "The products found.",
+      "fields": [
+        {
+          "name": "products",
+          "type": {"type": "array", "items": "com.example.catalogue.Product"}
+        },
+        {"name": "total", "type": "long"}
+      ]
+    }
+  ],
+  "messages": {
+    "addProduct": {
+      "doc": "Adds a product.",
+      "request": [
+        {
+          "name": "name",
+          "type": {"type": "string", "avro.java.string": "String"},
+          "doc": "Name\n\nWhat the product is called.",
+          "aliases": ["title"],
+          "field-id": 2
+        },
+        {"name": "price", "type": "oecm.Money"},
+        {"name": "status", "type": "shop.Status", "default": "IN_STOCK"},
+        {"name": "kind", "type": "com.example.catalogue.ProductKind", "default": "digital"},
+        {
+          "name": "tags",
+          "type": {"type": "array", "items": "string"},
+          "default": ["new"]
+        },
+        {
+          "name": "attributes",
+          "type": [
+            "null",
+            {"type": "map", "values": "string"}
+          ],
+          "default": null
+        },
+        {
+          "name": "stock",
+          "type": [
+            "null",
+            {"type": "map", "values": "int"}
+          ],
+          "default": null
+        },
+        {
+          "name": "dimensions",
+          "type": ["null", "com.example.catalogue.ProductDimensions"],
+          "doc": "The size of the box.",
+          "default": null
+        },
+        {
+          "name": "payment",
+          "type": [
+            "null",
+            "shop.PaymentCard",
+            "string",
+            "shop.PaymentVoucher",
+            "oecm.Money",
+            "shop.PaymentVariant5",
+            "int",
+            "boolean"
+          ],
+          "default": null
+        },
+        {"name": "rating", "type": "float", "default": 4.5},
+        {
+          "name": "legacy_code",
+          "type": ["null", "string"],
+          "default": null
+        }
+      ],
+      "response": "null"
+    },
+    "countProducts": {
+      "request": [
+        {"name": "input", "type": "string", "doc": "The status to count.", "default": "all"}
+      ],
+      "response": "long"
+    },
+    "getProduct": {
+      "doc": "Get a product\n\nGets a product by its identifier.\n\nProducts that were removed are gone.",
+      "request": [
+        {
+          "name": "id",
+          "type": {"type": "string", "logicalType": "uuid"}
+        },
+        {
+          "name": "fields",
+          "type": {"type": "array", "items": "string"},
+          "default": [],
+          "aliases": ["select"],
+          "hint": "projection"
+        }
+      ],
+      "response": "com.example.catalogue.Product",
+      "errors": ["shop.GetProductNotFound", "shop.GetProductGone"],
+      "idempotent": true
+    },
+    "ping": {
+      "request": [],
+      "response": "null",
+      "one-way": true
+    },
+    "search": {
+      "request": [
+        {
+          "name": "filter",
+          "type": ["null", "shop.SearchInputFilter"],
+          "default": null
+        }
+      ],
+      "response": "shop.SearchResponse"
+    }
+  },
+  "version": 2
+}

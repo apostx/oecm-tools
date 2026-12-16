@@ -1,0 +1,262 @@
+asyncapi: 3.0.0
+info:
+  title: Admin events
+  version: "1"
+servers:
+  console-production:
+    host: mq.example.com
+    protocol: amqps
+    pathname: /admin
+channels:
+  admin.item-events:
+    address: admin.items
+    messages:
+      admin.ItemCreated:
+        $ref: "#/components/messages/admin.ItemCreated"
+  item-events:
+    address: shop.items.{region}
+    messages:
+      ItemCreated:
+        $ref: "#/components/messages/ItemCreated"
+      ItemGone:
+        $ref: "#/components/messages/ItemGone"
+      Odd_message:
+        $ref: "#/components/messages/Odd_message"
+    title: Item events
+    summary: Items.
+    description: Every change of an item.
+    parameters:
+      region:
+        enum:
+          - eu
+          - us
+        default: eu
+        description: Where the item is sold.
+        examples:
+          - eu
+        location: $message.payload#/region
+        x-param: 1
+    tags:
+      - name: shop
+    externalDocs:
+      url: https://example.com/events
+      description: Events
+    bindings:
+      kafka:
+        partitions: 3
+        replicas: 2
+    x-channel: items
+operations:
+  audit:
+    action: receive
+    channel:
+      $ref: "#/channels/admin.item-events"
+    security:
+      - $ref: "#/components/securitySchemes/admin.key"
+      - $ref: "#/components/securitySchemes/key"
+  watch:
+    action: receive
+    channel:
+      $ref: "#/channels/item-events"
+    messages:
+      - $ref: "#/channels/item-events/messages/ItemCreated"
+components:
+  schemas:
+    Event:
+      title: Event
+      oneOf:
+        - properties:
+            kind:
+              const: removed
+          required:
+            - kind
+          allOf:
+            - $ref: "#/components/schemas/ItemRef"
+        - type: object
+          properties:
+            kind:
+              const: noted
+            note:
+              type: string
+          required:
+            - kind
+    Item:
+      $comment: Items are sold in the shop.
+      title: Item
+      description: A thing for sale.
+      type: object
+      properties:
+        id:
+          readOnly: true
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 1
+        price:
+          description: What it costs.
+          deprecated: true
+          allOf:
+            - $ref: "#/components/schemas/Money"
+        kind:
+          $ref: "#/components/schemas/ItemKind"
+        size:
+          type: array
+          items:
+            - type: integer
+              format: int32
+            - type: integer
+              format: int32
+          additionalItems:
+            type: string
+        pair:
+          type: array
+          items:
+            - type: string
+            - type: boolean
+          additionalItems: false
+        tags:
+          type: array
+          items:
+            - type: string
+        previous:
+          anyOf:
+            - $ref: "#/components/schemas/Money"
+            - type: "null"
+      required:
+        - id
+        - name
+      minProperties: 1
+      dependencies:
+        kind:
+          - name
+        size:
+          required:
+            - pair
+          allOf:
+            - type: object
+              properties:
+                tags:
+                  type: array
+                  items:
+                    type: string
+              required:
+                - tags
+      externalDocs:
+        url: https://example.com/items
+        description: About items
+      x-entity: item
+    ItemKind:
+      title: ItemKind
+      type: string
+      oneOf:
+        - const: physical
+        - description: Downloaded.
+          const: digital
+    ItemRef:
+      title: ItemRef
+      type: object
+      contains:
+        type: string
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+      required:
+        - id
+    Money:
+      title: Money
+      description: An amount of money.
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      required:
+        - amount
+        - currency
+    Odd_name:
+      title: Odd name
+      type: string
+    admin.Money:
+      title: Money
+      type: object
+      properties:
+        cents:
+          type: integer
+          format: int64
+      required:
+        - cents
+  messages:
+    ItemCreated:
+      headers:
+        type: object
+        properties:
+          traceId:
+            type: string
+          sentAt:
+            type: string
+            format: date-time
+        required:
+          - traceId
+      payload:
+        $ref: "#/components/schemas/Item"
+      correlationId:
+        description: The trace.
+        location: $message.header#/traceId
+        x-trace: 1
+      contentType: application/json
+      name: ItemCreated
+      title: Item created
+      summary: An item was added.
+      description: Sent after the item is **saved**.
+      tags:
+        - name: shop
+        - name: Order events
+        - name: other
+      externalDocs:
+        url: https://example.com/created
+      bindings:
+        kafka:
+          bindingVersion: 0.5.0
+          schemaIdLocation: payload
+      examples:
+        - headers:
+            traceId: t-1
+          payload:
+            id: 0b8e1a8c-4a1e-4b7b-9d6f-2f0b6d7c9a10
+            name: Book
+          name: book
+          summary: A book.
+      x-message: created
+    ItemGone:
+      payload:
+        $ref: "#/components/schemas/Event"
+      name: ItemGone
+      bindings:
+        kafka:
+          key:
+            enum:
+              - fixed
+            type: string
+    Odd_message:
+      payload:
+        $ref: "#/components/schemas/Odd_name"
+      name: Odd message
+    admin.ItemCreated:
+      payload:
+        $ref: "#/components/schemas/admin.Money"
+      name: ItemCreated
+  securitySchemes:
+    admin.key:
+      type: apiKey
+      in: password
+    key:
+      type: httpApiKey
+      name: X-Api-Key
+      in: header

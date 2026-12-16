@@ -1,0 +1,951 @@
+{
+  "actors": {
+    "customer": {
+      "external": true,
+      "kind": "person",
+      "name": "Customer"
+    }
+  },
+  "channels": {
+    "orders/order-events": {
+      "address": "orders.events",
+      "messages": [
+        "orders/order-placed",
+        "orders/order-shipped"
+      ],
+      "owner": "orders/team",
+      "summary": "What happens to orders."
+    }
+  },
+  "components": {
+    "orders/order-validation": {
+      "kind": "module",
+      "name": "Order validation",
+      "parent": "orders/orders-api"
+    },
+    "orders/orders-api": {
+      "kind": "service",
+      "name": "Orders API",
+      "owner": "orders/team",
+      "source": {
+        "path": "services/api",
+        "repository": "orders/orders-repo"
+      },
+      "summary": "Takes and tracks orders.",
+      "system": "shop",
+      "technologies": [
+        "TypeScript",
+        "Node.js"
+      ]
+    },
+    "orders/orders-db": {
+      "kind": "database",
+      "name": "Orders database",
+      "owner": "orders/team",
+      "system": "shop",
+      "technologies": [
+        "PostgreSQL"
+      ]
+    }
+  },
+  "dataStores": {
+    "orders/orders-data": {
+      "engine": "PostgreSQL 16",
+      "enums": [
+        {
+          "name": "order_status",
+          "values": [
+            {
+              "description": "Placed, not paid yet.",
+              "name": "pending"
+            },
+            {
+              "name": "paid"
+            },
+            {
+              "name": "shipped"
+            }
+          ]
+        }
+      ],
+      "kind": "relational",
+      "name": "Orders data",
+      "owner": "orders/team",
+      "provider": "orders/orders-db",
+      "summary": "Orders and the items in them."
+    }
+  },
+  "deployments": {
+    "orders/orders-api-production": {
+      "component": "orders/orders-api",
+      "endpoints": [
+        {
+          "interface": "orders/orders-http",
+          "url": "https://api.example.com/orders"
+        },
+        {
+          "interface": "orders/orders-events",
+          "url": "kafka://kafka.example.com:9092"
+        }
+      ],
+      "environment": "production",
+      "healthChecks": [
+        {
+          "interval": 60,
+          "name": "Liveness",
+          "timeout": 1000,
+          "url": "https://api.example.com/orders/health"
+        }
+      ],
+      "instances": 3,
+      "resources": [
+        "prod-cluster"
+      ],
+      "version": "1.4.2"
+    },
+    "orders/orders-db-production": {
+      "component": "orders/orders-db",
+      "environment": "production",
+      "resources": [
+        "prod-database"
+      ],
+      "version": "16.4"
+    }
+  },
+  "description": "The platform of Example Corp.\n\nIt covers payments and ordering.\n",
+  "domains": {
+    "commerce": {
+      "name": "Commerce",
+      "owner": "platform",
+      "summary": "Selling to customers."
+    },
+    "orders/ordering": {
+      "lifecycle": "active",
+      "name": "Ordering",
+      "owner": "orders/team",
+      "parent": "commerce",
+      "summary": "Taking and tracking orders.",
+      "tags": [
+        "core",
+        "customer-facing"
+      ]
+    },
+    "payments": {
+      "links": [
+        {
+          "formats": {
+            "backstage": {
+              "icon": "docs"
+            }
+          },
+          "title": "Payments handbook",
+          "type": "documentation",
+          "url": "https://docs.example.com/payments"
+        }
+      ],
+      "name": "Payments",
+      "owner": "ada",
+      "parent": "commerce",
+      "properties": {
+        "cost-center": 4711,
+        "regulated": true
+      },
+      "summary": "Selling to customers."
+    }
+  },
+  "environments": {
+    "production": {
+      "kind": "production",
+      "name": "Production"
+    },
+    "staging": {
+      "kind": "staging",
+      "name": "Staging"
+    }
+  },
+  "flows": {
+    "orders/ordering-flow": {
+      "domain": "orders/ordering",
+      "name": "Place order",
+      "owner": "orders/team",
+      "phases": [
+        {
+          "id": "ordering",
+          "name": "Ordering",
+          "start": "submit"
+        },
+        {
+          "id": "payment",
+          "name": "Payment",
+          "start": "charge"
+        }
+      ],
+      "startedBy": [
+        "customer"
+      ],
+      "steps": [
+        {
+          "description": "The customer sends the order to the orders API.",
+          "id": "submit",
+          "interaction": "orders/customer-places-orders",
+          "kind": "interaction"
+        },
+        {
+          "description": "The orders API checks the order.",
+          "kind": "action",
+          "performer": "orders/order-validation"
+        },
+        {
+          "branches": [
+            {
+              "condition": "The order is valid",
+              "default": true
+            },
+            {
+              "condition": "The order is not valid",
+              "steps": [
+                {
+                  "description": "The orders API tells the customer what is wrong.",
+                  "interaction": "orders/customer-places-orders",
+                  "kind": "interaction",
+                  "leg": "response"
+                },
+                {
+                  "kind": "end",
+                  "outcome": "cancelled"
+                }
+              ]
+            }
+          ],
+          "kind": "choice"
+        },
+        {
+          "description": "The orders API stores the order.",
+          "interaction": "orders/orders-api-stores-orders",
+          "kind": "interaction"
+        },
+        {
+          "description": "The orders API asks the payment provider to charge the card.",
+          "id": "charge",
+          "interaction": "orders/orders-api-charges-payments",
+          "kind": "interaction",
+          "onFailure": {
+            "description": "The card cannot be charged.",
+            "steps": [
+              {
+                "description": "The orders API tells the customer that the payment failed.",
+                "interaction": "orders/customer-places-orders",
+                "kind": "interaction",
+                "leg": "response"
+              },
+              {
+                "kind": "end",
+                "outcome": "failure"
+              }
+            ]
+          },
+          "retry": {
+            "backoff": "exponential from 1 second",
+            "maxAttempts": 3
+          }
+        },
+        {
+          "branches": [
+            {
+              "name": "Answer",
+              "steps": [
+                {
+                  "description": "The orders API confirms the order to the customer.",
+                  "interaction": "orders/customer-places-orders",
+                  "kind": "interaction",
+                  "leg": "response"
+                }
+              ]
+            },
+            {
+              "name": "Announce",
+              "steps": [
+                {
+                  "asyncBoundary": true,
+                  "description": "The orders API publishes that the order was placed.",
+                  "kind": "action",
+                  "performer": "orders/orders-api"
+                }
+              ]
+            }
+          ],
+          "kind": "parallel"
+        },
+        {
+          "kind": "end",
+          "outcome": "success"
+        }
+      ],
+      "summary": "A customer orders and pays.",
+      "trigger": "A customer submits the basket in the shop."
+    }
+  },
+  "groups": {
+    "orders/team": {
+      "email": "orders@example.com",
+      "kind": "team",
+      "name": "Orders team",
+      "parent": "platform"
+    },
+    "platform": {
+      "kind": "department",
+      "name": "Platform group"
+    }
+  },
+  "interactions": {
+    "orders/customer-places-orders": {
+      "protocol": "https",
+      "source": "customer",
+      "style": "synchronous",
+      "summary": "Places and tracks orders",
+      "target": "orders/orders-http"
+    },
+    "orders/orders-api-charges-payments": {
+      "protocol": "https",
+      "source": "orders/orders-api",
+      "style": "synchronous",
+      "summary": "Charges payments",
+      "target": "payment-provider"
+    },
+    "orders/orders-api-stores-orders": {
+      "source": "orders/orders-api",
+      "style": "synchronous",
+      "summary": "Reads and writes orders",
+      "target": "orders/orders-db",
+      "technologies": [
+        "SQL"
+      ]
+    }
+  },
+  "interfaces": {
+    "orders/orders-events": {
+      "name": "Order events",
+      "owner": "orders/team",
+      "protocol": "kafka",
+      "provider": "orders/orders-api",
+      "version": "v1"
+    },
+    "orders/orders-http": {
+      "formats": {
+        "avro": {
+          "protocol": "Orders"
+        },
+        "backstage": {
+          "apiType": "openapi"
+        }
+      },
+      "name": "Orders HTTP API",
+      "owner": "orders/team",
+      "protocol": "https",
+      "provider": "orders/orders-api",
+      "security": [
+        [
+          {
+            "scheme": "orders/oauth",
+            "scopes": [
+              "orders.read"
+            ]
+          }
+        ]
+      ],
+      "version": "v1"
+    }
+  },
+  "logSources": {
+    "orders/orders-api-logs": {
+      "field": "service.name",
+      "format": "json",
+      "kind": "application",
+      "links": [
+        {
+          "title": "Log search",
+          "url": "https://logs.example.com/app/orders-api"
+        }
+      ],
+      "locations": [
+        {
+          "environments": [
+            "production"
+          ],
+          "name": "logs-app-production"
+        }
+      ],
+      "name": "Orders API logs",
+      "platform": "opensearch",
+      "storage": "data-stream",
+      "writers": [
+        {
+          "subject": "orders/orders-api-production",
+          "value": "orders-api"
+        }
+      ]
+    }
+  },
+  "messages": {
+    "orders/order-placed": {
+      "contentType": "application/json",
+      "key": {
+        "description": "The id of the order.",
+        "scalar": "uuid"
+      },
+      "payload": {
+        "type": "orders/order"
+      },
+      "summary": "An order was placed."
+    },
+    "orders/order-shipped": {
+      "contentType": "application/json",
+      "key": {
+        "description": "The id of the order.",
+        "scalar": "uuid"
+      },
+      "payload": {
+        "fields": [
+          {
+            "name": "orderId",
+            "required": true,
+            "scalar": "uuid"
+          },
+          {
+            "name": "shippedAt",
+            "required": true,
+            "scalar": "date-time"
+          }
+        ]
+      },
+      "summary": "An order was shipped."
+    }
+  },
+  "name": "Example platform",
+  "nestedModels": [
+    {
+      "name": "Orders service",
+      "namespace": "orders"
+    }
+  ],
+  "oecm": "1.0",
+  "operations": {
+    "orders/get-order": {
+      "bindings": {
+        "avro": {},
+        "graphql": {},
+        "http": {
+          "method": "get",
+          "path": "/orders/{id}",
+          "responses": [
+            {
+              "status": 200
+            },
+            {
+              "mediaTypes": [
+                "application/problem+json"
+              ],
+              "outcomes": [
+                "not-found"
+              ],
+              "status": 404
+            }
+          ]
+        }
+      },
+      "errors": [
+        {
+          "description": "No order has the id.",
+          "name": "not-found",
+          "type": "orders/problem"
+        }
+      ],
+      "input": {
+        "fields": [
+          {
+            "name": "id",
+            "required": true,
+            "scalar": "uuid"
+          }
+        ]
+      },
+      "interface": "orders/orders-http",
+      "output": {
+        "type": "orders/order"
+      },
+      "summary": "Gets an order.",
+      "tags": [
+        "orders"
+      ]
+    },
+    "orders/list-orders": {
+      "bindings": {
+        "avro": {},
+        "graphql": {},
+        "http": {
+          "method": "get",
+          "parameters": {
+            "limit": {
+              "in": "query"
+            },
+            "status": {
+              "in": "query"
+            }
+          },
+          "path": "/orders"
+        }
+      },
+      "input": {
+        "fields": [
+          {
+            "description": "Only orders with this status.",
+            "name": "status",
+            "type": "orders/order-status"
+          },
+          {
+            "default": 20,
+            "maximum": 100,
+            "minimum": 1,
+            "name": "limit",
+            "scalar": "int32"
+          }
+        ]
+      },
+      "interface": "orders/orders-http",
+      "output": {
+        "list": {
+          "type": "orders/order"
+        }
+      },
+      "summary": "Lists orders, the newest first.",
+      "tags": [
+        "orders"
+      ]
+    },
+    "orders/place-order": {
+      "bindings": {
+        "avro": {},
+        "graphql": {
+          "root": "mutation"
+        },
+        "http": {
+          "method": "post",
+          "path": "/orders",
+          "responses": [
+            {
+              "status": 201
+            },
+            {
+              "mediaTypes": [
+                "application/problem+json"
+              ],
+              "outcomes": [
+                "invalid"
+              ],
+              "status": 422
+            }
+          ]
+        }
+      },
+      "errors": [
+        {
+          "description": "The order cannot be placed as given.",
+          "name": "invalid",
+          "type": "orders/problem"
+        }
+      ],
+      "input": {
+        "fields": [
+          {
+            "list": {
+              "type": "orders/order-item"
+            },
+            "minItems": 1,
+            "name": "items",
+            "required": true
+          }
+        ]
+      },
+      "interface": "orders/orders-http",
+      "output": {
+        "type": "orders/order"
+      },
+      "security": [
+        [
+          {
+            "scheme": "orders/oauth",
+            "scopes": [
+              "orders.write"
+            ]
+          }
+        ]
+      ],
+      "summary": "Places an order.",
+      "tags": [
+        "orders"
+      ]
+    },
+    "orders/publish-order-events": {
+      "action": "send",
+      "channel": "orders/order-events",
+      "interface": "orders/orders-events",
+      "summary": "Publishes what happens to orders."
+    }
+  },
+  "people": {
+    "ada": {
+      "email": "ada@example.com",
+      "memberOf": [
+        "platform",
+        "orders/team"
+      ],
+      "name": "Ada Example"
+    }
+  },
+  "relationships": {
+    "orders/ordering-depends-on-payments": {
+      "source": "orders/ordering",
+      "target": "payments",
+      "type": "depends-on"
+    },
+    "orders/orders-api-reads-orders": {
+      "source": "orders/orders-api",
+      "target": "orders/orders-data",
+      "type": "reads"
+    },
+    "orders/orders-api-writes-orders": {
+      "source": "orders/orders-api",
+      "target": "orders/orders-data",
+      "type": "writes"
+    }
+  },
+  "repositories": {
+    "orders/orders-repo": {
+      "defaultBranch": "main",
+      "kind": "git",
+      "name": "orders",
+      "owner": "orders/team",
+      "url": "https://git.example.com/shop/orders"
+    }
+  },
+  "resources": {
+    "prod-cluster": {
+      "environment": "production",
+      "kind": "kubernetes-cluster",
+      "name": "Production cluster",
+      "owner": "platform",
+      "technologies": [
+        "Kubernetes"
+      ]
+    },
+    "prod-database": {
+      "environment": "production",
+      "kind": "database-server",
+      "name": "Production database server",
+      "owner": "platform",
+      "technologies": [
+        "PostgreSQL 16"
+      ]
+    },
+    "prod-gateway": {
+      "environment": "production",
+      "kind": "load-balancer",
+      "name": "API gateway",
+      "owner": "platform"
+    },
+    "staging-cluster": {
+      "environment": "staging",
+      "kind": "kubernetes-cluster",
+      "name": "Staging cluster",
+      "owner": "platform",
+      "technologies": [
+        "Kubernetes"
+      ]
+    }
+  },
+  "securitySchemes": {
+    "orders/oauth": {
+      "flows": {
+        "clientCredentials": {
+          "scopes": {
+            "orders.read": "Read orders",
+            "orders.write": "Place orders"
+          },
+          "tokenUrl": "https://auth.example.com/oauth/token"
+        }
+      },
+      "kind": "oauth2",
+      "name": "OAuth 2.0"
+    }
+  },
+  "styles": {
+    "databases": {
+      "background": "#438dd5",
+      "shape": "cylinder",
+      "tag": "database",
+      "target": "element"
+    }
+  },
+  "systems": {
+    "payment-provider": {
+      "external": true,
+      "name": "Payment provider",
+      "owner": "platform",
+      "summary": "Takes card payments for the shop."
+    },
+    "shop": {
+      "domain": "commerce",
+      "name": "Example shop",
+      "owner": "platform",
+      "summary": "Where customers buy from Example Corp."
+    }
+  },
+  "tables": {
+    "orders/order-items": {
+      "columns": [
+        {
+          "name": "order_id",
+          "type": "bigint"
+        },
+        {
+          "name": "line",
+          "type": "integer"
+        },
+        {
+          "name": "sku",
+          "nullable": false,
+          "type": "text"
+        },
+        {
+          "checks": [
+            {
+              "expression": "quantity > 0"
+            }
+          ],
+          "name": "quantity",
+          "nullable": false,
+          "type": "integer"
+        }
+      ],
+      "domain": "orders/ordering",
+      "name": "order_items",
+      "primaryKey": {
+        "columns": [
+          "order_id",
+          "line"
+        ]
+      },
+      "relations": [
+        {
+          "columns": [
+            "order_id"
+          ],
+          "name": "order_items_order_fk",
+          "onDelete": "cascade",
+          "table": "orders/orders"
+        }
+      ],
+      "store": "orders/orders-data"
+    },
+    "orders/orders": {
+      "columns": [
+        {
+          "autoIncrement": true,
+          "name": "id",
+          "type": "bigint"
+        },
+        {
+          "description": "The customer in the shop.",
+          "name": "customer_ref",
+          "nullable": false,
+          "type": "uuid"
+        },
+        {
+          "default": "pending",
+          "name": "status",
+          "nullable": false,
+          "type": "order_status"
+        },
+        {
+          "checks": [
+            {
+              "expression": "total >= 0"
+            }
+          ],
+          "name": "total",
+          "nullable": false,
+          "type": "numeric(12,2)"
+        },
+        {
+          "defaultExpression": "now()",
+          "name": "placed_at",
+          "nullable": false,
+          "type": "timestamptz"
+        }
+      ],
+      "description": "One row for each order.",
+      "domain": "orders/ordering",
+      "indexes": [
+        {
+          "columns": [
+            "customer_ref",
+            {
+              "column": "placed_at",
+              "order": "desc"
+            }
+          ],
+          "name": "orders_customer_idx"
+        }
+      ],
+      "name": "orders",
+      "primaryKey": {
+        "columns": [
+          "id"
+        ]
+      },
+      "store": "orders/orders-data"
+    }
+  },
+  "types": {
+    "orders/money": {
+      "fields": [
+        {
+          "name": "amount",
+          "precision": 12,
+          "required": true,
+          "scalar": "decimal",
+          "scale": 2
+        },
+        {
+          "examples": [
+            "EUR"
+          ],
+          "name": "currency",
+          "pattern": "^[A-Z]{3}$",
+          "required": true,
+          "scalar": "string"
+        }
+      ],
+      "summary": "An amount of money in a currency."
+    },
+    "orders/order": {
+      "domain": "orders/ordering",
+      "fields": [
+        {
+          "name": "id",
+          "readOnly": true,
+          "required": true,
+          "scalar": "uuid"
+        },
+        {
+          "name": "status",
+          "required": true,
+          "type": "orders/order-status"
+        },
+        {
+          "list": {
+            "type": "orders/order-item"
+          },
+          "minItems": 1,
+          "name": "items",
+          "required": true
+        },
+        {
+          "name": "total",
+          "readOnly": true,
+          "required": true,
+          "type": "orders/money"
+        },
+        {
+          "name": "placedAt",
+          "readOnly": true,
+          "required": true,
+          "scalar": "date-time"
+        }
+      ],
+      "owner": "orders/team",
+      "summary": "An order of a customer."
+    },
+    "orders/order-item": {
+      "fields": [
+        {
+          "name": "sku",
+          "pattern": "^[A-Z0-9-]+$",
+          "required": true,
+          "scalar": "string"
+        },
+        {
+          "minimum": 1,
+          "name": "quantity",
+          "required": true,
+          "scalar": "int32"
+        },
+        {
+          "name": "price",
+          "readOnly": true,
+          "required": true,
+          "type": "orders/money"
+        }
+      ],
+      "summary": "A product in an order, and how many of it."
+    },
+    "orders/order-status": {
+      "enum": [
+        {
+          "description": "Placed, not paid yet.",
+          "name": "placed"
+        },
+        {
+          "name": "paid"
+        },
+        {
+          "name": "shipped"
+        },
+        {
+          "name": "cancelled"
+        }
+      ],
+      "summary": "Where an order is."
+    },
+    "orders/problem": {
+      "fields": [
+        {
+          "format": "uri",
+          "name": "type",
+          "scalar": "string"
+        },
+        {
+          "name": "title",
+          "required": true,
+          "scalar": "string"
+        },
+        {
+          "name": "status",
+          "scalar": "int32"
+        },
+        {
+          "name": "detail",
+          "scalar": "string"
+        }
+      ],
+      "summary": "An error, as RFC 9457 describes it."
+    }
+  },
+  "views": {
+    "order-placing": {
+      "flow": "orders/ordering-flow",
+      "kind": "dynamic",
+      "name": "Placing an order"
+    },
+    "shop-inside": {
+      "description": "The parts of the shop and who uses them.",
+      "kind": "container",
+      "layout": {
+        "direction": "left-right"
+      },
+      "name": "Inside the shop",
+      "scope": "shop"
+    }
+  },
+  "x-example-review": "2026-01"
+}

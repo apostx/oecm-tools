@@ -1,0 +1,17 @@
+directive @tag on OBJECT | SCALAR | ENUM | INPUT_OBJECT | UNION | FIELD_DEFINITION
+
+type Query {
+  get(over: ID, money: Money, color: Color, code: String): [Pick!]!
+}
+
+enum Color {
+  red
+}
+
+scalar Money
+
+union Pick = PickA
+
+type PickA {
+  value: String!
+}

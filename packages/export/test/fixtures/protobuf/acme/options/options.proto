@@ -1,0 +1,48 @@
+syntax = "proto3";
+
+package acme.options.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option java_package = "com.example.options";
+
+// How a method is called over HTTP.
+message HttpRule {
+  optional string get = 1;
+  optional string post = 2;
+  optional string body = 3;
+}
+
+extend google.protobuf.FileOptions {
+  optional string owner = 50000;
+}
+
+extend google.protobuf.MessageOptions {
+  // The table that stores the message.
+  optional string table = 50001;
+}
+
+extend google.protobuf.FieldOptions {
+  optional bool sensitive = 50002 [retention = RETENTION_RUNTIME, targets = TARGET_TYPE_FIELD];
+  repeated string labels = 50003;
+}
+
+extend .google.protobuf.EnumValueOptions {
+  optional string label = 50004;
+}
+
+extend google.protobuf.MethodOptions {
+  optional HttpRule http = 50005;
+}
+
+extend google.protobuf.ServiceOptions {
+  optional string audience = 50006;
+}
+
+extend google.protobuf.OneofOptions {
+  optional string choice = 50007;
+}
+
+extend google.protobuf.EnumOptions {
+  optional bool closed = 50008;
+}

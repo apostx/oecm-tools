@@ -1,0 +1,919 @@
+# Every member of the entities of each area, for areas.test.ts: the format that holds an area
+# must keep each of these values. The values are made up, and each is written only once.
+oecm: '1.0'
+name: Lending library
+groups:
+  library-org:
+    name: Example Library
+    title: Example Library Ltd
+    language: en-GB
+    kind: organization
+    environments: [prod-env]
+    summary: The company that runs the library.
+    description: Runs the lending of books in three towns.
+    aliases: [The Library Company]
+    tags: [org-tag]
+    properties: { founded-year: 1998, charity: true, registry-code: LIB-77 }
+    links: [{ url: 'https://example.com/about', title: About the library, type: homepage }]
+    documentation:
+      - { document: lending-api-doc, pointer: /info/contact, label: Contact of the owner }
+      - { document: lending-api-doc, operationId: op-library-org }
+      - { document: lending-api-doc, method: put, path: /library-org }
+      - { document: loan-events-doc, channel: channel-library-org, message: message-library-org }
+  lending-team:
+    name: Lending team
+    kind: team
+    parent: library-org
+    email: lending@example.com
+    picture: 'https://example.com/lending-team.png'
+    exceptEnvironments: [test-env]
+people:
+  lea:
+    name: Lea Example
+    title: Lea Example-Smith
+    language: en-GB
+    email: lea@example.com
+    picture: 'https://example.com/lea.png'
+    memberOf: [lending-team]
+    environments: [prod-env]
+    summary: Leads the lending team.
+    description: Leads the lending team since 2021.
+    aliases: [L. Example]
+    tags: [person-tag]
+    properties: { desk-number: 412 }
+    links: [{ url: 'https://example.com/people/lea', title: Profile of Lea, type: profile }]
+    documentation:
+      - { document: lending-api-doc, operationId: getLoan }
+      - { document: lending-api-doc, method: put, path: /lea }
+      - { document: loan-events-doc, channel: channel-lea, message: message-lea }
+      - { document: lending-api-doc, pointer: /x-lea, label: Label of lea }
+  max: { name: Max Example, exceptEnvironments: [test-env] }
+domains:
+  lending:
+    name: Kölcsönzés
+    title: Lending
+    language: hu
+    kind: core-domain
+    owner: lending-team
+    lifecycle: active
+    environments: [prod-env]
+    summary: Lending books to readers.
+    description: Lending books to readers, from the reservation to the return.
+    aliases: [Circulation]
+    tags: [domain-tag]
+    properties: { priority-rank: 1 }
+    links: [{ url: 'https://wiki.example.com/lending', title: Lending wiki, type: wiki }]
+    documentation:
+      - { document: lending-api-doc, method: get, path: /loans }
+      - { document: lending-api-doc, operationId: op-lending }
+      - { document: loan-events-doc, channel: channel-lending, message: message-lending }
+      - { document: lending-api-doc, pointer: /x-lending, label: Label of lending }
+  fines: { name: Fines, parent: lending, exceptEnvironments: [test-env] }
+actors:
+  reader:
+    name: Reader
+    title: Library reader
+    language: en-GB
+    kind: person
+    external: true
+    environments: [prod-env]
+    summary: Someone who borrows books.
+    description: Someone with a library card who borrows books.
+    aliases: [Patron]
+    tags: [actor-tag]
+    properties: { card-required: true }
+    links: [{ url: 'https://example.com/readers', title: For readers, type: guide }]
+    documentation:
+      - { document: loan-events-doc, channel: loanEvents, message: loanOpened }
+      - { document: lending-api-doc, operationId: op-reader }
+      - { document: lending-api-doc, method: put, path: /reader }
+      - { document: lending-api-doc, pointer: /x-reader, label: Label of reader }
+  courier: { name: Courier, kind: organization, external: false, exceptEnvironments: [test-env] }
+systems:
+  library-system:
+    name: Library system
+    title: The library system
+    language: en-GB
+    kind: product
+    domain: lending
+    owner: lending-team
+    lifecycle: production
+    repositories: [library-repo]
+    external: false
+    environments: [prod-env]
+    summary: Everything that lends books.
+    description: The software that lends books and keeps the catalogue.
+    aliases: [LibSys]
+    tags: [system-tag]
+    properties: { cost-centre: CC-12 }
+    links: [{ url: 'https://example.com/libsys', title: LibSys home, type: homepage }]
+    documentation:
+      - { document: lending-api-doc, pointer: /info, label: About the system }
+      - { document: lending-api-doc, operationId: op-library-system }
+      - { document: lending-api-doc, method: put, path: /library-system }
+      - { document: loan-events-doc, channel: channel-library-system, message: message-library-system }
+  catalogue-system:
+    name: Catalogue system
+    parent: library-system
+    external: true
+    exceptEnvironments: [test-env]
+components:
+  loan-service:
+    name: Loan service
+    title: The loan service
+    language: en-GB
+    kind: service
+    system: library-system
+    domain: lending
+    owner: lending-team
+    lifecycle: production
+    technologies: [Kotlin, { name: Spring Boot, kind: framework, version: '3.4' }]
+    source: { repository: library-repo, path: services/loans, revision: a1b2c3d }
+    responsibilities: [Opens loans, Closes loans]
+    infrastructureNames: [loan-svc-workload]
+    codenames: [Bookworm]
+    repositories: [library-repo]
+    peripheral: false
+    environments: [prod-env]
+    summary: Opens and closes loans.
+    description: Opens loans when a reader takes a book, and closes them on return.
+    aliases: [Loans]
+    tags: [component-tag]
+    properties: { replicas-wanted: 3 }
+    links: [{ url: 'https://example.com/loans-runbook', title: Loan runbook, type: runbook }]
+    documentation:
+      - { document: lending-api-doc, operationId: openLoan }
+      - { document: lending-api-doc, method: put, path: /loan-service }
+      - { document: loan-events-doc, channel: channel-loan-service, message: message-loan-service }
+      - { document: lending-api-doc, pointer: /x-loan-service, label: Label of loan-service }
+  loan-rules:
+    name: Loan rules
+    kind: module
+    system: library-system
+    parent: loan-service
+    peripheral: true
+    exceptEnvironments: [test-env]
+  web-shop: { name: Reader portal, kind: website, system: library-system }
+interfaces:
+  loan-api:
+    name: Loan API
+    title: The loan HTTP API
+    language: en-GB
+    provider: loan-service
+    protocol: https
+    version: v3
+    owner: lending-team
+    lifecycle: active
+    environments: [prod-env]
+    summary: Reads and opens loans.
+    description: The HTTP API of loans, for the reader portal.
+    aliases: [Loans API]
+    tags: [interface-tag]
+    properties: { rate-limit: 100 }
+    links: [{ url: 'https://example.com/loan-api', title: Loan API guide, type: guide }]
+    documentation:
+      - { document: lending-api-doc, pointer: /paths, label: The paths }
+      - { document: lending-api-doc, operationId: op-loan-api }
+      - { document: lending-api-doc, method: put, path: /loan-api }
+      - { document: loan-events-doc, channel: channel-loan-api, message: message-loan-api }
+  loan-events: { name: Loan events, provider: loan-service, protocol: kafka, exceptEnvironments: [test-env] }
+interactions:
+  portal-calls-loans:
+    name: Calls loans
+    title: Portal calls the loan API
+    language: en-GB
+    source: web-shop
+    target: loan-api
+    style: synchronous
+    protocol: https
+    pattern: request-response
+    technologies: [HTTP/2, { name: OpenFeign, kind: library, version: '13' }]
+    dataFlow: both
+    environments: [prod-env]
+    summary: The portal reads loans.
+    description: The reader portal reads and opens loans.
+    aliases: [Portal to loans]
+    tags: [interaction-tag]
+    properties: { timeout-ms: 2500 }
+    links: [{ url: 'https://example.com/portal-loans', title: Portal and loans, type: design }]
+    documentation:
+      - { document: lending-api-doc, method: post, path: /loans }
+      - { document: lending-api-doc, operationId: op-portal-calls-loans }
+      - { document: loan-events-doc, channel: channel-portal-calls-loans, message: message-portal-calls-loans }
+      - { document: lending-api-doc, pointer: /x-portal-calls-loans, label: Label of portal-calls-loans }
+  loans-answer-portal:
+    source: loan-service
+    target: web-shop
+    style: asynchronous
+    pattern: callback
+    dataFlow: to-source
+    correlatesWith: portal-calls-loans
+    uses: [loan-opened]
+    exceptEnvironments: [test-env]
+  loans-store-loans:
+    source: loan-service
+    target: loan-rules
+    pattern: point-to-point
+    dataFlow: to-target
+    dataAccess:
+      - { table: loans, mode: read-write, columns: [loan_id, due_on], description: Keeps the loans }
+      - { table: books, mode: read }
+relationships:
+  portal-depends-on-loans:
+    type: depends-on
+    source: web-shop
+    target: loan-service
+    name: Needs loans
+    title: The portal needs the loan service
+    language: en-GB
+    environments: [prod-env]
+    summary: Without loans the portal is read-only.
+    description: Without the loan service the portal only shows the catalogue.
+    aliases: [Portal needs loans]
+    tags: [relationship-tag]
+    properties: { critical: true }
+    links: [{ url: 'https://example.com/deps', title: Dependencies, type: diagram }]
+    documentation:
+      - { document: lending-api-doc, pointer: /servers, label: The servers }
+      - { document: lending-api-doc, operationId: op-portal-depends-on-loans }
+      - { document: lending-api-doc, method: put, path: /portal-depends-on-loans }
+      - { document: loan-events-doc, channel: channel-portal-depends-on-loans, message: message-portal-depends-on-loans }
+  rules-read-books:
+    { type: reads, source: loan-rules, target: books, exceptEnvironments: [test-env] }
+environments:
+  prod-env:
+    name: Production
+    title: Production environment
+    language: en-GB
+    kind: production
+    summary: Where readers are served.
+    description: The environment that serves readers.
+    aliases: [prod]
+    tags: [environment-tag]
+    properties: { region-code: eu-central-1 }
+    links: [{ url: 'https://example.com/prod', title: Production dashboard, type: dashboard }]
+    documentation:
+      - { document: lending-api-doc, pointer: /servers/0, label: The production server }
+      - { document: lending-api-doc, operationId: op-prod-env }
+      - { document: lending-api-doc, method: put, path: /prod-env }
+      - { document: loan-events-doc, channel: channel-prod-env, message: message-prod-env }
+  test-env: { name: Test, kind: test, environments: [test-env] }
+  staging-env: { name: Staging, kind: staging, exceptEnvironments: [test-env] }
+resources:
+  library-cluster:
+    name: Library cluster
+    title: The Kubernetes cluster of the library
+    language: en-GB
+    kind: kubernetes-cluster
+    environment: prod-env
+    system: library-system
+    owner: lending-team
+    lifecycle: active
+    technologies: [Kubernetes, { name: Cilium, kind: platform, version: '1.16' }]
+    provider: aws
+    infrastructureNames: [eks-library-01]
+    instances: 2
+    environments: [prod-env]
+    summary: Runs the services.
+    description: The cluster that runs the services of the library.
+    aliases: [lib-cluster]
+    tags: [resource-tag]
+    properties: { node-count: 6 }
+    links: [{ url: 'https://example.com/cluster', title: Cluster console, type: console }]
+    documentation:
+      - { document: lending-api-doc, pointer: /x-cluster, label: The cluster }
+      - { document: lending-api-doc, operationId: op-library-cluster }
+      - { document: lending-api-doc, method: put, path: /library-cluster }
+      - { document: loan-events-doc, channel: channel-library-cluster, message: message-library-cluster }
+  library-node:
+    name: Library node
+    kind: vm
+    parent: library-cluster
+    environment: prod-env
+    exceptEnvironments: [test-env]
+deployments:
+  loans-in-production:
+    component: loan-service
+    environment: prod-env
+    resources: [library-cluster]
+    version: 3.4.1
+    instances: 3
+    name: Loans in production
+    title: The loan service in production
+    language: en-GB
+    owner: lending-team
+    lifecycle: active
+    endpoints:
+      - url: 'https://{region}.loans.example.com'
+        interface: loan-api
+        variables:
+          region: { default: eu, enum: [eu, us], description: The region of the readers }
+    healthChecks:
+      - { name: liveness, url: 'https://loans.example.com/health', interval: 30, timeout: 5 }
+    environments: [prod-env]
+    summary: Three loan services.
+    description: Three instances of the loan service on the cluster.
+    aliases: [loans-prod]
+    tags: [deployment-tag]
+    properties: { autoscale: false }
+    links: [{ url: 'https://example.com/deploys', title: Deploy history, type: history }]
+    documentation:
+      - { document: lending-api-doc, pointer: /servers/1, label: The loan server }
+      - { document: lending-api-doc, operationId: op-loans-in-production }
+      - { document: lending-api-doc, method: put, path: /loans-in-production }
+      - { document: loan-events-doc, channel: channel-loans-in-production, message: message-loans-in-production }
+  catalogue-in-production:
+    { system: catalogue-system, environment: prod-env, exceptEnvironments: [test-env] }
+logSources:
+  loan-logs:
+    name: Loan logs
+    title: The logs of loans
+    language: en-GB
+    kind: application
+    format: json
+    platform: elasticsearch
+    storage: data-stream
+    field: service.name
+    writers:
+      - { subject: loan-service, value: loan-service-writer }
+      - { subject: loans-in-production, value: loans-prod-writer }
+    locations:
+      - { name: logs-loans-prod, url: 'https://logs.example.com/loans', environments: [prod-env] }
+      - { name: logs-loans-other, exceptEnvironments: [prod-env] }
+    environments: [prod-env]
+    summary: What loans write.
+    description: What the loan service writes while it works.
+    aliases: [loan-log]
+    tags: [log-tag]
+    properties: { retention-days: 30 }
+    links: [{ url: 'https://example.com/logs', title: Log search, type: search }]
+    documentation:
+      - { document: lending-api-doc, pointer: /x-logs, label: The logs }
+      - { document: lending-api-doc, operationId: op-loan-logs }
+      - { document: lending-api-doc, method: put, path: /loan-logs }
+      - { document: loan-events-doc, channel: channel-loan-logs, message: message-loan-logs }
+  audit-logs:
+    name: Audit logs
+    writers: [{ subject: library-system }]
+    locations: [{ name: audit-stream }]
+    exceptEnvironments: [test-env]
+repositories:
+  library-repo:
+    name: library
+    title: The library repository
+    language: en-GB
+    url: 'https://git.example.com/library'
+    kind: monorepo
+    defaultBranch: trunk
+    owner: lending-team
+    lifecycle: active
+    environments: [prod-env]
+    summary: All the code of the library.
+    description: The repository with all the code of the library.
+    aliases: [lib-repo]
+    tags: [repository-tag]
+    properties: { stars-count: 12 }
+    links: [{ url: 'https://example.com/repo', title: Repository guide, type: guide }]
+    documentation:
+      - { document: lending-api-doc, pointer: /x-repo, label: The repository }
+      - { document: lending-api-doc, operationId: op-library-repo }
+      - { document: lending-api-doc, method: put, path: /library-repo }
+      - { document: loan-events-doc, channel: channel-library-repo, message: message-library-repo }
+  old-repo: { name: old-library, url: 'https://git.example.com/old', exceptEnvironments: [test-env] }
+documents:
+  lending-api-doc:
+    name: Lending API document
+    title: The OpenAPI document of lending
+    language: en-GB
+    format: openapi
+    formatVersion: 3.1.0
+    version: 3.0.7
+    mediaType: application/json
+    url: 'https://docs.example.com/lending.json'
+    source: { repository: library-repo, path: api/lending.json, revision: d4e5f6a }
+    owner: lending-team
+    lifecycle: active
+    environments: [prod-env]
+    summary: The contract of the loan API.
+    description: The OpenAPI document of the loan API.
+    aliases: [lending.json]
+    tags: [document-tag]
+    properties: { reviewed-by: architecture board }
+    links: [{ url: 'https://example.com/api-portal', title: API portal, type: portal }]
+    documentation:
+      - { document: loan-events-doc, pointer: /info, label: The events beside it }
+      - { document: lending-api-doc, operationId: op-lending-api-doc }
+      - { document: lending-api-doc, method: put, path: /lending-api-doc }
+      - { document: loan-events-doc, channel: channel-lending-api-doc, message: message-lending-api-doc }
+    content: '{"openapi":"3.1.0","info":{"title":"Lending","version":"3.0.7"},"paths":{}}'
+  loan-events-doc:
+    name: Loan events document
+    format: asyncapi
+    content: |
+      asyncapi: 3.0.0
+      info: { title: Loan events, version: 1.0.0 }
+    exceptEnvironments: [test-env]
+dataStores:
+  lending-db:
+    name: Lending database
+    title: The database of loans
+    language: en-GB
+    kind: relational
+    engine: postgresql
+    engineVersion: '16.4'
+    provider: loan-service
+    owner: lending-team
+    lifecycle: active
+    environments: [prod-env]
+    summary: Holds the loans.
+    description: The database that holds loans and books.
+    aliases: [lendingdb]
+    tags: [store-tag]
+    properties: { backup-hours: 6 }
+    links: [{ url: 'https://example.com/db', title: Database console, type: console }]
+    documentation:
+      - { document: lending-api-doc, pointer: /components/schemas, label: Schemas }
+      - { document: lending-api-doc, operationId: op-lending-db }
+      - { document: lending-api-doc, method: put, path: /lending-db }
+      - { document: loan-events-doc, channel: channel-lending-db, message: message-lending-db }
+    enums:
+      - name: loan_state
+        title: State of a loan
+        language: en-GB
+        schema: lending
+        description: Where a loan is.
+        environments: [prod-env]
+        values:
+          - name: open-loan
+            title: Open
+            language: en-GB
+            description: The book is out.
+            environments: [prod-env]
+          - { name: returned-loan, exceptEnvironments: [test-env] }
+      - { name: fine_kind, values: [{ name: late-fine }], exceptEnvironments: [test-env] }
+  archive-db:
+    name: Archive database
+    engine: mysql
+    exceptEnvironments: [test-env]
+tables:
+  loans:
+    store: lending-db
+    schema: lending
+    name: loans
+    title: Loans of books
+    language: en-GB
+    kind: table
+    domain: lending
+    owner: lending-team
+    lifecycle: active
+    environments: [prod-env]
+    summary: One row for each loan.
+    description: One row for each loan of a book.
+    aliases: [borrowings]
+    tags: [table-tag]
+    properties: { row-estimate: 50000 }
+    links: [{ url: 'https://example.com/loans-table', title: Loans table, type: catalog }]
+    documentation:
+      - { document: lending-api-doc, pointer: /components/schemas/Loan, label: Loan }
+      - { document: lending-api-doc, operationId: op-loans }
+      - { document: lending-api-doc, method: put, path: /loans }
+      - { document: loan-events-doc, channel: channel-loans, message: message-loans }
+    columns:
+      - name: loan_id
+        title: Loan number
+        language: en-GB
+        type: bigint
+        description: The number of the loan.
+        nullable: false
+        unique: true
+        autoIncrement: true
+        environments: [prod-env]
+        properties: { pii-flag: false }
+      - name: state
+        type: loan_state
+        default: open-loan
+        exceptEnvironments: [test-env]
+        checks:
+          - name: state_known
+            title: Known state
+            language: en-GB
+            expression: state is not null
+            environments: [prod-env]
+          - { expression: state <> 'lost', exceptEnvironments: [test-env] }
+      - { name: due_on, type: date, defaultExpression: current_date + 21 }
+      - name: book_id
+        type: bigint
+      - name: meta
+        type: jsonb
+        fields:
+          - { name: channel_name, type: text, description: Where the loan was opened. }
+        items:
+          type: text
+          description: A note of the loan.
+          nullable: true
+          properties: { max-length: 200 }
+          fields: [{ name: note_text, type: text }]
+          items: { type: varchar(20) }
+    primaryKey:
+      columns: [loan_id]
+      name: loans_pkey
+      title: Primary key of loans
+      language: en-GB
+      type: btree
+      description: The loan number.
+      environments: [prod-env]
+    uniqueKeys:
+      - name: loans_book_due_key
+        title: One loan of a book a day
+        language: en-GB
+        columns: [book_id, due_on]
+        description: A book is lent once a day.
+        environments: [prod-env]
+      - { columns: [state, due_on], exceptEnvironments: [test-env] }
+    indexes:
+      - name: loans_due_idx
+        title: Loans by due day
+        language: en-GB
+        columns: [{ column: due_on, order: desc }, state]
+        unique: false
+        type: brin
+        description: For the list of late loans.
+        environments: [prod-env]
+      - { columns: [{ expression: lower(state::text) }], unique: true, exceptEnvironments: [test-env] }
+    checks:
+      - name: due_after_open
+        title: Due in the future
+        language: en-GB
+        expression: due_on > date '2000-01-01'
+        environments: [prod-env]
+      - { expression: loan_id > 0, exceptEnvironments: [test-env] }
+    relations:
+      - name: loans_book_fk
+        title: Book of the loan
+        language: en-GB
+        description: The book that is lent.
+        columns: [book_id]
+        table: books
+        targetColumns: [book_id]
+        cardinality: many-to-one
+        optional: target
+        enforced: true
+        onDelete: restrict
+        onUpdate: cascade
+        environments: [prod-env]
+        properties: { verified-by: dba }
+      - { columns: [loan_id], table: archived-loans, targetColumns: [loan_id], exceptEnvironments: [test-env] }
+    records:
+      example: true
+      rows:
+        - { loan_id: 7001, state: open-loan, due_on: { expression: current_date } }
+  books:
+    store: lending-db
+    name: books
+    exceptEnvironments: [test-env]
+    columns: [{ name: book_id, type: bigint }, { name: book_title, type: text }]
+    primaryKey: { columns: [book_id], exceptEnvironments: [test-env] }
+  loan-summary:
+    store: lending-db
+    name: loan_summary
+    kind: view
+    columns: [{ name: open_count, type: int }, { name: due_day, type: date }]
+    lineage:
+      - name: nightly_summary
+        title: Nightly summary
+        language: en-GB
+        description: Counted each night from the loans.
+        environments: [prod-env]
+        properties: { schedule-cron: '0 2 * * *' }
+        from:
+          - { table: loans, sourceColumns: [due_on], columns: [due_day] }
+          - { table: books }
+      - { from: [{ table: loans }], exceptEnvironments: [test-env] }
+  reservations:
+    store: lending-db
+    name: reservations
+    description: Planned, without known columns.
+  archived-loans:
+    store: archive-db
+    name: archived_loans
+    columns: [{ name: loan_id, type: bigint }]
+dataSnapshots:
+  lending-db-production:
+    store: lending-db
+    origin: captured
+    environment: prod-env
+    capturedAt: '2026-11-02T04:00:00Z'
+    revision: snap-0042
+    name: Production schema
+    title: The schema in production
+    language: en-GB
+    environments: [prod-env]
+    summary: As read from production.
+    description: The tables as read from the production database.
+    aliases: [prod-schema]
+    tags: [snapshot-tag]
+    properties: { reader-tool: pg-scan }
+    links: [{ url: 'https://example.com/snapshots', title: Snapshots, type: archive }]
+    documentation:
+      - { document: lending-api-doc, pointer: /x-snapshot, label: The snapshot }
+      - { document: lending-api-doc, operationId: op-lending-db-production }
+      - { document: lending-api-doc, method: put, path: /lending-db-production }
+      - { document: loan-events-doc, channel: channel-lending-db-production, message: message-lending-db-production }
+    enums:
+      - name: snap_state
+        title: State in production
+        language: en-GB
+        schema: lending
+        description: The states in production.
+        environments: [prod-env]
+        values:
+          - name: snap-open
+            title: Open in production
+            language: en-GB
+            description: Out in production.
+            environments: [prod-env]
+          - { name: snap-closed, exceptEnvironments: [test-env] }
+      - { name: snap_kind, values: [{ name: snap-kind-a }], exceptEnvironments: [test-env] }
+    tables:
+      - table: loans
+        name: loans_live
+        schema: lending_live
+        kind: table
+        columns:
+          - name: live_id
+            title: Live number
+            language: en-GB
+            type: integer
+            description: The live loan number.
+            nullable: false
+            unique: true
+            autoIncrement: true
+            environments: [prod-env]
+            properties: { live-flag: true }
+          - name: live_state
+            type: snap_state
+            default: snap-open
+            exceptEnvironments: [test-env]
+            checks:
+              - name: live_state_known
+                title: Known live state
+                language: en-GB
+                expression: live_state is not null
+                environments: [prod-env]
+              - { expression: live_state <> 'gone', exceptEnvironments: [test-env] }
+          - { name: live_due, type: date, defaultExpression: current_date + 14 }
+          - name: live_book
+            type: integer
+          - name: live_meta
+            type: jsonb
+            fields: [{ name: live_channel, type: text, description: The live channel. }]
+            items:
+              type: text
+              description: A live note.
+              nullable: true
+              properties: { live-max: 100 }
+              fields: [{ name: live_note, type: text }]
+              items: { type: varchar(10) }
+        primaryKey:
+          columns: [live_id]
+          name: loans_live_pkey
+          title: Live primary key
+          language: en-GB
+          type: btree
+          description: The live loan number.
+          environments: [prod-env]
+        uniqueKeys:
+          - name: loans_live_key
+            title: Live unique key
+            language: en-GB
+            columns: [live_book, live_due]
+            description: A live book once a day.
+            environments: [prod-env]
+          - { columns: [live_state, live_due], exceptEnvironments: [test-env] }
+        indexes:
+          - name: loans_live_due_idx
+            title: Live loans by day
+            language: en-GB
+            columns: [{ column: live_due, order: asc }, live_state]
+            unique: false
+            type: hash
+            description: For the live list.
+            environments: [prod-env]
+          - { columns: [{ expression: upper(live_state::text) }], unique: true, exceptEnvironments: [test-env] }
+        checks:
+          - name: live_positive
+            title: Positive live number
+            language: en-GB
+            expression: live_id > 0
+            environments: [prod-env]
+          - { expression: live_due > date '2001-01-01', exceptEnvironments: [test-env] }
+        relations:
+          - name: loans_live_book_fk
+            title: Live book
+            language: en-GB
+            description: The live book that is lent.
+            columns: [live_book]
+            table: books
+            targetColumns: [book_id]
+            cardinality: one-to-one
+            optional: both
+            enforced: false
+            onDelete: set-null
+            onUpdate: no-action
+            environments: [prod-env]
+            properties: { live-checked: yes-checked }
+          - { columns: [live_id], table: loans, exceptEnvironments: [test-env] }
+      - table: books
+        primaryKey: { columns: [book_id], exceptEnvironments: [test-env] }
+      - name: shadow_copy
+        kind: table
+        columns: [{ name: shadow_id, type: int }]
+  lending-db-expected:
+    store: lending-db
+    origin: expected
+    exceptEnvironments: [test-env]
+    tables: [{ table: books, columns: [{ name: book_id, type: bigint }] }]
+flows:
+  borrowing:
+    name: Borrow a book
+    title: Borrowing
+    language: en-GB
+    domain: lending
+    owner: lending-team
+    lifecycle: active
+    trigger: A reader asks for a book.
+    startedBy: [reader]
+    environments: [prod-env]
+    summary: A reader borrows a book.
+    description: A reader borrows a book, from the request to the hand-over.
+    aliases: [Lending flow]
+    tags: [flow-tag]
+    properties: { steps-expected: 6 }
+    links: [{ url: 'https://example.com/borrowing', title: Borrowing guide, type: guide }]
+    documentation:
+      - { document: lending-api-doc, method: post, path: /borrowings }
+      - { document: lending-api-doc, operationId: op-borrowing }
+      - { document: loan-events-doc, channel: channel-borrowing, message: message-borrowing }
+      - { document: lending-api-doc, pointer: /x-borrowing, label: Label of borrowing }
+    phases:
+      - { id: ask, name: Asking, start: request }
+      - { id: hand-over, name: Handing over, title: Hand-over, description: Until the book is out., start: lend }
+    steps:
+      - kind: interaction
+        id: request
+        interaction: portal-calls-loans
+        description: The portal asks for a loan.
+        retry: { maxAttempts: 4, backoff: doubling from 2 seconds, description: Retried on errors }
+        environments: [prod-env]
+        properties: { audited: true }
+        onFailure:
+          description: The loan service is down.
+          steps: [{ kind: action, performer: web-shop, description: The portal shows a waiting list. }]
+      - kind: choice
+        inclusive: true
+        description: Is the book on the shelf?
+        exceptEnvironments: [test-env]
+        branches:
+          - condition: The book is there
+            steps: [{ kind: action, id: lend, performer: reader, description: The reader takes the book. }]
+          - { condition: Otherwise, default: true }
+      - kind: wait
+        message: loan-opened
+        timeout: 3 days
+        onTimeout:
+          description: Nobody came for the book.
+          steps: [{ kind: end, outcome: cancelled, description: The loan is called off. }]
+      - kind: parallel
+        branches:
+          - name: Answer
+            steps: [{ kind: interaction, interaction: loans-answer-portal, leg: response, asyncBoundary: true }]
+          - steps: [{ kind: subflow, flow: fining }]
+      - { kind: interaction, interaction: portal-calls-loans, leg: response, asyncBoundary: true }
+      - { kind: action, performer: reader, description: The reader leaves with the book. }
+      - { kind: subflow, flow: fining, description: Fines that are due. }
+      - { kind: end, outcome: success }
+  fining:
+    name: Fining
+    exceptEnvironments: [test-env]
+    steps: [{ kind: end, outcome: failure, description: A fine is due. }]
+messages:
+  loan-opened: { name: LoanOpened }
+sources:
+  catalogue-wiki:
+    kind: document
+    name: Catalogue wiki
+    title: The wiki of the catalogue
+    language: en-GB
+    url: 'https://wiki.example.com/catalogue'
+    author: lending-team
+    capturedAt: '2026-10-01T08:00:00Z'
+    document: lending-api-doc
+    version: wiki-v9
+    environments: [prod-env]
+    summary: Where the catalogue is described.
+    description: The wiki page that describes the catalogue.
+    aliases: [Cat wiki]
+    tags: [source-tag]
+    properties: { space-key: CAT }
+    links: [{ url: 'https://wiki.example.com/history', title: Wiki history, type: changelog }]
+    documentation:
+      - { document: lending-api-doc, pointer: /x-wiki, label: The wiki }
+      - { document: lending-api-doc, operationId: op-catalogue-wiki }
+      - { document: lending-api-doc, method: put, path: /catalogue-wiki }
+      - { document: loan-events-doc, channel: channel-catalogue-wiki, message: message-catalogue-wiki }
+  code-scan:
+    kind: repository
+    repository: library-repo
+    path: db/schema.sql
+    revision: e7f8a9b
+    derivedFrom: catalogue-wiki
+    exceptEnvironments: [test-env]
+glossaries:
+  lending-terms:
+    name: Lending terms
+    title: The terms of lending
+    language: en-GB
+    domain: lending
+    owner: lending-team
+    lifecycle: active
+    reviewers: [lea]
+    exclusive: true
+    environments: [prod-env]
+    summary: The words of lending.
+    description: The words that the lending team uses.
+    aliases: [Lending glossary]
+    tags: [glossary-tag]
+    properties: { term-count: 4 }
+    links: [{ url: 'https://example.com/glossary', title: Glossary page, type: glossary }]
+    documentation:
+      - { document: lending-api-doc, pointer: /x-glossary, label: The glossary }
+      - { document: lending-api-doc, operationId: op-lending-terms }
+      - { document: lending-api-doc, method: put, path: /lending-terms }
+      - { document: loan-events-doc, channel: channel-lending-terms, message: message-lending-terms }
+  other-terms: { name: Other terms, exceptEnvironments: [test-env] }
+topics:
+  borrowing-topic:
+    name: Borrowing topic
+    title: About borrowing
+    language: en-GB
+    glossary: lending-terms
+    environments: [prod-env]
+    summary: Words about borrowing.
+    description: The words about borrowing books.
+    aliases: [Borrow words]
+    tags: [topic-tag]
+    properties: { colour-code: green }
+    links: [{ url: 'https://example.com/topics', title: Topics page, type: index }]
+    documentation:
+      - { document: lending-api-doc, pointer: /x-topic, label: The topic }
+      - { document: lending-api-doc, operationId: op-borrowing-topic }
+      - { document: lending-api-doc, method: put, path: /borrowing-topic }
+      - { document: loan-events-doc, channel: channel-borrowing-topic, message: message-borrowing-topic }
+  fines-topic:
+    { name: Fines topic, glossary: lending-terms, parent: borrowing-topic, exceptEnvironments: [test-env] }
+terms:
+  loan-term:
+    name: Kölcsön
+    title: Loan
+    language: hu
+    glossary: lending-terms
+    definition: A book that a reader has taken and has to bring back.
+    abbreviation: LN
+    notation: L-01
+    hiddenLabels: [lone]
+    history: Called borrowing until 2020.
+    editorialNote: Check with the lawyers.
+    usage: Not a sale.
+    examples: [The reader has three loans.]
+    topics: [borrowing-topic]
+    scope: company
+    level: basic
+    status: approved
+    reviewers: [lea]
+    owner: lending-team
+    lifecycle: active
+    broader: [lending-term]
+    related: [fine-term]
+    parts: [due-date-term]
+    validValues: [open-loan-term]
+    antonyms: [gift-term]
+    matches:
+      - { uri: 'https://ontology.example.com/Loan', kind: exact, vocabulary: Example ontology }
+    about: [loans]
+    environments: [prod-env]
+    summary: A book that is out.
+    description: A book that is out with a reader.
+    aliases: [Borrowing]
+    tags: [term-tag]
+    properties: { legal-weight: 2 }
+    links: [{ url: 'https://example.com/terms/loan', title: Loan term, type: definition }]
+    documentation:
+      - { document: lending-api-doc, pointer: /x-term, label: The term }
+      - { document: lending-api-doc, operationId: op-loan-term }
+      - { document: lending-api-doc, method: put, path: /loan-term }
+      - { document: loan-events-doc, channel: channel-loan-term, message: message-loan-term }
+  lending-term: { name: Lending, glossary: lending-terms, exceptEnvironments: [test-env] }
+  fine-term: { name: Fine, glossary: lending-terms }
+  due-date-term: { name: Due date, glossary: lending-terms }
+  open-loan-term: { name: Open loan, glossary: lending-terms }
+  gift-term: { name: Gift, glossary: lending-terms, status: deprecated, replacedBy: [loan-term] }

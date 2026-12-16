@@ -1,0 +1,111 @@
+# Every construct that the PROV-O exporter writes: the sources of a model, the citations, the
+# alternatives, reliabilities, coverage and former identifiers of its entities, and what the
+# models say about how they were made.
+oecm: '1.0'
+id: shop-model
+name: Bolt
+title: Shop
+language: hu
+description: What the shop is made of, and where that is known from.
+revision: 4f1c2e9
+generatedAt: '2026-06-01T03:00:00Z'
+generator: { name: example-scanner, version: 2.1.0 }
+reliabilityRules:
+  basis: { observed: 0.95, unknown: 0.4 }
+  halfLifeDays: 365
+  contradiction: 0.6
+formats:
+  prov: { base: 'https://models.example.com/shop/' }
+groups:
+  data-team: { name: Data team, kind: team }
+people:
+  ana: { name: Ana Example }
+repositories:
+  shop-repo: { name: shop, url: 'https://git.example.com/shop' }
+documents:
+  design: { name: Design notes, url: 'https://docs.example.com/design.md' }
+sources:
+  wiki:
+    kind: document
+    name: Adatmodell
+    title: Data model
+    summary: The wiki page of the data model.
+    description: |-
+      Written by the data team.
+      Kept "up to date" by hand.
+    url: 'https://wiki.example.com/shop/data-model'
+    author: data-team
+    capturedAt: '2026-03-01T09:00:00Z'
+    aliases: [Wiki]
+    tags: [wiki, manual]
+    links:
+      - { url: 'https://wiki.example.com/shop/history', title: History, type: changelog }
+    properties: { space: SHOP }
+    x-reviewed: true
+  code:
+    kind: repository
+    repository: shop-repo
+    path: db/schema.sql
+    revision: 9b2e1f0
+    version: 3.4.0
+    capturedAt: '2026-05-04'
+  interview:
+    kind: person
+    author: ana
+    capturedAt: '2026-04-02T10:00Z'
+  copy:
+    kind: document
+    derivedFrom: wiki
+    document: design
+    formats:
+      prov: { iri: 'https://docs.example.com/design.md#data' }
+systems:
+  shop:
+    name: Shop
+    owner: data-team
+    citations:
+      - { source: code, basis: declared }
+      - source: interview
+        basis: asserted
+        about: [/name, /owner]
+        capturedAt: '2026-04-03T11:00:00Z'
+        note: Asked at the kick-off.
+        x-confidence: high
+      - { basis: inferred, about: [/name] }
+    alternatives:
+      - member: /name
+        value: Store
+        rank: deprecated
+        note: The name before 2025.
+        citations: [{ source: copy }]
+      - { member: /description, reliability: 0.3 }
+      - member: /properties
+        value: { tier: 1 }
+        citations: [{ source: wiki, basis: documented, capturedAt: '2026-02-01' }]
+        x-checked: false
+    reliability: 0.8
+    coverage: { level: partial, note: 'Known from its callers.', x-tool: scanner }
+    formerIds: [store]
+dataStores:
+  shop-db: { name: shop, kind: relational, coverage: { level: covered } }
+tables:
+  orders:
+    store: shop-db
+    columns:
+      - { name: total, type: 'numeric(10,2)' }
+    citations: [{ source: code, about: [/columns/0/type] }]
+    alternatives:
+      - member: /columns/0/type
+        value: 7
+        citations: [{ source: wiki, basis: documented }]
+models:
+  - namespace: billing
+    id: billing-model
+    name: Billing
+    revision: '12'
+    generatedAt: '2026-05-30'
+    generator: { name: example-scanner }
+    sources:
+      ledger: { kind: document, url: 'https://docs.example.com/ledger' }
+  - namespace: crm
+    revision: r7

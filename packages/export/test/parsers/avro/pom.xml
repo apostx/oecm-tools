@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The Apache Avro Java library, for the optional check of the Avro export.
+     CONTRIBUTING.md says how to run it. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>oecm.test</groupId>
+  <artifactId>avro-check</artifactId>
+  <version>0</version>
+  <dependencies>
+    <dependency>
+      <groupId>org.apache.avro</groupId>
+      <artifactId>avro</artifactId>
+      <version>1.12.2</version>
+    </dependency>
+  </dependencies>
+</project>

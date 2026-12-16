@@ -1,0 +1,43 @@
+{
+  "protocol": "Ledger",
+  "doc": "Ledger API\n\nBooks entries.",
+  "types": [
+    {
+      "type": "record",
+      "name": "Money",
+      "namespace": "oecm",
+      "doc": "An amount of money.",
+      "fields": [
+        {
+          "name": "amount",
+          "type": {"type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2}
+        },
+        {"name": "currency", "type": "string", "default": "EUR"}
+      ]
+    },
+    {
+      "type": "fixed",
+      "name": "Checksum",
+      "doc": "Four bytes that check a payload.",
+      "aliases": ["Crc32"],
+      "size": 4,
+      "algorithm": "crc32"
+    }
+  ],
+  "messages": {
+    "postEntry": {
+      "doc": "Posts an entry.",
+      "request": [
+        {"name": "amount", "type": "oecm.Money"},
+        {"name": "check", "type": "Checksum"},
+        {
+          "name": "memo",
+          "type": ["null", "string"],
+          "default": null
+        }
+      ],
+      "response": "long"
+    }
+  },
+  "transport": "http"
+}

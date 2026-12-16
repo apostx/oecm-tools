@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Node",
+  "description": "A tree of values.",
+  "type": "object",
+  "properties": {
+    "value": {},
+    "children": {
+      "type": "array",
+      "items": {
+        "$ref": "#"
+      },
+      "minItems": 0,
+      "maxItems": 8,
+      "uniqueItems": true
+    }
+  },
+  "required": [
+    "value"
+  ]
+}

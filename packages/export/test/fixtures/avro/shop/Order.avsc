@@ -1,0 +1,241 @@
+{
+  "type": "record",
+  "name": "Order",
+  "namespace": "shop",
+  "doc": "An order.",
+  "fields": [
+    {
+      "name": "id",
+      "type": {"type": "string", "logicalType": "uuid"}
+    },
+    {
+      "name": "created",
+      "type": {"type": "long", "logicalType": "timestamp-micros"}
+    },
+    {
+      "name": "lines",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "Line",
+          "namespace": "shop",
+          "fields": [
+            {
+              "name": "product",
+              "type": {
+                "type": "record",
+                "name": "Product",
+                "namespace": "com.example.catalogue",
+                "doc": "Product\n\nSomething the store sells.\n\nA product of the catalogue.\n\nPrices are in the currency of the store.",
+                "aliases": ["Item", "com.example.legacy.Product"],
+                "fields": [
+                  {
+                    "name": "id",
+                    "type": {"type": "string", "logicalType": "uuid"}
+                  },
+                  {
+                    "name": "name",
+                    "type": {"type": "string", "avro.java.string": "String"},
+                    "doc": "Name\n\nWhat the product is called.",
+                    "order": "descending",
+                    "aliases": ["title"],
+                    "field-id": 2
+                  },
+                  {
+                    "name": "price",
+                    "type": {
+                      "type": "record",
+                      "name": "Money",
+                      "namespace": "oecm",
+                      "doc": "An amount of money.",
+                      "fields": [
+                        {
+                          "name": "amount",
+                          "type": {
+                            "type": "bytes",
+                            "logicalType": "decimal",
+                            "precision": 12,
+                            "scale": 2
+                          }
+                        },
+                        {"name": "currency", "type": "string", "default": "EUR"}
+                      ]
+                    }
+                  },
+                  {
+                    "name": "status",
+                    "type": {
+                      "type": "enum",
+                      "name": "Status",
+                      "namespace": "shop",
+                      "doc": "Whether a product can be bought.",
+                      "aliases": ["Availability"],
+                      "symbols": ["IN_STOCK", "SOLD_OUT", "UNKNOWN"],
+                      "default": "UNKNOWN",
+                      "since": 2
+                    },
+                    "default": "IN_STOCK"
+                  },
+                  {
+                    "name": "kind",
+                    "type": {
+                      "type": "enum",
+                      "name": "ProductKind",
+                      "namespace": "com.example.catalogue",
+                      "symbols": ["physical", "digital"]
+                    },
+                    "default": "digital"
+                  },
+                  {
+                    "name": "tags",
+                    "type": {"type": "array", "items": "string"},
+                    "default": ["new"]
+                  },
+                  {
+                    "name": "attributes",
+                    "type": [
+                      "null",
+                      {"type": "map", "values": "string"}
+                    ],
+                    "default": null
+                  },
+                  {
+                    "name": "stock",
+                    "type": [
+                      "null",
+                      {"type": "map", "values": "int"}
+                    ],
+                    "default": null
+                  },
+                  {
+                    "name": "dimensions",
+                    "type": [
+                      "null",
+                      {
+                        "type": "record",
+                        "name": "ProductDimensions",
+                        "namespace": "com.example.catalogue",
+                        "fields": [
+                          {"name": "width", "type": "double"},
+                          {"name": "height", "type": "double"}
+                        ]
+                      }
+                    ],
+                    "doc": "The size of the box.",
+                    "default": null
+                  },
+                  {
+                    "name": "payment",
+                    "type": [
+                      "null",
+                      {
+                        "type": "record",
+                        "name": "PaymentCard",
+                        "namespace": "shop",
+                        "doc": "A card payment.",
+                        "fields": [
+                          {"name": "number", "type": "string"},
+                          {
+                            "name": "expires",
+                            "type": {"type": "int", "logicalType": "date"}
+                          }
+                        ]
+                      },
+                      "string",
+                      {
+                        "type": "record",
+                        "name": "PaymentVoucher",
+                        "namespace": "shop",
+                        "doc": "Voucher\n\nThe code of a voucher.",
+                        "fields": [
+                          {"name": "value", "type": "string"}
+                        ]
+                      },
+                      "oecm.Money",
+                      {
+                        "type": "record",
+                        "name": "PaymentVariant5",
+                        "namespace": "shop",
+                        "fields": [
+                          {"name": "provider", "type": "string"}
+                        ]
+                      },
+                      "int",
+                      "boolean"
+                    ],
+                    "default": null
+                  },
+                  {"name": "rating", "type": "float", "default": 4.5, "order": "ignore"},
+                  {
+                    "name": "legacy_code",
+                    "type": ["null", "string"],
+                    "default": null
+                  }
+                ],
+                "owner": "catalogue",
+                "revision": 3
+              }
+            },
+            {"name": "quantity", "type": "int", "default": 1}
+          ]
+        }
+      }
+    },
+    {
+      "name": "note",
+      "type": [
+        "null",
+        {"type": "string", "avro.java.string": "String"}
+      ],
+      "default": null
+    },
+    {
+      "name": "shipTo",
+      "type": [
+        "null",
+        {
+          "type": "record",
+          "name": "Address",
+          "namespace": "shop",
+          "doc": "Where to deliver.",
+          "fields": [
+            {"name": "street", "type": "string"},
+            {"name": "city", "type": "string"}
+          ]
+        }
+      ]
+    },
+    {
+      "name": "serial",
+      "type": {
+        "type": "fixed",
+        "name": "Serial",
+        "namespace": "shop",
+        "doc": "The serial number of an order.",
+        "size": 16,
+        "logicalType": "uuid"
+      }
+    },
+    {
+      "name": "history",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "History",
+          "namespace": "shop",
+          "doc": "A change of the order.",
+          "fields": [
+            {
+              "name": "at",
+              "type": {"type": "long", "logicalType": "timestamp-micros"}
+            },
+            {"name": "status", "type": "shop.Status"}
+          ]
+        }
+      },
+      "default": []
+    }
+  ]
+}

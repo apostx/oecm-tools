@@ -1,0 +1,25 @@
+{
+  "type": "record",
+  "name": "PriceChanged",
+  "namespace": "shop",
+  "doc": "Price changed\n\nThe price of a product changed.\n\nThe new price.",
+  "fields": [
+    {"name": "sku", "type": "string"},
+    {
+      "name": "price",
+      "type": {
+        "type": "record",
+        "name": "Money",
+        "namespace": "oecm",
+        "doc": "An amount of money.",
+        "fields": [
+          {
+            "name": "amount",
+            "type": {"type": "bytes", "logicalType": "decimal", "precision": 12, "scale": 2}
+          },
+          {"name": "currency", "type": "string", "default": "EUR"}
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,79 @@
+oecm: '1.0'
+formats:
+  skos: { base: 'https://glossary.example.com/' }
+groups:
+  finance: { name: Finance }
+people:
+  ada: { name: Ada Example }
+domains:
+  payments: { name: Payments }
+environments:
+  production: { name: Production }
+dataStores:
+  ledger: { name: Ledger }
+tables:
+  wallets: { store: ledger, name: portefeuilles, language: fr }
+glossaries:
+  payments-glossary:
+    name: Payments glossary
+    summary: The words of payments.
+    domain: payments
+    owner: finance
+    reviewers: [ada]
+    exclusive: false
+    lifecycle: active
+topics:
+  money: { name: Money, glossary: payments-glossary }
+  wallet-topics: { name: Wallets, glossary: payments-glossary, parent: money }
+terms:
+  currency:
+    name: Currency
+    glossary: payments-glossary
+    definition: A system of money in use in a country, such as the euro.
+    topics: [money]
+    scope: common
+    level: basic
+    validValues: [eur]
+    matches:
+      - { uri: 'https://ontology.example.com/Currency', vocabulary: Example ontology }
+      - { uri: 'https://other.example.com/money#Currency', kind: close, x-score: 0.9 }
+      - { uri: 'https://ontology.example.com/MediumOfExchange', kind: broader }
+      - { uri: 'https://ontology.example.com/FiatCurrency', kind: narrower }
+      - { uri: 'https://ontology.example.com/ExchangeRate', kind: related }
+  eur:
+    name: Euro
+    abbreviation: EUR
+    notation: '978'
+    broader: [currency]
+    glossary: payments-glossary
+    formats:
+      skos: { iri: 'https://currencies.example.com/EUR' }
+  wallet:
+    name: Portefeuille
+    title: Wallet
+    language: fr
+    glossary: payments-glossary
+    aliases: [Porte-monnaie]
+    hiddenLabels: [portefeuile]
+    description: "The \"wallets\" of customers.\nOne for each currency."
+    definition: The money a customer keeps with us, in one currency.
+    usage: Not a payment card.
+    history: Called purse until 2024.
+    editorialNote: Check the definition with legal.
+    examples: [The customer topped up the wallet.]
+    topics: [wallet-topics]
+    scope: company
+    level: intermediate
+    status: approved
+    owner: finance
+    reviewers: [ada]
+    related: [currency]
+    parts: [balance]
+    about: [wallets]
+    environments: [production]
+    tags: [core]
+    links: [{ url: 'https://wiki.example.com/Wallet', title: Wallet page, type: wiki }]
+    properties: { confidential: false, weight: 2 }
+    x-team-code: W1
+  balance: { name: Balance, glossary: payments-glossary, broader: [wallet], antonyms: [debt] }
+  debt: { name: Debt, status: deprecated, replacedBy: [balance], lifecycle: retired }

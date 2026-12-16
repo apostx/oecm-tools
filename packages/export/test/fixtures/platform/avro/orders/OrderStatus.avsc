@@ -1,0 +1,7 @@
+{
+  "type": "enum",
+  "name": "OrderStatus",
+  "namespace": "orders",
+  "doc": "Where an order is.",
+  "symbols": ["placed", "paid", "shipped", "cancelled"]
+}

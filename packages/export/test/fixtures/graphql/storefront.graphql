@@ -1,0 +1,430 @@
+"""
+Storefront
+
+Browse the catalogue and order.
+
+For shoppers.
+"""
+schema @audit(tags: ["public"]) {
+  query: Query
+  mutation: Mutation
+  subscription: Subscription
+}
+
+directive @audit(tags: [String!]) on SCHEMA | QUERY
+
+"""
+What resolving costs.
+
+Planners add it up.
+"""
+directive @cost(
+  """The cost of one resolution."""
+  weight: Int!
+  scope: CostScope = field
+  limits: [CostLimitsEntryInput!]
+) on FIELD_DEFINITION | ARGUMENT_DEFINITION | INPUT_FIELD_DEFINITION | ENUM_VALUE | SCALAR | ENUM | UNION | INPUT_OBJECT
+
+"""The fields that identify an object."""
+directive @key(fields: String!) repeatable on OBJECT | INTERFACE
+
+type Query {
+  """
+  Get item
+
+  Gets an item.
+  """
+  getItem(id: ID!): Item @cost(weight: 5)
+
+  """Finds items."""
+  searchItems(
+    """Words to find."""
+    text: String!
+    filter: ItemFilter
+    first: Int = 10 @cost(weight: 1)
+    after: String @deprecated(reason: "Use the cursor of the result.")
+    sort: SearchItemsSort = newest
+  ): [Item!]!
+}
+
+type Mutation {
+  cancelOrder(id: ID!): Void @deprecated
+
+  """Places an order."""
+  placeOrder(status: Status! = placed, lines: [OrderLinesInput!]!, payment: PaymentInput, notes: [OrderNotesEntryInput!] = [{ key: "gift", value: { text: "Wrap it." } }], priority: Priority = HIGH): Order!
+  setPrices(
+    """The new prices."""
+    input: [MoneyInput!]!
+  ): Int!
+}
+
+type Subscription {
+  """What happens to an order."""
+  orderChanges(id: ID!): Order!
+}
+
+"""An integer of any size."""
+scalar BigInt
+
+"""Items sold together."""
+type Bundle implements Node & Entity {
+  id: ID!
+  createdAt: Timestamp
+  items: [Item!]!
+  related(limit: Int!): [Node!]!
+}
+
+"""Binary data, as a base64 string."""
+scalar Bytes
+
+type Card {
+  number: String!
+  expires: Date
+}
+
+input CardInput {
+  number: String!
+  expires: Date
+}
+
+input CostLimitsEntryInput {
+  key: Int!
+  value: Int!
+}
+
+"""What a cost is for."""
+enum CostScope {
+  field
+  type
+}
+
+"""A calendar date, as RFC 3339 full-date."""
+scalar Date
+
+"""An exact decimal number, as a string."""
+scalar Decimal
+
+"""A length of time, as an ISO 8601 duration."""
+scalar Duration
+
+"""Something the shop keeps."""
+interface Entity implements Node {
+  id: ID!
+  createdAt: Timestamp
+  related(limit: Int!): [Node!]!
+}
+
+"""A signed integer of 64 bits."""
+scalar Int64
+
+"""
+Item
+
+A thing the shop sells.
+
+Items are listed in the catalogue.
+
+Each has a SKU.
+"""
+type Item implements Node & Entity @key(fields: "id") @key(fields: "sku") {
+  id: ID!
+  createdAt: Timestamp
+
+  """
+  Name
+
+  What the item is called.
+  """
+  name: String!
+  sku: String! @cost(weight: 2)
+  price: Money
+  tags: [String!]
+  aliases: [String]!
+  stock: [ItemStockEntry!]
+  kind: ItemKind
+  dimensions: ItemDimensions
+  availability: ItemAvailability
+
+  """Anything else."""
+  extra: JSON
+  pair: [JSON]
+  version: Int
+  code: Int64
+  count: UInt32
+  big: UInt64
+  huge: BigInt
+  small: Int
+  ratio: Float
+  score: Float
+  data: Bytes
+  day: Date
+  opens: Time
+  ttl: Duration
+  weight: Decimal
+  nothing: Void
+  flag: Boolean
+  legacy: String @deprecated(reason: "Use name.")
+  categories: [JSON!]
+  rating: Float
+  codes: [ID!]
+  id_code: String
+
+  """The reviews of an item."""
+  itemReviews(first: Int = 5): [String!]! @deprecated(reason: "Use the reviews API.")
+  related(limit: Int!): [Node!]!
+}
+
+union ItemAvailability = ItemAvailabilityInStock | ItemAvailabilityPreorder | ItemAvailabilityState
+
+"""How many are in stock."""
+type ItemAvailabilityInStock {
+  value: Int!
+}
+
+input ItemAvailabilityInput @oneOf {
+  """How many are in stock."""
+  inStock: Int
+
+  """Preorder"""
+  preorder: ItemAvailabilityPreorderInput
+  state: ItemAvailabilityStateValue
+}
+
+"""Preorder"""
+type ItemAvailabilityPreorder {
+  date: Date!
+}
+
+input ItemAvailabilityPreorderInput {
+  date: Date!
+}
+
+type ItemAvailabilityState {
+  value: ItemAvailabilityStateValue!
+}
+
+enum ItemAvailabilityStateValue {
+  discontinued
+  seasonal
+}
+
+type ItemDimensions {
+  width: Float!
+  height: Float!
+}
+
+input ItemDimensionsInput {
+  width: Float!
+  height: Float!
+}
+
+"""What items to find."""
+input ItemFilter {
+  minPrice: MoneyInput = { amount: "1.00", currency: "EUR" }
+  kinds: [String!] = ["book", "lamp"]
+  inStock: Boolean = true
+  payment: PaymentInput = { points: 7 }
+}
+
+"""
+Item
+
+A thing the shop sells.
+
+Items are listed in the catalogue.
+
+Each has a SKU.
+"""
+input ItemInput @cost(weight: 4, scope: type) {
+  id: ID!
+
+  """
+  Name
+
+  What the item is called.
+  """
+  name: String!
+  sku: String! @cost(weight: 2)
+  price: MoneyInput
+  tags: [String!]
+  aliases: [String]!
+  stock: [ItemStockEntryInput!]
+  kind: ItemKind = physical
+  dimensions: ItemDimensionsInput
+  availability: ItemAvailabilityInput
+
+  """Anything else."""
+  extra: JSON
+  pair: [JSON]
+  version: Int
+  code: Int64
+  count: UInt32
+  big: UInt64
+  huge: BigInt
+  small: Int
+  ratio: Float
+  score: Float
+  data: Bytes
+  day: Date
+  opens: Time
+  ttl: Duration
+  weight: Decimal
+  nothing: Void
+  flag: Boolean
+  secret: String
+  legacy: String @deprecated(reason: "Use name.")
+  categories: [JSON!]
+  rating: Float
+  codes: [ID!]
+  id_code: String
+}
+
+enum ItemKind {
+  physical
+
+  """Downloaded, not shipped."""
+  digital
+}
+
+type ItemStockEntry {
+  key: Int!
+  value: Int!
+}
+
+input ItemStockEntryInput {
+  key: Int!
+  value: Int!
+}
+
+"""Any JSON value."""
+scalar JSON
+
+"""An amount of money in a currency."""
+type Money {
+  amount: Decimal!
+  currency: String!
+}
+
+"""An amount of money in a currency."""
+input MoneyInput {
+  amount: Decimal!
+  currency: String! = "EUR"
+}
+
+"""Something with an identifier."""
+interface Node @key(fields: "id") {
+  id: ID!
+  related(limit: Int!): [Node!]!
+}
+
+"""An order of a customer."""
+type Order {
+  id: ID!
+  status: Status!
+  lines: [OrderLines!]!
+  payment: Payment
+  notes: [OrderNotesEntry!]
+  placedAt: Timestamp
+  priority: Priority
+}
+
+type OrderLines {
+  item: Item!
+  quantity: Int!
+}
+
+input OrderLinesInput {
+  item: ItemInput!
+  quantity: Int! = 1
+}
+
+type OrderNotes {
+  text: String!
+}
+
+type OrderNotesEntry {
+  key: String!
+  value: OrderNotes!
+}
+
+input OrderNotesEntryInput {
+  key: String!
+  value: OrderNotesInput!
+}
+
+input OrderNotesInput {
+  text: String!
+}
+
+"""How an order is paid."""
+union Payment @cost(weight: 1) = PaymentCard | PaymentGift | Voucher | PaymentPoints | PaymentVariant5
+
+type PaymentCard {
+  value: Card!
+}
+
+"""A card of someone else."""
+type PaymentGift {
+  value: Card!
+}
+
+"""How an order is paid."""
+input PaymentInput @oneOf @cost(weight: 1) {
+  Card: CardInput
+
+  """A card of someone else."""
+  gift: CardInput
+  Voucher: VoucherInput
+  points: Int @deprecated @cost(weight: 2)
+  variant5: Int64
+}
+
+type PaymentPoints {
+  value: Int!
+}
+
+type PaymentVariant5 {
+  value: Int64!
+}
+
+enum Priority {
+  LOW
+  HIGH
+}
+
+enum SearchItemsSort {
+  newest
+  cheapest
+}
+
+"""Where an order is."""
+enum Status @cost(weight: 1) {
+  """Placed, not paid yet."""
+  placed
+  paid @deprecated(reason: "Paid orders are settled.")
+  shipped @cost(weight: 3)
+  cancelled @deprecated
+}
+
+"""A time of day, as RFC 3339 full-time."""
+scalar Time
+
+"""An instant, in UTC."""
+scalar Timestamp @specifiedBy(url: "https://scalars.example.com/date-time") @cost(weight: 1, limits: [{ key: 10, value: 1 }])
+
+"""An unsigned integer of 32 bits."""
+scalar UInt32
+
+"""An unsigned integer of 64 bits."""
+scalar UInt64
+
+"""Only null."""
+scalar Void
+
+type Voucher {
+  code: String!
+}
+
+input VoucherInput {
+  code: String!
+}

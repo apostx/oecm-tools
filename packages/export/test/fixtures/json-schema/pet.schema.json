@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Animal",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/Cat",
+      "properties": {
+        "kind": {
+          "const": "Cat"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    {
+      "description": "A dog.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "dog"
+        },
+        "barks": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind"
+      ],
+      "x-sound": "woof"
+    },
+    {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "const": "bird"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "$defs": {
+    "Cat": {
+      "title": "Cat",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "lives": {
+          "type": "integer",
+          "format": "int8"
+        }
+      },
+      "required": [
+        "kind"
+      ]
+    }
+  }
+}

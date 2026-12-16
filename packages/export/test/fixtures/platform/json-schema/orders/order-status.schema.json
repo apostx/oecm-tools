@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrderStatus",
+  "description": "Where an order is.",
+  "type": "string",
+  "oneOf": [
+    {
+      "description": "Placed, not paid yet.",
+      "const": "placed"
+    },
+    {
+      "const": "paid"
+    },
+    {
+      "const": "shipped"
+    },
+    {
+      "const": "cancelled"
+    }
+  ]
+}

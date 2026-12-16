@@ -1,0 +1,46 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: shop-tables-captured
+Metadata:
+  Name: shop-tables-captured
+  Snapshot:
+    Store: Shop tables
+    Origin: captured
+    CapturedAt: "2026-10-05"
+Resources:
+  EventsTable:
+    Type: AWS::DynamoDB::Table
+    Metadata:
+      Description: Any items.
+      Attributes:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: at
+          AttributeType: "N"
+    Properties:
+      TableName: events
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: at
+          AttributeType: "N"
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+        - AttributeName: at
+          KeyType: RANGE
+  ShopTablesCaptured1Table:
+    Type: AWS::DynamoDB::Table
+    Metadata:
+      Attributes:
+        - AttributeName: at
+          AttributeType: "N"
+    Properties:
+      TableName: audit
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: at
+          AttributeType: "N"
+      KeySchema:
+        - AttributeName: at
+          KeyType: HASH

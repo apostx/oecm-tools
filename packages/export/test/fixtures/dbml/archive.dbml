@@ -1,0 +1,16 @@
+Project archive {
+  database_type: 'MySQL 8'
+}
+
+enum reason {
+  expired
+}
+
+Table archived_orders {
+  id bigint
+  why reason
+}
+
+TableGroup Sales [note: 'What customers buy: "orders" and their lines.', kind: 'subdomain', owner: 'data-team', sla_hours: 24, tags: 'core'] {
+  archived_orders
+}

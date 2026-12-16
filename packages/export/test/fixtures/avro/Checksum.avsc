@@ -1,0 +1,8 @@
+{
+  "type": "fixed",
+  "name": "Checksum",
+  "doc": "Four bytes that check a payload.",
+  "aliases": ["Crc32"],
+  "size": 4,
+  "algorithm": "crc32"
+}

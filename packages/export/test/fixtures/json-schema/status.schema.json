@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Status",
+  "type": [
+    "string",
+    "null"
+  ],
+  "enum": [
+    "active",
+    "inactive",
+    null
+  ]
+}

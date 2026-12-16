@@ -1,0 +1,71 @@
+{
+  "type": "record",
+  "name": "Scalars",
+  "namespace": "shop",
+  "doc": "A value of each scalar.",
+  "fields": [
+    {"name": "flag", "type": "boolean", "default": true},
+    {"name": "text", "type": "string", "default": "hi"},
+    {"name": "raw", "type": "bytes", "default": "\u0000\u0001ÿ"},
+    {"name": "integer", "type": "long", "default": 3000000000},
+    {"name": "int8", "type": "int", "default": -8},
+    {
+      "name": "int16",
+      "type": ["null", "int"],
+      "default": null
+    },
+    {"name": "int32", "type": "int"},
+    {"name": "int64", "type": "long", "default": 4294967296},
+    {
+      "name": "uint8",
+      "type": ["null", "int"],
+      "default": null
+    },
+    {
+      "name": "uint16",
+      "type": ["null", "int"],
+      "default": null
+    },
+    {"name": "uint32", "type": "long", "default": 4294967295},
+    {
+      "name": "uint64",
+      "type": ["null", "long"],
+      "default": null
+    },
+    {"name": "number", "type": "double", "default": 0.5},
+    {
+      "name": "float32",
+      "type": ["null", "float"],
+      "default": null
+    },
+    {"name": "float64", "type": "double", "default": -1.25},
+    {
+      "name": "decimal",
+      "type": {"type": "bytes", "logicalType": "decimal", "precision": 9, "scale": 2},
+      "default": "û\u001e"
+    },
+    {
+      "name": "anyDecimal",
+      "type": {"type": "bytes", "logicalType": "big-decimal"},
+      "default": "\u0004\u0004\u0001\u0006"
+    },
+    {
+      "name": "date",
+      "type": {"type": "int", "logicalType": "date"},
+      "default": 20513
+    },
+    {"name": "time", "type": "string", "default": "09:30:00Z"},
+    {
+      "name": "dateTime",
+      "type": {"type": "long", "logicalType": "timestamp-micros"},
+      "default": 1772353800123456
+    },
+    {"name": "duration", "type": "string", "default": "PT1H"},
+    {
+      "name": "uuid",
+      "type": {"type": "string", "logicalType": "uuid"},
+      "default": "5f1c2d3e-0000-4000-8000-000000000001"
+    },
+    {"name": "nothing", "type": "null", "default": null}
+  ]
+}

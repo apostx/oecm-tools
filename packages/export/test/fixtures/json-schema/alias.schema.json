@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Alias",
+  "anyOf": [
+    {
+      "$ref": "#/$defs/Money"
+    },
+    {
+      "type": "null"
+    }
+  ],
+  "$defs": {
+    "Money": {
+      "title": "Money",
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "string",
+          "format": "decimal"
+        },
+        "currency": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "currency"
+      ]
+    }
+  }
+}

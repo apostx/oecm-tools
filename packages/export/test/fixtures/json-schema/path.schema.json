@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Path",
+  "type": "array",
+  "prefixItems": [
+    {
+      "type": "string"
+    }
+  ],
+  "items": {
+    "$ref": "#/$defs/Point"
+  },
+  "$defs": {
+    "Point": {
+      "title": "Point",
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number",
+          "format": "double"
+        },
+        {
+          "type": "number",
+          "format": "double"
+        }
+      ],
+      "items": false,
+      "minItems": 2
+    }
+  }
+}

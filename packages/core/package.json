@@ -1,0 +1,17 @@
+{
+  "name": "@oecm/core",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Reference implementation of OECM parsing, composition, validation and the logical model.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@oecm/schemas": "^1.0.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
+    "yaml": "^2.9.1"
+  }
+}

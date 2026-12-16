@@ -1,0 +1,549 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Model.xsd" identifier="model">
+  <name xml:lang="en">Example platform</name>
+  <documentation xml:lang="en">The platform of Example Corp.
+
+It covers payments and ordering.
+</documentation>
+  <properties>
+    <property propertyDefinitionRef="propid-32">
+      <value>2026-01</value>
+    </property>
+  </properties>
+  <elements>
+    <element identifier="id-commerce" xsi:type="Grouping">
+      <name xml:lang="en">Commerce</name>
+      <documentation xml:lang="en">Selling to customers.</documentation>
+    </element>
+    <element identifier="id-orders--ordering" xsi:type="Grouping">
+      <name xml:lang="en">Ordering</name>
+      <documentation xml:lang="en">Taking and tracking orders.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-15">
+          <value>active</value>
+        </property>
+        <property propertyDefinitionRef="propid-27">
+          <value>core, customer-facing</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-payments" xsi:type="Grouping">
+      <name xml:lang="en">Payments</name>
+      <documentation xml:lang="en">Selling to customers.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-16">
+          <value>{"title":"Payments handbook","type":"documentation","url":"https://docs.example.com/payments"}</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
+          <value>4711</value>
+        </property>
+        <property propertyDefinitionRef="propid-22">
+          <value>true</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--team" xsi:type="BusinessActor">
+      <name xml:lang="en">Orders team</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value>orders@example.com</value>
+        </property>
+        <property propertyDefinitionRef="propid-14">
+          <value>team</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-platform" xsi:type="BusinessActor">
+      <name xml:lang="en">Platform group</name>
+      <properties>
+        <property propertyDefinitionRef="propid-14">
+          <value>department</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-ada" xsi:type="BusinessActor">
+      <name xml:lang="en">Ada Example</name>
+      <properties>
+        <property propertyDefinitionRef="propid-4">
+          <value>ada@example.com</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-customer" xsi:type="BusinessActor">
+      <name xml:lang="en">Customer</name>
+      <properties>
+        <property propertyDefinitionRef="propid-8">
+          <value>true</value>
+        </property>
+        <property propertyDefinitionRef="propid-14">
+          <value>person</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-payment-provider" xsi:type="ApplicationComponent">
+      <name xml:lang="en">Payment provider</name>
+      <documentation xml:lang="en">Takes card payments for the shop.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-8">
+          <value>true</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-shop" xsi:type="ApplicationComponent">
+      <name xml:lang="en">Example shop</name>
+      <documentation xml:lang="en">Where customers buy from Example Corp.</documentation>
+    </element>
+    <element identifier="id-orders--order-validation" xsi:type="ApplicationComponent">
+      <name xml:lang="en">Order validation</name>
+      <properties>
+        <property propertyDefinitionRef="propid-14">
+          <value>module</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--orders-api" xsi:type="ApplicationComponent">
+      <name xml:lang="en">Orders API</name>
+      <documentation xml:lang="en">Takes and tracks orders.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-14">
+          <value>service</value>
+        </property>
+        <property propertyDefinitionRef="propid-24">
+          <value>https://git.example.com/shop/orders/tree/main/services/api/</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value>TypeScript, Node.js</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--orders-db" xsi:type="ApplicationComponent">
+      <name xml:lang="en">Orders database</name>
+      <properties>
+        <property propertyDefinitionRef="propid-14">
+          <value>database</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value>PostgreSQL</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--orders-events" xsi:type="ApplicationInterface">
+      <name xml:lang="en">Order events</name>
+      <properties>
+        <property propertyDefinitionRef="propid-21">
+          <value>kafka</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value>v1</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--orders-http" xsi:type="ApplicationInterface">
+      <name xml:lang="en">Orders HTTP API</name>
+      <properties>
+        <property propertyDefinitionRef="propid-21">
+          <value>https</value>
+        </property>
+        <property propertyDefinitionRef="propid-23">
+          <value>[[{"scheme":"orders/oauth","scopes":["orders.read"]}]]</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value>v1</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--orders-data" xsi:type="DataObject">
+      <name xml:lang="en">Orders data</name>
+      <documentation xml:lang="en">Orders and the items in them.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-6">
+          <value>PostgreSQL 16</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>[{"name":"order_status","values":[{"description":"Placed, not paid yet.","name":"pending"},{"name":"paid"},{"name":"shipped"}]}]</value>
+        </property>
+        <property propertyDefinitionRef="propid-14">
+          <value>relational</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--order-items" xsi:type="DataObject">
+      <name xml:lang="en">order_items</name>
+      <properties>
+        <property propertyDefinitionRef="propid-1">
+          <value>[{"name":"order_id","type":"bigint"},{"name":"line","type":"integer"},{"name":"sku","nullable":false,"type":"text"},{"checks":[{"expression":"quantity &gt; 0"}],"name":"quantity","nullable":false,"type":"integer"}]</value>
+        </property>
+        <property propertyDefinitionRef="propid-20">
+          <value>{"columns":["order_id","line"]}</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--orders" xsi:type="DataObject">
+      <name xml:lang="en">orders</name>
+      <documentation xml:lang="en">One row for each order.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-1">
+          <value>[{"autoIncrement":true,"name":"id","type":"bigint"},{"description":"The customer in the shop.","name":"customer_ref","nullable":false,"type":"uuid"},{"default":"pending","name":"status","nullable":false,"type":"order_status"},{"checks":[{"expression":"total &gt;= 0"}],"name":"total","nullable":false,"type":"numeric(12,2)"},{"defaultExpression":"now()","name":"placed_at","nullable":false,"type":"timestamptz"}]</value>
+        </property>
+        <property propertyDefinitionRef="propid-12">
+          <value>[{"columns":["customer_ref",{"column":"placed_at","order":"desc"}],"name":"orders_customer_idx"}]</value>
+        </property>
+        <property propertyDefinitionRef="propid-20">
+          <value>{"columns":["id"]}</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--orders-api-logs" xsi:type="DataObject">
+      <name xml:lang="en">Orders API logs</name>
+      <properties>
+        <property propertyDefinitionRef="propid-16">
+          <value>{"title":"Log search","url":"https://logs.example.com/app/orders-api"}</value>
+        </property>
+        <property propertyDefinitionRef="propid-9">
+          <value>service.name</value>
+        </property>
+        <property propertyDefinitionRef="propid-10">
+          <value>json</value>
+        </property>
+        <property propertyDefinitionRef="propid-14">
+          <value>application</value>
+        </property>
+        <property propertyDefinitionRef="propid-17">
+          <value>[{"environments":["production"],"name":"logs-app-production"}]</value>
+        </property>
+        <property propertyDefinitionRef="propid-19">
+          <value>opensearch</value>
+        </property>
+        <property propertyDefinitionRef="propid-25">
+          <value>data-stream</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-production" xsi:type="Grouping">
+      <name xml:lang="en">Production</name>
+      <properties>
+        <property propertyDefinitionRef="propid-14">
+          <value>production</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-staging" xsi:type="Grouping">
+      <name xml:lang="en">Staging</name>
+      <properties>
+        <property propertyDefinitionRef="propid-14">
+          <value>staging</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-prod-cluster" xsi:type="Node">
+      <name xml:lang="en">Production cluster</name>
+      <properties>
+        <property propertyDefinitionRef="propid-14">
+          <value>kubernetes-cluster</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value>Kubernetes</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-prod-database" xsi:type="Node">
+      <name xml:lang="en">Production database server</name>
+      <properties>
+        <property propertyDefinitionRef="propid-14">
+          <value>database-server</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value>PostgreSQL 16</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-prod-gateway" xsi:type="Node">
+      <name xml:lang="en">API gateway</name>
+      <properties>
+        <property propertyDefinitionRef="propid-14">
+          <value>load-balancer</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-staging-cluster" xsi:type="Node">
+      <name xml:lang="en">Staging cluster</name>
+      <properties>
+        <property propertyDefinitionRef="propid-14">
+          <value>kubernetes-cluster</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value>Kubernetes</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--orders-api-production" xsi:type="Artifact">
+      <name xml:lang="en">orders-api-production</name>
+      <properties>
+        <property propertyDefinitionRef="propid-5">
+          <value>[{"interface":"orders/orders-http","url":"https://api.example.com/orders"},{"interface":"orders/orders-events","url":"kafka://kafka.example.com:9092"}]</value>
+        </property>
+        <property propertyDefinitionRef="propid-11">
+          <value>[{"interval":60,"name":"Liveness","timeout":1000,"url":"https://api.example.com/orders/health"}]</value>
+        </property>
+        <property propertyDefinitionRef="propid-13">
+          <value>3</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
+          <value>1.4.2</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--orders-db-production" xsi:type="Artifact">
+      <name xml:lang="en">orders-db-production</name>
+      <properties>
+        <property propertyDefinitionRef="propid-31">
+          <value>16.4</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-orders--orders-repo" xsi:type="Artifact">
+      <name xml:lang="en">orders</name>
+      <properties>
+        <property propertyDefinitionRef="propid-3">
+          <value>main</value>
+        </property>
+        <property propertyDefinitionRef="propid-14">
+          <value>git</value>
+        </property>
+        <property propertyDefinitionRef="propid-29">
+          <value>https://git.example.com/shop/orders</value>
+        </property>
+      </properties>
+    </element>
+  </elements>
+  <relationships>
+    <relationship identifier="id-orders--customer-places-orders" source="id-orders--orders-http" target="id-customer" xsi:type="Serving">
+      <name xml:lang="en">Places and tracks orders</name>
+      <properties>
+        <property propertyDefinitionRef="propid-21">
+          <value>https</value>
+        </property>
+        <property propertyDefinitionRef="propid-26">
+          <value>synchronous</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-orders--ordering-depends-on-payments" source="id-orders--ordering" target="id-payments" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">depends-on</name>
+    </relationship>
+    <relationship identifier="id-orders--orders-api-charges-payments" source="id-payment-provider" target="id-orders--orders-api" xsi:type="Serving">
+      <name xml:lang="en">Charges payments</name>
+      <properties>
+        <property propertyDefinitionRef="propid-21">
+          <value>https</value>
+        </property>
+        <property propertyDefinitionRef="propid-26">
+          <value>synchronous</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-orders--orders-api-reads-orders" source="id-orders--orders-api" target="id-orders--orders-data" xsi:type="Access" accessType="Read" />
+    <relationship identifier="id-orders--orders-api-stores-orders" source="id-orders--orders-db" target="id-orders--orders-api" xsi:type="Serving">
+      <name xml:lang="en">Reads and writes orders</name>
+      <properties>
+        <property propertyDefinitionRef="propid-26">
+          <value>synchronous</value>
+        </property>
+        <property propertyDefinitionRef="propid-28">
+          <value>SQL</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="id-orders--orders-api-writes-orders" source="id-orders--orders-api" target="id-orders--orders-data" xsi:type="Access" accessType="Write" />
+    <relationship identifier="rel-aggregation..commerce..shop" source="id-commerce" target="id-shop" xsi:type="Aggregation" />
+    <relationship identifier="rel-aggregation..orders--ordering..orders--order-items" source="id-orders--ordering" target="id-orders--order-items" xsi:type="Aggregation" />
+    <relationship identifier="rel-aggregation..orders--ordering..orders--orders" source="id-orders--ordering" target="id-orders--orders" xsi:type="Aggregation" />
+    <relationship identifier="rel-aggregation..orders--team..ada" source="id-orders--team" target="id-ada" xsi:type="Aggregation" />
+    <relationship identifier="rel-aggregation..platform..ada" source="id-platform" target="id-ada" xsi:type="Aggregation" />
+    <relationship identifier="rel-aggregation..production..orders--orders-api-production" source="id-production" target="id-orders--orders-api-production" xsi:type="Aggregation" />
+    <relationship identifier="rel-aggregation..production..orders--orders-db-production" source="id-production" target="id-orders--orders-db-production" xsi:type="Aggregation" />
+    <relationship identifier="rel-assignment..prod-cluster..orders--orders-api-production" source="id-prod-cluster" target="id-orders--orders-api-production" xsi:type="Assignment" />
+    <relationship identifier="rel-assignment..prod-database..orders--orders-db-production" source="id-prod-database" target="id-orders--orders-db-production" xsi:type="Assignment" />
+    <relationship identifier="rel-association..ada..payments" source="id-ada" target="id-payments" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..orders--order-items..orders--orders" source="id-orders--order-items" target="id-orders--orders" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">order_items_order_fk</name>
+      <properties>
+        <property propertyDefinitionRef="propid-1">
+          <value>order_id</value>
+        </property>
+        <property propertyDefinitionRef="propid-18">
+          <value>cascade</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="rel-association..orders--orders-api-production..orders--orders-api-logs" source="id-orders--orders-api-production" target="id-orders--orders-api-logs" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">writes</name>
+      <properties>
+        <property propertyDefinitionRef="propid-30">
+          <value>orders-api</value>
+        </property>
+      </properties>
+    </relationship>
+    <relationship identifier="rel-association..orders--orders-db..orders--orders-data" source="id-orders--orders-db" target="id-orders--orders-data" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">provides</name>
+    </relationship>
+    <relationship identifier="rel-association..orders--team..orders--ordering" source="id-orders--team" target="id-orders--ordering" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..orders--team..orders--orders-api" source="id-orders--team" target="id-orders--orders-api" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..orders--team..orders--orders-data" source="id-orders--team" target="id-orders--orders-data" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..orders--team..orders--orders-db" source="id-orders--team" target="id-orders--orders-db" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..orders--team..orders--orders-events" source="id-orders--team" target="id-orders--orders-events" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..orders--team..orders--orders-http" source="id-orders--team" target="id-orders--orders-http" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..orders--team..orders--orders-repo" source="id-orders--team" target="id-orders--orders-repo" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..platform..commerce" source="id-platform" target="id-commerce" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..platform..payment-provider" source="id-platform" target="id-payment-provider" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..platform..prod-cluster" source="id-platform" target="id-prod-cluster" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..platform..prod-database" source="id-platform" target="id-prod-database" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..platform..prod-gateway" source="id-platform" target="id-prod-gateway" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..platform..shop" source="id-platform" target="id-shop" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-association..platform..staging-cluster" source="id-platform" target="id-staging-cluster" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
+    </relationship>
+    <relationship identifier="rel-composition..commerce..orders--ordering" source="id-commerce" target="id-orders--ordering" xsi:type="Composition" />
+    <relationship identifier="rel-composition..commerce..payments" source="id-commerce" target="id-payments" xsi:type="Composition" />
+    <relationship identifier="rel-composition..orders--orders-api..orders--order-validation" source="id-orders--orders-api" target="id-orders--order-validation" xsi:type="Composition" />
+    <relationship identifier="rel-composition..orders--orders-api..orders--orders-events" source="id-orders--orders-api" target="id-orders--orders-events" xsi:type="Composition" />
+    <relationship identifier="rel-composition..orders--orders-api..orders--orders-http" source="id-orders--orders-api" target="id-orders--orders-http" xsi:type="Composition" />
+    <relationship identifier="rel-composition..orders--orders-data..orders--order-items" source="id-orders--orders-data" target="id-orders--order-items" xsi:type="Composition" />
+    <relationship identifier="rel-composition..orders--orders-data..orders--orders" source="id-orders--orders-data" target="id-orders--orders" xsi:type="Composition" />
+    <relationship identifier="rel-composition..platform..orders--team" source="id-platform" target="id-orders--team" xsi:type="Composition" />
+    <relationship identifier="rel-composition..production..prod-cluster" source="id-production" target="id-prod-cluster" xsi:type="Composition" />
+    <relationship identifier="rel-composition..production..prod-database" source="id-production" target="id-prod-database" xsi:type="Composition" />
+    <relationship identifier="rel-composition..production..prod-gateway" source="id-production" target="id-prod-gateway" xsi:type="Composition" />
+    <relationship identifier="rel-composition..shop..orders--orders-api" source="id-shop" target="id-orders--orders-api" xsi:type="Composition" />
+    <relationship identifier="rel-composition..shop..orders--orders-db" source="id-shop" target="id-orders--orders-db" xsi:type="Composition" />
+    <relationship identifier="rel-composition..staging..staging-cluster" source="id-staging" target="id-staging-cluster" xsi:type="Composition" />
+    <relationship identifier="rel-realization..orders--orders-api-production..orders--orders-api" source="id-orders--orders-api-production" target="id-orders--orders-api" xsi:type="Realization" />
+    <relationship identifier="rel-realization..orders--orders-db-production..orders--orders-db" source="id-orders--orders-db-production" target="id-orders--orders-db" xsi:type="Realization" />
+  </relationships>
+  <propertyDefinitions>
+    <propertyDefinition identifier="propid-1" type="string">
+      <name xml:lang="en">columns</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-2" type="string">
+      <name xml:lang="en">cost-center</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-3" type="string">
+      <name xml:lang="en">defaultBranch</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-4" type="string">
+      <name xml:lang="en">email</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-5" type="string">
+      <name xml:lang="en">endpoints</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-6" type="string">
+      <name xml:lang="en">engine</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-7" type="string">
+      <name xml:lang="en">enums</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-8" type="string">
+      <name xml:lang="en">external</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-9" type="string">
+      <name xml:lang="en">field</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-10" type="string">
+      <name xml:lang="en">format</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-11" type="string">
+      <name xml:lang="en">healthChecks</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-12" type="string">
+      <name xml:lang="en">indexes</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-13" type="string">
+      <name xml:lang="en">instances</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-14" type="string">
+      <name xml:lang="en">kind</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-15" type="string">
+      <name xml:lang="en">lifecycle</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-16" type="string">
+      <name xml:lang="en">link</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-17" type="string">
+      <name xml:lang="en">locations</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-18" type="string">
+      <name xml:lang="en">onDelete</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-19" type="string">
+      <name xml:lang="en">platform</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-20" type="string">
+      <name xml:lang="en">primaryKey</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-21" type="string">
+      <name xml:lang="en">protocol</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-22" type="string">
+      <name xml:lang="en">regulated</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-23" type="string">
+      <name xml:lang="en">security</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-24" type="string">
+      <name xml:lang="en">source</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-25" type="string">
+      <name xml:lang="en">storage</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-26" type="string">
+      <name xml:lang="en">style</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-27" type="string">
+      <name xml:lang="en">tags</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-28" type="string">
+      <name xml:lang="en">technologies</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-29" type="string">
+      <name xml:lang="en">url</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-30" type="string">
+      <name xml:lang="en">value</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-31" type="string">
+      <name xml:lang="en">version</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-32" type="string">
+      <name xml:lang="en">x-example-review</name>
+    </propertyDefinition>
+  </propertyDefinitions>
+</model>

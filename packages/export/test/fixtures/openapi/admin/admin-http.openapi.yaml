@@ -1,0 +1,76 @@
+openapi: 3.1.1
+info:
+  title: Admin API
+  license:
+    name: Example license
+    url: https://example.com/license
+  version: "0.1"
+paths:
+  /audit/{itemId}:
+    get:
+      summary: Gets the audit trail of an item.
+      operationId: auditItem
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      type: string
+                  fee:
+                    $ref: "#/components/schemas/acme.admin.Money"
+                  price:
+                    $ref: "#/components/schemas/Money"
+          links:
+            item:
+              operationRef: ../shop-http.openapi.yaml#/paths/~1items~1%7Bid%7D/get
+              parameters:
+                id: $request.path.itemId
+components:
+  schemas:
+    Money:
+      title: Money
+      type: object
+      properties:
+        amount:
+          type: string
+          format: decimal
+        currency:
+          type: string
+          pattern: ^[A-Z]{3}$
+      required:
+        - amount
+        - currency
+    acme.admin.Money:
+      title: Money
+      type: object
+      properties:
+        cents:
+          type: integer
+          format: int64
+      required:
+        - cents
+  securitySchemes:
+    admin.key:
+      type: apiKey
+      name: admin_key
+      in: cookie
+    key:
+      type: apiKey
+      name: X-Api-Key
+      in: header
+security:
+  - admin.key: []
+  - key: []

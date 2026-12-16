@@ -1,0 +1,343 @@
+# Every construct of the Avro export, and the cases it reports.
+oecm: '1.0'
+name: Avro constructs
+components:
+  ledger-service: { name: Ledger service }
+types:
+  money:
+    summary: An amount of money.
+    fields:
+      - { name: amount, scalar: decimal, precision: 12, scale: 2, required: true }
+      - { name: currency, scalar: string, required: true, default: EUR }
+  checksum:
+    summary: Four bytes that check a payload.
+    scalar: bytes
+    formats:
+      avro: { type: fixed, size: 4, aliases: [Crc32], properties: { algorithm: crc32 } }
+  tree:
+    summary: Strings, and lists of trees.
+    union:
+      - { name: leaf, scalar: string }
+      - { name: branches, list: { type: tree } }
+interfaces:
+  ledger:
+    name: Ledger API
+    description: Books entries.
+    provider: ledger-service
+    formats: { avro: { properties: { transport: http } } }
+operations:
+  post-entry:
+    interface: ledger
+    summary: Posts an entry.
+    input:
+      fields:
+        - { name: amount, type: money, required: true }
+        - { name: check, type: checksum, required: true }
+        - { name: memo, type: tree }
+    output: { scalar: int64 }
+    bindings: { avro: {} }
+models:
+  - namespace: shop
+    components:
+      store: { name: Store }
+    interfaces:
+      storefront:
+        name: Storefront API
+        summary: What shoppers use.
+        provider: store
+        formats: { avro: { protocol: Store, properties: { version: 2 } } }
+      catalogue:
+        name: Catalogue API
+        provider: store
+        package: com.example.catalogue.api
+      reports:
+        name: Reports
+        provider: store
+        formats: { avro: { protocol: Reports } }
+    types:
+      product:
+        title: Product
+        summary: Something the store sells.
+        description: |-
+          A product of the catalogue.
+
+          Prices are in the currency of the store.
+        package: com.example.catalogue
+        formats:
+          avro:
+            aliases: [Item, com.example.legacy.Product]
+            properties: { owner: catalogue, revision: 3 }
+        fields:
+          - { name: id, scalar: uuid, required: true, readOnly: true }
+          - name: name
+            title: Name
+            description: What the product is called.
+            scalar: string
+            required: true
+            formats:
+              avro:
+                aliases: [title]
+                order: descending
+                properties: { field-id: 2 }
+                typeProperties: { avro.java.string: String }
+          - { name: price, type: /money, required: true }
+          - { name: status, type: status, default: in-stock }
+          - { name: kind, enum: [{ name: physical }, { name: digital }], default: digital }
+          - { name: tags, list: { scalar: string }, default: [new] }
+          - { name: attributes, map: { scalar: string } }
+          - { name: stock, map: { scalar: int32 }, keys: { scalar: int32 } }
+          - name: dimensions
+            description: The size of the box.
+            nullable: true
+            fields:
+              - { name: width, scalar: float64, required: true }
+              - { name: height, scalar: float64, required: true }
+          - { name: payment, type: payment }
+          - { name: rating, scalar: float32, default: 4.5, formats: { avro: { order: ignore } } }
+          - { name: legacy-code, scalar: string, deprecated: true }
+      scalars:
+        summary: A value of each scalar.
+        fields:
+          - { name: flag, scalar: boolean, default: true }
+          - { name: text, scalar: string, default: hi }
+          - { name: raw, scalar: bytes, default: AAH/ }
+          - { name: integer, scalar: integer, default: 3000000000 }
+          - { name: int8, scalar: int8, default: -8 }
+          - { name: int16, scalar: int16 }
+          - { name: int32, scalar: int32, required: true }
+          - { name: int64, scalar: int64, default: 4294967296 }
+          - { name: uint8, scalar: uint8 }
+          - { name: uint16, scalar: uint16 }
+          - { name: uint32, scalar: uint32, default: 4294967295 }
+          - { name: uint64, scalar: uint64 }
+          - { name: number, scalar: number, default: 0.5 }
+          - { name: float32, scalar: float32 }
+          - { name: float64, scalar: float64, default: -1.25 }
+          - { name: decimal, scalar: decimal, precision: 9, scale: 2, default: '-12.50' }
+          - { name: anyDecimal, scalar: decimal, default: '1.025' }
+          - { name: date, scalar: date, default: '2026-03-01' }
+          - { name: time, scalar: time, default: '09:30:00Z' }
+          - { name: dateTime, scalar: date-time, default: '2026-03-01T09:30:00.123456+01:00' }
+          - { name: duration, scalar: duration, default: PT1H }
+          - { name: uuid, scalar: uuid, default: 5f1c2d3e-0000-4000-8000-000000000001 }
+          - { name: nothing, scalar: 'null' }
+      times:
+        summary: Values as the logical types of Avro have them.
+        fields:
+          - name: timeMillis
+            scalar: time
+            default: '09:30:00.5'
+            formats: { avro: { type: int } }
+          - name: timeMicros
+            scalar: time
+            default: '09:30:00.000001+02:00'
+            formats: { avro: { type: long } }
+          - name: timestampMillis
+            scalar: date-time
+            default: '2026-03-01T09:30:00.5Z'
+            formats: { avro: { logicalType: timestamp-millis } }
+          - name: timestampNanos
+            scalar: date-time
+            default: '1970-01-02T00:00:00.000000001Z'
+            formats: { avro: { logicalType: timestamp-nanos } }
+          - name: localMillis
+            scalar: date-time
+            default: '2026-03-01T09:30:00+02:00'
+            formats: { avro: { logicalType: local-timestamp-millis } }
+          - name: localMicros
+            scalar: date-time
+            formats: { avro: { logicalType: local-timestamp-micros } }
+          - name: localNanos
+            scalar: date-time
+            formats: { avro: { logicalType: local-timestamp-nanos } }
+          - name: days
+            scalar: int32
+            default: 3
+            formats: { avro: { logicalType: date } }
+          - name: country
+            scalar: string
+            default: HU
+            formats: { avro: { logicalType: iso-country } }
+          - name: period
+            scalar: duration
+            default: P1Y2M3W4DT5H6M7.5S
+            formats: { avro: { type: fixed, size: 12 } }
+          - name: guid
+            scalar: uuid
+            default: 5f1c2d3e-0000-4000-8000-000000000001
+            formats: { avro: { type: fixed, size: 16 } }
+          - name: cents
+            scalar: decimal
+            precision: 9
+            scale: 2
+            default: '-12.34'
+            formats: { avro: { type: fixed, size: 4 } }
+          - name: blob
+            scalar: bytes
+            default: AQID
+            formats: { avro: { type: fixed, size: 3, typeProperties: { encoding: raw } } }
+          - name: text
+            scalar: string
+            default: é
+            formats: { avro: { type: bytes } }
+      status:
+        summary: Whether a product can be bought.
+        formats: { avro: { default: UNKNOWN, aliases: [Availability], properties: { since: 2 } } }
+        enum:
+          - { name: IN_STOCK, value: in-stock, description: Ready to ship. }
+          - { name: SOLD_OUT, value: sold-out }
+          - { name: UNKNOWN, value: unknown }
+      payment:
+        summary: How an order is paid.
+        nullable: true
+        union:
+          - name: card
+            description: A card payment.
+            fields:
+              - { name: number, scalar: string, required: true }
+              - { name: expires, scalar: date, required: true }
+          - { name: cash, scalar: string }
+          - { name: voucher, title: Voucher, description: The code of a voucher., scalar: string }
+          - { type: /money }
+          - fields: [{ name: provider, scalar: string, required: true }]
+          - union: [{ scalar: int32 }, { scalar: boolean }]
+      entity:
+        summary: Something with an identifier.
+        fields:
+          - { name: id, scalar: uuid, required: true }
+          - { name: created, scalar: date-time, required: true }
+      order:
+        summary: An order.
+        extends: [entity]
+        fields:
+          - { name: lines, list: { type: line }, required: true }
+          - { name: note, type: label }
+          - { name: shipTo, type: address, required: true }
+          - { name: serial, type: serial, required: true }
+          - { name: history, type: history, default: [] }
+      line:
+        fields:
+          - { name: product, type: product, required: true }
+          - { name: quantity, scalar: int32, required: true, default: 1 }
+      label:
+        summary: A short text.
+        scalar: string
+        formats: { avro: { type: string, properties: { avro.java.string: String } } }
+      address:
+        summary: Where to deliver.
+        nullable: true
+        fields:
+          - { name: street, scalar: string, required: true }
+          - { name: city, scalar: string, required: true }
+      serial:
+        summary: The serial number of an order.
+        scalar: uuid
+        formats: { avro: { type: fixed, size: 16 } }
+      history:
+        summary: What happened to an order.
+        list:
+          description: A change of the order.
+          fields:
+            - { name: at, scalar: date-time, required: true }
+            - { name: status, type: status, required: true }
+      node:
+        summary: A node of a tree of categories.
+        fields:
+          - { name: name, scalar: string, required: true }
+          - { name: children, list: { type: node }, required: true, default: [] }
+      extras:
+        summary: Values that Avro writes as their types, or as JSON text.
+        fields:
+          - { name: version, const: v1 }
+          - { name: answer, const: 42 }
+          - { name: ratio, const: 0.5 }
+          - { name: enabled, const: true }
+          - { name: empty, const: null }
+          - { name: config, const: { a: 1 } }
+          - { name: pair, tuple: [{ scalar: string }, { scalar: int32 }], default: [a, 1] }
+          - { name: anything, description: Any value. }
+          - { name: tree, type: /tree, default: leaf }
+      problem:
+        summary: What went wrong.
+        fields:
+          - { name: title, scalar: string, required: true }
+          - { name: detail, scalar: string }
+    operations:
+      get-product:
+        interface: storefront
+        title: Get a product
+        summary: Gets a product by its identifier.
+        description: Products that were removed are gone.
+        input:
+          fields:
+            - { name: id, scalar: uuid, required: true }
+            - { name: etag, scalar: string, readOnly: true }
+            - name: fields
+              list: { scalar: string }
+              default: []
+              formats: { avro: { aliases: [select], properties: { hint: projection } } }
+        output: { type: product }
+        errors:
+          - { name: not-found, type: problem, description: No product has the identifier. }
+          - { name: gone, title: Gone, description: When the product was removed., scalar: date-time }
+        formats: { avro: { properties: { idempotent: true } } }
+        bindings: { avro: {} }
+      add-product:
+        interface: storefront
+        summary: Adds a product.
+        input: { type: product }
+        bindings: { avro: {} }
+      ping:
+        interface: storefront
+        formats: { avro: { oneWay: true } }
+        bindings: { avro: {} }
+      count-products:
+        interface: storefront
+        input: { scalar: string, description: The status to count., default: all }
+        output: { scalar: int64 }
+        streaming: output
+        bindings: { avro: {} }
+      search:
+        interface: storefront
+        input:
+          fields:
+            - name: filter
+              fields:
+                - { name: text, scalar: string }
+                - { name: maxPrice, type: /money }
+        output:
+          description: The products found.
+          fields:
+            - { name: products, list: { type: product }, required: true }
+            - { name: total, scalar: int64, required: true }
+        bindings: { avro: {} }
+      notify:
+        interface: storefront
+        action: send
+        output: { scalar: string }
+        bindings: { avro: {} }
+      list-products:
+        interface: catalogue
+        output: { list: { type: product } }
+        bindings: { avro: {} }
+      daily-report:
+        interface: reports
+        formats: { avro: { oneWay: true } }
+        bindings: { http: { method: get, path: /reports/daily } }
+    messages:
+      product-added:
+        summary: A product was added.
+        payload: { type: product }
+        key: { scalar: uuid }
+      price-changed:
+        title: Price changed
+        summary: The price of a product changed.
+        payload:
+          description: The new price.
+          fields:
+            - { name: sku, scalar: string, required: true }
+            - { name: price, type: /money, required: true }
+        key:
+          fields: [{ name: sku, scalar: string, required: true }]
+      stock-counted:
+        payload: { scalar: int32 }

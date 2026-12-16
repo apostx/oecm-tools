@@ -1,0 +1,73 @@
+syntax = "proto3";
+
+package shop_admin;
+
+import "acme/common/v1/v1.proto";
+import "acme/options/options.proto";
+import "acme/shop/v1/v1.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// Admin API
+//
+// Manages the catalogue.
+service CatalogueAdmin {
+  option deprecated = true;
+  option (acme.options.v1.audience) = "staff";
+
+  rpc ImportItems(stream acme.shop.v1.Item) returns (stream ImportItemsResponse) {
+    option deprecated = true;
+  }
+  rpc Ping(google.protobuf.Empty) returns (google.protobuf.Empty);
+  // Remove an item
+  //
+  // Removes an item from the catalogue.
+  rpc RemoveItem(RemoveItemRequest) returns (AuditEntry) {
+    option (acme.options.v1.http) = { post: "/v1/items:remove" body: "*" };
+    option idempotency_level = IDEMPOTENT;
+  }
+  rpc WatchItems(google.protobuf.Empty) returns (stream acme.shop.v1.Item);
+}
+
+// Who did what, when.
+message AuditEntry {
+  google.protobuf.Timestamp at = 1;
+  string actor = 2;
+}
+
+message Heartbeat {
+  // When the console was last seen.
+  google.protobuf.Timestamp value = 1;
+}
+
+message ImportItemsResponse {
+  // How many items were imported.
+  int32 value = 1;
+}
+
+// Item removed
+//
+// An item was removed from the catalogue.
+message ItemRemoved {
+  option deprecated = true;
+  option (acme.options.v1.table) = "removals";
+
+  reserved 2 to 3;
+  reserved "cause";
+
+  string sku = 1;
+  optional string reason = 4;
+}
+
+// The price of an item changed.
+message PriceChanged {
+  oneof value {
+    acme.common.v1.Money increase = 1;
+    acme.common.v1.Money decrease = 2;
+  }
+}
+
+// The item to remove.
+message RemoveItemRequest {
+  string sku = 1;
+}

@@ -1,0 +1,141 @@
+# Every construct that the ArchiMate exporter writes, as spec/formats/archimate.md maps it.
+oecm: '1.0'
+name: Example shop
+description: The shop of Example Corp & its data.
+links: [{ url: 'https://wiki.example.com/shop' }]
+x-example-review: '2026-11'
+domains:
+  sales: { name: Sales, kind: core }
+  checkout:
+    name: Kasse
+    title: Checkout
+    language: de
+    parent: sales
+    summary: Paying for the basket.
+    description: Paying for the basket, from the cart to the receipt.
+groups:
+  company: { name: Example Corp, kind: organization }
+  shop-team: { name: Shop team, parent: company, email: shop@example.com }
+people:
+  ada: { name: Ada Example, memberOf: [shop-team, company], picture: 'https://example.com/ada.png' }
+actors:
+  customer: { name: Customer, kind: person, external: true }
+systems:
+  shop:
+    name: Shop
+    domain: sales
+    owner: shop-team
+    repositories: [shop-repo]
+    lifecycle: production
+  shop-admin: { name: Shop admin, parent: shop }
+components:
+  web:
+    name: Web shop
+    system: shop
+    domain: checkout
+    kind: website
+    technologies: [TypeScript, { name: React, version: '19' }]
+    source: { repository: shop-repo, path: web }
+    tags: [frontend, public]
+  cart:
+    name: Cart service
+    system: shop
+    kind: service
+    properties: { tier: gold }
+    documentation: [{ document: cart-spec, operationId: getCart }]
+  cart-rules:
+    name: Cart rules
+    system: shop
+    parent: cart
+    kind: module
+  notifier: { name: Notifier, kind: service, environments: [production] }
+interfaces:
+  cart-http: { name: Cart HTTP API, provider: cart, protocol: https, version: v2 }
+dataStores:
+  shop-db:
+    name: Shop database
+    provider: cart
+    engine: postgresql
+    engineVersion: '16'
+tables:
+  carts:
+    name: carts
+    store: shop-db
+    domain: checkout
+    columns: [{ name: id, type: uuid, nullable: false }]
+    primaryKey: { columns: [id] }
+  cart-items:
+    name: cart_items
+    store: shop-db
+    columns: [{ name: cart_id, type: uuid }]
+    relations:
+      - { name: cart_items_cart_fk, table: carts, columns: [cart_id], targetColumns: [id] }
+      - { table: carts, columns: [cart_id], description: The cart of the item again. }
+dataSnapshots:
+  shop-db-production:
+    store: shop-db
+    origin: captured
+    environment: production
+    tables: [{ table: carts, columns: [{ name: id, type: uuid }] }]
+logSources:
+  shop-logs:
+    name: Shop logs
+    format: json
+    field: service.name
+    writers:
+      - { subject: cart, value: cart }
+      - { subject: shop-cluster, value: cluster }
+      - { subject: cart-production, value: cart-production }
+environments:
+  production: { name: Production, kind: production }
+resources:
+  shop-cluster:
+    name: Shop cluster
+    environment: production
+    kind: kubernetes-cluster
+    system: shop
+  shop-node: { name: Shop node, parent: shop-cluster, environment: production, kind: vm }
+deployments:
+  cart-production:
+    component: cart
+    environment: production
+    resources: [shop-cluster]
+    version: 2.4.0
+  admin-production: { system: shop-admin, environment: production }
+repositories:
+  shop-repo: { name: shop, url: 'https://git.example.com/shop', defaultBranch: main }
+documents:
+  cart-spec: { name: Cart API, format: openapi, url: 'https://docs.example.com/cart.yaml' }
+glossaries:
+  shop-terms: { name: Shop terms }
+terms:
+  basket: { name: Basket, glossary: shop-terms, definition: What a customer buys at once. }
+interactions:
+  customer-uses-web: { source: customer, target: web, summary: Shops, style: synchronous }
+  web-calls-cart:
+    name: Calls
+    source: web
+    target: cart-http
+    pattern: request-response
+    protocol: https
+    documentation: [{ document: cart-spec, operationId: getCart }]
+    description: "Reads and changes the cart.\u0007"
+  cart-notifies:
+    source: cart
+    target: notifier
+    style: asynchronous
+    description: Tells about checkouts.
+  cart-stores:
+    source: cart
+    target: notifier
+    pattern: batch
+    dataAccess:
+      - { table: carts, mode: read-write, description: Keeps the carts }
+      - { table: cart-items, mode: read, columns: [cart_id] }
+      - { table: carts, mode: write }
+relationships:
+  web-depends-on-cart: { type: depends-on, source: web, target: cart }
+  cart-reads-carts: { type: reads, source: cart, target: carts }
+  admin-writes-carts: { type: writes, name: Fixes carts, source: shop-admin, target: carts }
+  admin-replaces-spec: { type: replaces, name: Replaces, source: shop-admin, target: cart-spec }
+  shop-about-basket: { type: related-to, source: shop, target: basket }

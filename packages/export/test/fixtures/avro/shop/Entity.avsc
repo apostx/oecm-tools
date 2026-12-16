@@ -1,0 +1,16 @@
+{
+  "type": "record",
+  "name": "Entity",
+  "namespace": "shop",
+  "doc": "Something with an identifier.",
+  "fields": [
+    {
+      "name": "id",
+      "type": {"type": "string", "logicalType": "uuid"}
+    },
+    {
+      "name": "created",
+      "type": {"type": "long", "logicalType": "timestamp-micros"}
+    }
+  ]
+}

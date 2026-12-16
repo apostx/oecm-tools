@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Cat",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string"
+    },
+    "lives": {
+      "type": "integer",
+      "format": "int8"
+    }
+  },
+  "required": [
+    "kind"
+  ]
+}

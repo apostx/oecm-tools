@@ -1,0 +1,455 @@
+[
+  {
+    "eventTime": "1970-01-01T00:00:00Z",
+    "producer": "https://apostx.github.io/open-enterprise-context-model/",
+    "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/DatasetEvent",
+    "dataset": {
+      "namespace": "default",
+      "name": "shop-db",
+      "facets": {
+        "dataSource": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
+          "name": "Shop database",
+          "uri": "urn:oecm:shop-db"
+        },
+        "datasetType": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasetTypeDatasetFacet.json#/$defs/DatasetTypeDatasetFacet",
+          "datasetType": "DATABASE",
+          "subType": "relational"
+        },
+        "documentation": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-1-0/DocumentationDatasetFacet.json#/$defs/DocumentationDatasetFacet",
+          "description": "The database of the shop.",
+          "contentType": "text/markdown"
+        },
+        "ownership": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/OwnershipDatasetFacet.json#/$defs/OwnershipDatasetFacet",
+          "owners": [
+            {
+              "name": "group:data-team"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "eventTime": "1970-01-01T00:00:00Z",
+    "producer": "https://apostx.github.io/open-enterprise-context-model/",
+    "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/DatasetEvent",
+    "dataset": {
+      "namespace": "default",
+      "name": "warehouse",
+      "facets": {
+        "dataSource": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
+          "name": "warehouse",
+          "uri": "urn:oecm:warehouse"
+        },
+        "datasetType": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasetTypeDatasetFacet.json#/$defs/DatasetTypeDatasetFacet",
+          "datasetType": "DATABASE",
+          "subType": "analytical"
+        }
+      }
+    }
+  },
+  {
+    "eventTime": "1970-01-01T00:00:00Z",
+    "producer": "https://apostx.github.io/open-enterprise-context-model/",
+    "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/DatasetEvent",
+    "dataset": {
+      "namespace": "shop-db",
+      "name": "customers",
+      "facets": {
+        "dataSource": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
+          "name": "Shop database",
+          "uri": "urn:oecm:shop-db"
+        },
+        "datasetType": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasetTypeDatasetFacet.json#/$defs/DatasetTypeDatasetFacet",
+          "datasetType": "TABLE"
+        },
+        "documentation": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-1-0/DocumentationDatasetFacet.json#/$defs/DocumentationDatasetFacet",
+          "description": "Who buys.",
+          "contentType": "text/markdown"
+        },
+        "schema": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/SchemaDatasetFacet.json#/$defs/SchemaDatasetFacet",
+          "fields": [
+            {
+              "name": "email",
+              "type": "text"
+            },
+            {
+              "name": "country",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "eventTime": "1970-01-01T00:00:00Z",
+    "producer": "https://apostx.github.io/open-enterprise-context-model/",
+    "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/DatasetEvent",
+    "dataset": {
+      "namespace": "warehouse",
+      "name": "daily_sales",
+      "facets": {
+        "dataSource": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
+          "name": "warehouse",
+          "uri": "urn:oecm:warehouse"
+        },
+        "datasetType": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasetTypeDatasetFacet.json#/$defs/DatasetTypeDatasetFacet",
+          "datasetType": "VIEW"
+        },
+        "schema": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/SchemaDatasetFacet.json#/$defs/SchemaDatasetFacet",
+          "fields": [
+            {
+              "name": "day",
+              "type": "date"
+            },
+            {
+              "name": "revenue",
+              "type": "numeric"
+            },
+            {
+              "name": "country",
+              "type": "text"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "eventTime": "1970-01-01T00:00:00Z",
+    "producer": "https://apostx.github.io/open-enterprise-context-model/",
+    "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/DatasetEvent",
+    "dataset": {
+      "namespace": "shop-db",
+      "name": "sales.orders",
+      "facets": {
+        "dataSource": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
+          "name": "Shop database",
+          "uri": "urn:oecm:shop-db"
+        },
+        "datasetType": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasetTypeDatasetFacet.json#/$defs/DatasetTypeDatasetFacet",
+          "datasetType": "TABLE"
+        },
+        "documentation": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-1-0/DocumentationDatasetFacet.json#/$defs/DocumentationDatasetFacet",
+          "description": "One row for each order.",
+          "contentType": "text/markdown"
+        },
+        "ownership": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/OwnershipDatasetFacet.json#/$defs/OwnershipDatasetFacet",
+          "owners": [
+            {
+              "name": "person:ada"
+            }
+          ]
+        },
+        "schema": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/SchemaDatasetFacet.json#/$defs/SchemaDatasetFacet",
+          "fields": [
+            {
+              "name": "id",
+              "type": "bigint",
+              "description": "The order."
+            },
+            {
+              "name": "customer",
+              "type": "jsonb",
+              "fields": [
+                {
+                  "name": "email",
+                  "type": "text",
+                  "description": "Where to write."
+                }
+              ]
+            },
+            {
+              "name": "lines",
+              "type": "array",
+              "fields": [
+                {
+                  "name": "_element",
+                  "type": "object",
+                  "fields": [
+                    {
+                      "name": "sku",
+                      "type": "text"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "total",
+              "type": "numeric"
+            }
+          ]
+        },
+        "tags": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-0/TagsDatasetFacet.json#/$defs/TagsDatasetFacet",
+          "tags": [
+            {
+              "key": "pii",
+              "value": "true",
+              "source": "OECM"
+            },
+            {
+              "key": "core",
+              "value": "true",
+              "source": "OECM"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "eventTime": "1970-01-01T00:00:00Z",
+    "producer": "https://apostx.github.io/open-enterprise-context-model/",
+    "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/DatasetEvent",
+    "dataset": {
+      "namespace": "warehouse",
+      "name": "raw-events",
+      "facets": {
+        "dataSource": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
+          "name": "warehouse",
+          "uri": "urn:oecm:warehouse"
+        },
+        "datasetType": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasetTypeDatasetFacet.json#/$defs/DatasetTypeDatasetFacet",
+          "datasetType": "TABLE"
+        }
+      }
+    }
+  },
+  {
+    "eventTime": "1970-01-01T00:00:00Z",
+    "producer": "https://apostx.github.io/open-enterprise-context-model/",
+    "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/JobEvent",
+    "job": {
+      "namespace": "default",
+      "name": "daily-sales/lineage/aggregate",
+      "facets": {
+        "documentation": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-1-0/DocumentationJobFacet.json#/$defs/DocumentationJobFacet",
+          "description": "Sums the orders of each day.",
+          "contentType": "text/markdown"
+        }
+      }
+    },
+    "inputs": [
+      {
+        "namespace": "shop-db",
+        "name": "sales.orders"
+      },
+      {
+        "namespace": "shop-db",
+        "name": "customers"
+      }
+    ],
+    "outputs": [
+      {
+        "namespace": "warehouse",
+        "name": "daily_sales",
+        "facets": {
+          "columnLineage": {
+            "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+            "_schemaURL": "https://openlineage.io/spec/facets/1-2-0/ColumnLineageDatasetFacet.json#/$defs/ColumnLineageDatasetFacet",
+            "fields": {
+              "revenue": {
+                "inputFields": [
+                  {
+                    "namespace": "shop-db",
+                    "name": "sales.orders",
+                    "field": "total"
+                  }
+                ]
+              },
+              "country": {
+                "inputFields": [
+                  {
+                    "namespace": "shop-db",
+                    "name": "customers",
+                    "field": "country"
+                  }
+                ]
+              }
+            },
+            "dataset": [
+              {
+                "namespace": "shop-db",
+                "name": "customers",
+                "field": "email"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  },
+  {
+    "eventTime": "1970-01-01T00:00:00Z",
+    "producer": "https://apostx.github.io/open-enterprise-context-model/",
+    "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/JobEvent",
+    "job": {
+      "namespace": "default",
+      "name": "daily-sales/lineage/2"
+    },
+    "inputs": [
+      {
+        "namespace": "shop-db",
+        "name": "sales.orders"
+      },
+      {
+        "namespace": "shop-db",
+        "name": "customers"
+      }
+    ],
+    "outputs": [
+      {
+        "namespace": "warehouse",
+        "name": "daily_sales"
+      }
+    ]
+  },
+  {
+    "eventTime": "1970-01-01T00:00:00Z",
+    "producer": "https://apostx.github.io/open-enterprise-context-model/",
+    "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/JobEvent",
+    "job": {
+      "namespace": "default",
+      "name": "orders-api",
+      "facets": {
+        "documentation": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-1-0/DocumentationJobFacet.json#/$defs/DocumentationJobFacet",
+          "description": "Takes orders.",
+          "contentType": "text/markdown"
+        },
+        "ownership": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/OwnershipJobFacet.json#/$defs/OwnershipJobFacet",
+          "owners": [
+            {
+              "name": "group:data-team"
+            }
+          ]
+        },
+        "tags": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-0-0/TagsJobFacet.json#/$defs/TagsJobFacet",
+          "tags": [
+            {
+              "key": "critical",
+              "value": "true",
+              "source": "OECM"
+            }
+          ]
+        }
+      }
+    },
+    "inputs": [
+      {
+        "namespace": "default",
+        "name": "shop-db"
+      }
+    ],
+    "outputs": [
+      {
+        "namespace": "shop-db",
+        "name": "sales.orders"
+      }
+    ]
+  },
+  {
+    "eventTime": "1970-01-01T00:00:00Z",
+    "producer": "https://apostx.github.io/open-enterprise-context-model/",
+    "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/JobEvent",
+    "job": {
+      "namespace": "default",
+      "name": "reporting",
+      "facets": {
+        "documentation": {
+          "_producer": "https://apostx.github.io/open-enterprise-context-model/",
+          "_schemaURL": "https://openlineage.io/spec/facets/1-1-0/DocumentationJobFacet.json#/$defs/DocumentationJobFacet",
+          "description": "Builds the reports.",
+          "contentType": "text/markdown"
+        }
+      }
+    },
+    "inputs": [
+      {
+        "namespace": "warehouse",
+        "name": "daily_sales"
+      }
+    ],
+    "outputs": []
+  },
+  {
+    "eventTime": "1970-01-01T00:00:00Z",
+    "producer": "https://apostx.github.io/open-enterprise-context-model/",
+    "schemaURL": "https://openlineage.io/spec/2-0-2/OpenLineage.json#/$defs/JobEvent",
+    "job": {
+      "namespace": "default",
+      "name": "warehouse-loader"
+    },
+    "inputs": [
+      {
+        "namespace": "shop-db",
+        "name": "sales.orders"
+      },
+      {
+        "namespace": "warehouse",
+        "name": "daily_sales"
+      }
+    ],
+    "outputs": [
+      {
+        "namespace": "warehouse",
+        "name": "daily_sales"
+      },
+      {
+        "namespace": "warehouse",
+        "name": "raw-events"
+      }
+    ]
+  }
+]

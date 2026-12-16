@@ -1,0 +1,481 @@
+{
+  "$schema": "https://calm.finos.org/release/1.3/meta/calm.json",
+  "nodes": [
+    {
+      "unique-id": "customer",
+      "node-type": "actor",
+      "name": "Customer",
+      "description": "Customer",
+      "metadata": {
+        "external": true,
+        "kind": "person"
+      }
+    },
+    {
+      "unique-id": "payment-provider",
+      "node-type": "system",
+      "name": "Payment provider",
+      "description": "Takes card payments for the shop.",
+      "metadata": {
+        "external": true,
+        "owner": "platform"
+      }
+    },
+    {
+      "unique-id": "shop",
+      "node-type": "system",
+      "name": "Example shop",
+      "description": "Where customers buy from Example Corp.",
+      "metadata": {
+        "domain": "commerce",
+        "owner": "platform"
+      }
+    },
+    {
+      "unique-id": "orders/order-validation",
+      "node-type": "module",
+      "name": "Order validation",
+      "description": "Order validation"
+    },
+    {
+      "unique-id": "orders/orders-api",
+      "node-type": "service",
+      "name": "Orders API",
+      "description": "Takes and tracks orders.",
+      "interfaces": [
+        {
+          "unique-id": "orders/orders-events",
+          "name": "Order events",
+          "protocol": "kafka",
+          "version": "v1",
+          "metadata": {
+            "owner": "orders/team"
+          }
+        },
+        {
+          "unique-id": "orders/orders-http",
+          "name": "Orders HTTP API",
+          "protocol": "https",
+          "version": "v1",
+          "metadata": {
+            "owner": "orders/team",
+            "security": [
+              [
+                {
+                  "scheme": "orders/oauth",
+                  "scopes": [
+                    "orders.read"
+                  ]
+                }
+              ]
+            ]
+          }
+        }
+      ],
+      "metadata": {
+        "owner": "orders/team",
+        "source": {
+          "path": "services/api",
+          "repository": "orders/orders-repo"
+        },
+        "technologies": [
+          "TypeScript",
+          "Node.js"
+        ]
+      }
+    },
+    {
+      "unique-id": "orders/orders-db",
+      "node-type": "database",
+      "name": "Orders database",
+      "description": "Orders database",
+      "metadata": {
+        "owner": "orders/team",
+        "technologies": [
+          "PostgreSQL"
+        ]
+      }
+    },
+    {
+      "unique-id": "production",
+      "node-type": "environment",
+      "name": "Production",
+      "description": "Production",
+      "metadata": {
+        "kind": "production"
+      }
+    },
+    {
+      "unique-id": "staging",
+      "node-type": "environment",
+      "name": "Staging",
+      "description": "Staging",
+      "metadata": {
+        "kind": "staging"
+      }
+    },
+    {
+      "unique-id": "prod-cluster",
+      "node-type": "kubernetes-cluster",
+      "name": "Production cluster",
+      "description": "Production cluster",
+      "metadata": {
+        "owner": "platform",
+        "technologies": [
+          "Kubernetes"
+        ]
+      }
+    },
+    {
+      "unique-id": "prod-database",
+      "node-type": "database-server",
+      "name": "Production database server",
+      "description": "Production database server",
+      "metadata": {
+        "owner": "platform",
+        "technologies": [
+          "PostgreSQL 16"
+        ]
+      }
+    },
+    {
+      "unique-id": "prod-gateway",
+      "node-type": "load-balancer",
+      "name": "API gateway",
+      "description": "API gateway",
+      "metadata": {
+        "owner": "platform"
+      }
+    },
+    {
+      "unique-id": "staging-cluster",
+      "node-type": "kubernetes-cluster",
+      "name": "Staging cluster",
+      "description": "Staging cluster",
+      "metadata": {
+        "owner": "platform",
+        "technologies": [
+          "Kubernetes"
+        ]
+      }
+    }
+  ],
+  "relationships": [
+    {
+      "unique-id": "orders/customer-places-orders",
+      "description": "Places and tracks orders",
+      "relationship-type": {
+        "interacts": {
+          "actor": "customer",
+          "nodes": [
+            "orders/orders-api"
+          ]
+        }
+      },
+      "protocol": "HTTPS",
+      "metadata": {
+        "style": "synchronous",
+        "target": "orders/orders-http"
+      }
+    },
+    {
+      "unique-id": "orders/orders-api-charges-payments",
+      "description": "Charges payments",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "orders/orders-api"
+          },
+          "destination": {
+            "node": "payment-provider"
+          }
+        }
+      },
+      "protocol": "HTTPS",
+      "metadata": {
+        "style": "synchronous"
+      }
+    },
+    {
+      "unique-id": "orders/orders-api-stores-orders",
+      "description": "Reads and writes orders",
+      "relationship-type": {
+        "connects": {
+          "source": {
+            "node": "orders/orders-api"
+          },
+          "destination": {
+            "node": "orders/orders-db"
+          }
+        }
+      },
+      "metadata": {
+        "style": "synchronous",
+        "technologies": [
+          "SQL"
+        ]
+      }
+    },
+    {
+      "unique-id": "orders/orders-api:composed-of",
+      "relationship-type": {
+        "composed-of": {
+          "container": "orders/orders-api",
+          "nodes": [
+            "orders/order-validation"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "shop:composed-of",
+      "relationship-type": {
+        "composed-of": {
+          "container": "shop",
+          "nodes": [
+            "orders/orders-api",
+            "orders/orders-db"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "production:deployed-in",
+      "relationship-type": {
+        "deployed-in": {
+          "container": "production",
+          "nodes": [
+            "prod-cluster",
+            "prod-database",
+            "prod-gateway"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "staging:deployed-in",
+      "relationship-type": {
+        "deployed-in": {
+          "container": "staging",
+          "nodes": [
+            "staging-cluster"
+          ]
+        }
+      }
+    },
+    {
+      "unique-id": "orders/orders-api-production",
+      "relationship-type": {
+        "deployed-in": {
+          "container": "prod-cluster",
+          "nodes": [
+            "orders/orders-api"
+          ]
+        }
+      },
+      "metadata": {
+        "endpoints": [
+          {
+            "interface": "orders/orders-http",
+            "url": "https://api.example.com/orders"
+          },
+          {
+            "interface": "orders/orders-events",
+            "url": "kafka://kafka.example.com:9092"
+          }
+        ],
+        "environment": "production",
+        "healthChecks": [
+          {
+            "interval": 60,
+            "name": "Liveness",
+            "timeout": 1000,
+            "url": "https://api.example.com/orders/health"
+          }
+        ],
+        "instances": 3,
+        "version": "1.4.2"
+      }
+    },
+    {
+      "unique-id": "orders/orders-db-production",
+      "relationship-type": {
+        "deployed-in": {
+          "container": "prod-database",
+          "nodes": [
+            "orders/orders-db"
+          ]
+        }
+      },
+      "metadata": {
+        "environment": "production",
+        "version": "16.4"
+      }
+    }
+  ],
+  "metadata": {
+    "description": "The platform of Example Corp.\n\nIt covers payments and ordering.\n",
+    "name": "Example platform",
+    "x-example-review": "2026-01"
+  },
+  "flows": [
+    {
+      "unique-id": "orders/ordering-flow",
+      "name": "Place order",
+      "description": "A customer orders and pays.",
+      "transitions": [
+        {
+          "relationship-unique-id": "orders/customer-places-orders",
+          "sequence-number": 1,
+          "description": "The customer sends the order to the orders API."
+        },
+        {
+          "relationship-unique-id": "orders/customer-places-orders",
+          "sequence-number": 2,
+          "description": "The orders API tells the customer what is wrong.",
+          "direction": "destination-to-source"
+        },
+        {
+          "relationship-unique-id": "orders/orders-api-stores-orders",
+          "sequence-number": 3,
+          "description": "The orders API stores the order."
+        },
+        {
+          "relationship-unique-id": "orders/orders-api-charges-payments",
+          "sequence-number": 4,
+          "description": "The orders API asks the payment provider to charge the card."
+        },
+        {
+          "relationship-unique-id": "orders/customer-places-orders",
+          "sequence-number": 5,
+          "description": "The orders API tells the customer that the payment failed.",
+          "direction": "destination-to-source"
+        },
+        {
+          "relationship-unique-id": "orders/customer-places-orders",
+          "sequence-number": 6,
+          "description": "The orders API confirms the order to the customer.",
+          "direction": "destination-to-source"
+        }
+      ],
+      "metadata": {
+        "domain": "orders/ordering",
+        "owner": "orders/team",
+        "phases": [
+          {
+            "id": "ordering",
+            "name": "Ordering",
+            "start": "submit"
+          },
+          {
+            "id": "payment",
+            "name": "Payment",
+            "start": "charge"
+          }
+        ],
+        "startedBy": [
+          "customer"
+        ],
+        "steps": [
+          {
+            "description": "The customer sends the order to the orders API.",
+            "id": "submit",
+            "interaction": "orders/customer-places-orders",
+            "kind": "interaction"
+          },
+          {
+            "description": "The orders API checks the order.",
+            "kind": "action",
+            "performer": "orders/order-validation"
+          },
+          {
+            "branches": [
+              {
+                "condition": "The order is valid",
+                "default": true
+              },
+              {
+                "condition": "The order is not valid",
+                "steps": [
+                  {
+                    "description": "The orders API tells the customer what is wrong.",
+                    "interaction": "orders/customer-places-orders",
+                    "kind": "interaction",
+                    "leg": "response"
+                  },
+                  {
+                    "kind": "end",
+                    "outcome": "cancelled"
+                  }
+                ]
+              }
+            ],
+            "kind": "choice"
+          },
+          {
+            "description": "The orders API stores the order.",
+            "interaction": "orders/orders-api-stores-orders",
+            "kind": "interaction"
+          },
+          {
+            "description": "The orders API asks the payment provider to charge the card.",
+            "id": "charge",
+            "interaction": "orders/orders-api-charges-payments",
+            "kind": "interaction",
+            "onFailure": {
+              "description": "The card cannot be charged.",
+              "steps": [
+                {
+                  "description": "The orders API tells the customer that the payment failed.",
+                  "interaction": "orders/customer-places-orders",
+                  "kind": "interaction",
+                  "leg": "response"
+                },
+                {
+                  "kind": "end",
+                  "outcome": "failure"
+                }
+              ]
+            },
+            "retry": {
+              "backoff": "exponential from 1 second",
+              "maxAttempts": 3
+            }
+          },
+          {
+            "branches": [
+              {
+                "name": "Answer",
+                "steps": [
+                  {
+                    "description": "The orders API confirms the order to the customer.",
+                    "interaction": "orders/customer-places-orders",
+                    "kind": "interaction",
+                    "leg": "response"
+                  }
+                ]
+              },
+              {
+                "name": "Announce",
+                "steps": [
+                  {
+                    "asyncBoundary": true,
+                    "description": "The orders API publishes that the order was placed.",
+                    "kind": "action",
+                    "performer": "orders/orders-api"
+                  }
+                ]
+              }
+            ],
+            "kind": "parallel"
+          },
+          {
+            "kind": "end",
+            "outcome": "success"
+          }
+        ],
+        "trigger": "A customer submits the basket in the shop."
+      }
+    }
+  ]
+}

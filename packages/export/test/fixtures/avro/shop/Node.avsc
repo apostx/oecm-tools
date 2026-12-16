@@ -1,0 +1,14 @@
+{
+  "type": "record",
+  "name": "Node",
+  "namespace": "shop",
+  "doc": "A node of a tree of categories.",
+  "fields": [
+    {"name": "name", "type": "string"},
+    {
+      "name": "children",
+      "type": {"type": "array", "items": "shop.Node"},
+      "default": []
+    }
+  ]
+}

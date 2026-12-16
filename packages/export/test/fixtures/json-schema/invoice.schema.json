@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Invoice",
+  "type": "object",
+  "properties": {
+    "local": {
+      "$ref": "#/$defs/Money"
+    },
+    "billed": {
+      "$ref": "#/$defs/acme.billing.v1.Money"
+    },
+    "alias": {
+      "$ref": "#/$defs/Alias"
+    }
+  },
+  "$defs": {
+    "Alias": {
+      "title": "Alias",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Money"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "Money": {
+      "title": "Money",
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "string",
+          "format": "decimal"
+        },
+        "currency": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "currency"
+      ]
+    },
+    "acme.billing.v1.Money": {
+      "title": "Money",
+      "type": "object",
+      "properties": {
+        "cents": {
+          "type": "integer",
+          "format": "int64"
+        }
+      },
+      "required": [
+        "cents"
+      ]
+    }
+  }
+}

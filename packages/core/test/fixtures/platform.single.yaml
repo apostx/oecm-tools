@@ -1,0 +1,443 @@
+# examples/platform as one document: the same model, so the same normalized form.
+oecm: '1.0'
+name: Example platform
+description: |
+  The platform of Example Corp.
+
+  It covers payments and ordering.
+x-example-review: 2026-01
+models:
+  - oecm: '1.0'
+    namespace: orders
+    name: Orders service
+    groups:
+      team:
+        name: Orders team
+        kind: team
+        parent: /platform
+        email: orders@example.com
+    domains:
+      ordering:
+        name: Ordering
+        summary: Taking and tracking orders.
+        owner: team
+        parent: /commerce
+        tags: [core, customer-facing]
+        lifecycle: active
+    relationships:
+      ordering-depends-on-payments:
+        type: depends-on
+        source: ordering
+        target: /payments
+      orders-api-reads-orders:
+        type: reads
+        source: orders-api
+        target: orders-data
+      orders-api-writes-orders:
+        type: writes
+        source: orders-api
+        target: orders-data
+    dataStores:
+      orders-data:
+        name: Orders data
+        summary: Orders and the items in them.
+        kind: relational
+        engine: PostgreSQL 16
+        provider: orders-db
+        owner: team
+        enums:
+          - name: order_status
+            values:
+              - { name: pending, description: 'Placed, not paid yet.' }
+              - { name: paid }
+              - { name: shipped }
+    tables:
+      orders:
+        name: orders
+        store: orders-data
+        domain: ordering
+        description: One row for each order.
+        columns:
+          - { name: id, type: bigint, autoIncrement: true }
+          - { name: customer_ref, type: uuid, nullable: false, description: The customer in the shop. }
+          - { name: status, type: order_status, nullable: false, default: pending }
+          - { name: total, type: 'numeric(12,2)', nullable: false, checks: [{ expression: total >= 0 }] }
+          - { name: placed_at, type: timestamptz, nullable: false, defaultExpression: now() }
+        primaryKey: { columns: [id] }
+        indexes:
+          - name: orders_customer_idx
+            columns: [customer_ref, { column: placed_at, order: desc }]
+      order-items:
+        name: order_items
+        store: orders-data
+        domain: ordering
+        columns:
+          - { name: order_id, type: bigint }
+          - { name: line, type: integer }
+          - { name: sku, type: text, nullable: false }
+          - { name: quantity, type: integer, nullable: false, checks: [{ expression: quantity > 0 }] }
+        primaryKey: { columns: [order_id, line] }
+        relations:
+          - { name: order_items_order_fk, columns: [order_id], table: orders, onDelete: cascade }
+    types:
+      order:
+        summary: An order of a customer.
+        owner: team
+        domain: ordering
+        fields:
+          - { name: id, scalar: uuid, required: true, readOnly: true }
+          - { name: status, type: order-status, required: true }
+          - name: items
+            list: { type: order-item }
+            required: true
+            minItems: 1
+          - { name: total, type: money, required: true, readOnly: true }
+          - { name: placedAt, scalar: date-time, required: true, readOnly: true }
+      order-item:
+        summary: A product in an order, and how many of it.
+        fields:
+          - { name: sku, scalar: string, required: true, pattern: '^[A-Z0-9-]+$' }
+          - { name: quantity, scalar: int32, required: true, minimum: 1 }
+          - { name: price, type: money, required: true, readOnly: true }
+      order-status:
+        summary: Where an order is.
+        enum:
+          - { name: placed, description: 'Placed, not paid yet.' }
+          - { name: paid }
+          - { name: shipped }
+          - { name: cancelled }
+      money:
+        summary: An amount of money in a currency.
+        fields:
+          - { name: amount, scalar: decimal, required: true, precision: 12, scale: 2 }
+          - { name: currency, scalar: string, required: true, pattern: '^[A-Z]{3}$', examples: [EUR] }
+      problem:
+        summary: An error, as RFC 9457 describes it.
+        fields:
+          - { name: type, scalar: string, format: uri }
+          - { name: title, scalar: string, required: true }
+          - { name: status, scalar: int32 }
+          - { name: detail, scalar: string }
+    operations:
+      list-orders:
+        interface: orders-http
+        summary: Lists orders, the newest first.
+        tags: [orders]
+        input:
+          fields:
+            - { name: status, type: order-status, description: Only orders with this status. }
+            - { name: limit, scalar: int32, minimum: 1, maximum: 100, default: 20 }
+        output: { list: { type: order } }
+        bindings:
+          http:
+            method: get
+            path: /orders
+            parameters: { status: { in: query }, limit: { in: query } }
+          graphql: {}
+          avro: {}
+      get-order:
+        interface: orders-http
+        summary: Gets an order.
+        tags: [orders]
+        input:
+          fields: [{ name: id, scalar: uuid, required: true }]
+        output: { type: order }
+        errors:
+          - { name: not-found, type: problem, description: No order has the id. }
+        bindings:
+          http:
+            method: get
+            path: /orders/{id}
+            responses:
+              - { status: 200 }
+              - { status: 404, outcomes: [not-found], mediaTypes: [application/problem+json] }
+          graphql: {}
+          avro: {}
+      place-order:
+        interface: orders-http
+        summary: Places an order.
+        tags: [orders]
+        input:
+          fields:
+            - name: items
+              list: { type: order-item }
+              required: true
+              minItems: 1
+        output: { type: order }
+        errors:
+          - { name: invalid, type: problem, description: The order cannot be placed as given. }
+        security: [[{ scheme: oauth, scopes: [orders.write] }]]
+        bindings:
+          http:
+            method: post
+            path: /orders
+            responses:
+              - { status: 201 }
+              - { status: 422, outcomes: [invalid], mediaTypes: [application/problem+json] }
+          graphql: { root: mutation }
+          avro: {}
+      publish-order-events:
+        interface: orders-events
+        action: send
+        summary: Publishes what happens to orders.
+        channel: order-events
+    messages:
+      order-placed:
+        summary: An order was placed.
+        payload: { type: order }
+        key: { scalar: uuid, description: The id of the order. }
+        contentType: application/json
+      order-shipped:
+        summary: An order was shipped.
+        payload:
+          fields:
+            - { name: orderId, scalar: uuid, required: true }
+            - { name: shippedAt, scalar: date-time, required: true }
+        key: { scalar: uuid, description: The id of the order. }
+        contentType: application/json
+    channels:
+      order-events:
+        summary: What happens to orders.
+        address: orders.events
+        owner: team
+        messages: [order-placed, order-shipped]
+    securitySchemes:
+      oauth:
+        name: OAuth 2.0
+        kind: oauth2
+        flows:
+          clientCredentials:
+            tokenUrl: https://auth.example.com/oauth/token
+            scopes: { orders.read: Read orders, orders.write: Place orders }
+    repositories:
+      orders-repo:
+        name: orders
+        url: https://git.example.com/shop/orders
+        kind: git
+        defaultBranch: main
+        owner: team
+    components:
+      orders-api:
+        name: Orders API
+        summary: Takes and tracks orders.
+        kind: service
+        system: /shop
+        owner: team
+        technologies: [TypeScript, Node.js]
+        source: { repository: orders-repo, path: services/api }
+      order-validation:
+        name: Order validation
+        kind: module
+        parent: orders-api
+      orders-db:
+        name: Orders database
+        kind: database
+        system: /shop
+        owner: team
+        technologies: [PostgreSQL]
+    interfaces:
+      orders-http:
+        name: Orders HTTP API
+        provider: orders-api
+        protocol: https
+        version: v1
+        owner: team
+        security: [[{ scheme: oauth, scopes: [orders.read] }]]
+        formats:
+          avro: { protocol: Orders }
+          backstage: { apiType: openapi }
+      orders-events:
+        name: Order events
+        provider: orders-api
+        protocol: kafka
+        version: v1
+        owner: team
+    interactions:
+      customer-places-orders:
+        summary: Places and tracks orders
+        source: /customer
+        target: orders-http
+        style: synchronous
+        protocol: https
+      orders-api-stores-orders:
+        summary: Reads and writes orders
+        source: orders-api
+        target: orders-db
+        style: synchronous
+        technologies: [SQL]
+      orders-api-charges-payments:
+        summary: Charges payments
+        source: orders-api
+        target: /payment-provider
+        style: synchronous
+        protocol: https
+    deployments:
+      orders-api-production:
+        component: orders-api
+        environment: /production
+        resources: [/prod-cluster]
+        version: 1.4.2
+        instances: 3
+        endpoints:
+          - { url: https://api.example.com/orders, interface: orders-http }
+          - { url: kafka://kafka.example.com:9092, interface: orders-events }
+        healthChecks:
+          - { name: Liveness, url: https://api.example.com/orders/health, interval: 60, timeout: 1000 }
+      orders-db-production:
+        component: orders-db
+        environment: /production
+        resources: [/prod-database]
+        version: '16.4'
+    logSources:
+      orders-api-logs:
+        name: Orders API logs
+        writers: [{ subject: orders-api-production, value: orders-api }]
+        kind: application
+        format: json
+        platform: opensearch
+        storage: data-stream
+        field: service.name
+        locations: [{ name: logs-app-production, environments: [/production] }]
+        links:
+          - { url: https://logs.example.com/app/orders-api, title: Log search }
+    flows:
+      ordering-flow:
+        name: Place order
+        summary: A customer orders and pays.
+        domain: ordering
+        owner: team
+        trigger: A customer submits the basket in the shop.
+        startedBy: [/customer]
+        phases:
+          - { id: ordering, name: Ordering, start: submit }
+          - { id: payment, name: Payment, start: charge }
+        steps:
+          - kind: interaction
+            id: submit
+            interaction: customer-places-orders
+            description: The customer sends the order to the orders API.
+          - kind: action
+            performer: order-validation
+            description: The orders API checks the order.
+          - kind: choice
+            branches:
+              - { condition: The order is valid, default: true }
+              - condition: The order is not valid
+                steps:
+                  - kind: interaction
+                    interaction: customer-places-orders
+                    leg: response
+                    description: The orders API tells the customer what is wrong.
+                  - { kind: end, outcome: cancelled }
+          - kind: interaction
+            interaction: orders-api-stores-orders
+            description: The orders API stores the order.
+          - kind: interaction
+            id: charge
+            interaction: orders-api-charges-payments
+            description: The orders API asks the payment provider to charge the card.
+            retry: { maxAttempts: 3, backoff: exponential from 1 second }
+            onFailure:
+              description: The card cannot be charged.
+              steps:
+                - kind: interaction
+                  interaction: customer-places-orders
+                  leg: response
+                  description: The orders API tells the customer that the payment failed.
+                - { kind: end, outcome: failure }
+          - kind: parallel
+            branches:
+              - name: Answer
+                steps:
+                  - kind: interaction
+                    interaction: customer-places-orders
+                    leg: response
+                    description: The orders API confirms the order to the customer.
+              - name: Announce
+                steps:
+                  - kind: action
+                    performer: orders-api
+                    asyncBoundary: true
+                    description: The orders API publishes that the order was placed.
+          - { kind: end, outcome: success }
+groups:
+  platform:
+    name: Platform group
+    kind: department
+people:
+  ada:
+    name: Ada Example
+    email: ada@example.com
+    memberOf: [platform, orders/team]
+domains:
+  commerce:
+    name: Commerce
+    summary: Selling to customers.
+    owner: platform
+  payments:
+    name: Payments
+    summary: Selling to customers.
+    owner: ada
+    parent: commerce
+    links:
+      - url: https://docs.example.com/payments
+        title: Payments handbook
+        type: documentation
+        formats:
+          backstage: { icon: docs }
+    properties:
+      cost-center: 4711
+      regulated: true
+actors:
+  customer: { name: Customer, kind: person, external: true }
+systems:
+  shop:
+    name: Example shop
+    summary: Where customers buy from Example Corp.
+    domain: commerce
+    owner: platform
+  payment-provider:
+    name: Payment provider
+    summary: Takes card payments for the shop.
+    external: true
+    owner: platform
+environments:
+  production: { name: Production, kind: production }
+  staging: { name: Staging, kind: staging }
+resources:
+  prod-cluster:
+    name: Production cluster
+    kind: kubernetes-cluster
+    environment: production
+    technologies: [Kubernetes]
+    owner: platform
+  prod-database:
+    name: Production database server
+    kind: database-server
+    environment: production
+    technologies: [PostgreSQL 16]
+    owner: platform
+  prod-gateway:
+    name: API gateway
+    kind: load-balancer
+    environment: production
+    owner: platform
+  staging-cluster:
+    name: Staging cluster
+    kind: kubernetes-cluster
+    environment: staging
+    technologies: [Kubernetes]
+    owner: platform
+views:
+  shop-inside:
+    kind: container
+    name: Inside the shop
+    description: The parts of the shop and who uses them.
+    scope: shop
+    layout: { direction: left-right }
+  order-placing:
+    kind: dynamic
+    name: Placing an order
+    flow: orders/ordering-flow
+styles:
+  databases: { target: element, tag: database, shape: cylinder, background: '#438dd5' }

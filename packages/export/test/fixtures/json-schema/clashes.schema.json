@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Clashes",
+  "type": "object",
+  "properties": {
+    "names": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "allOf": [
+        {
+          "propertyNames": {
+            "type": "string",
+            "maxLength": 5
+          }
+        }
+      ]
+    },
+    "maybe": {
+      "allOf": [
+        {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "currency": {
+                  "const": "EUR"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      ],
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Money"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "tagged": {
+      "$ref": "#/$defs/Tagged"
+    },
+    "other-tagged": {
+      "$ref": "#/$defs/OtherTagged"
+    }
+  },
+  "$defs": {
+    "Base": {
+      "title": "Base",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      },
+      "required": [
+        "id"
+      ]
+    },
+    "Money": {
+      "title": "Money",
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "string",
+          "format": "decimal"
+        },
+        "currency": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "amount",
+        "currency"
+      ]
+    },
+    "OtherTagged": {
+      "$anchor": "tag",
+      "title": "OtherTagged",
+      "type": "object"
+    },
+    "Tagged": {
+      "title": "Tagged",
+      "type": "object",
+      "unevaluatedProperties": false,
+      "allOf": [
+        {
+          "$ref": "#/$defs/Base"
+        }
+      ]
+    }
+  }
+}

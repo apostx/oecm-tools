@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://schemas.example.com/objects.json",
+  "$vocabulary": {
+    "https://json-schema.org/draft/2020-12/vocab/applicator": true,
+    "https://json-schema.org/draft/2020-12/vocab/core": true
+  },
+  "$anchor": "objects",
+  "$comment": "Objects with a kind.",
+  "title": "Objects",
+  "description": "Keywords of objects that the shared type system does not have.",
+  "type": "object",
+  "properties": {
+    "kind": {
+      "type": "string"
+    },
+    "size": {
+      "type": "integer",
+      "format": "int32"
+    }
+  },
+  "patternProperties": {
+    "^x-": {
+      "type": "string"
+    }
+  },
+  "propertyNames": {
+    "type": "string",
+    "maxLength": 20
+  },
+  "minProperties": 1,
+  "maxProperties": 10,
+  "dependentRequired": {
+    "size": [
+      "kind"
+    ]
+  },
+  "dependentSchemas": {
+    "kind": {
+      "type": "object",
+      "properties": {
+        "size": {}
+      },
+      "required": [
+        "size"
+      ]
+    }
+  },
+  "unevaluatedProperties": {
+    "type": "string"
+  },
+  "allOf": [
+    {
+      "type": "object",
+      "minProperties": 1
+    }
+  ],
+  "anyOf": [
+    {
+      "type": "object",
+      "properties": {
+        "kind": {}
+      },
+      "required": [
+        "kind"
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "size": {}
+      },
+      "required": [
+        "size"
+      ]
+    }
+  ],
+  "not": {
+    "type": "object",
+    "maxProperties": 0
+  },
+  "if": {
+    "type": "object",
+    "properties": {
+      "kind": {
+        "const": "big"
+      }
+    },
+    "required": [
+      "kind"
+    ]
+  },
+  "then": {
+    "type": "object",
+    "properties": {
+      "size": {
+        "type": "integer",
+        "format": "int32",
+        "minimum": 100
+      }
+    }
+  },
+  "else": {
+    "type": "object",
+    "properties": {
+      "size": {
+        "type": "integer",
+        "format": "int32",
+        "maximum": 99
+      }
+    }
+  }
+}

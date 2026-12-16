@@ -1,0 +1,16 @@
+{
+  "type": "record",
+  "name": "OrderShipped",
+  "namespace": "orders",
+  "doc": "An order was shipped.",
+  "fields": [
+    {
+      "name": "orderId",
+      "type": {"type": "string", "logicalType": "uuid"}
+    },
+    {
+      "name": "shippedAt",
+      "type": {"type": "long", "logicalType": "timestamp-micros"}
+    }
+  ]
+}

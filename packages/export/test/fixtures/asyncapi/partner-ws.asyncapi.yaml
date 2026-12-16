@@ -1,0 +1,51 @@
+asyncapi: 3.0.0
+info:
+  title: partner-ws
+  version: "0.9"
+  license:
+    name: Partner license
+    url: https://example.com/license
+    x-terms: partner
+servers:
+  partner-production:
+    host: ws.example.com
+    protocol: wss
+    pathname: /partner
+    title: Production
+  partner-production-2:
+    host: ws.example.com
+    protocol: ws
+    title: Production
+    variables:
+      scheme:
+        enum:
+          - ws
+          - wss
+        default: wss
+  partner-production-3:
+    host: "{host}:8080"
+    protocol: ws
+    title: Production
+    variables:
+      host:
+        default: ws.example.com
+channels:
+  partner-feed:
+    address: /feed/{id}/{note_kind}
+    messages:
+      PartnerNote:
+        $ref: "#/components/messages/PartnerNote"
+    parameters:
+      id: {}
+      note_kind: {}
+operations:
+  feed:
+    action: send
+    channel:
+      $ref: "#/channels/partner-feed"
+components:
+  messages:
+    PartnerNote:
+      payload:
+        type: string
+      name: PartnerNote

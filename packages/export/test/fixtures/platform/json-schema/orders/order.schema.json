@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Order",
+  "description": "An order of a customer.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "readOnly": true,
+      "type": "string",
+      "format": "uuid"
+    },
+    "status": {
+      "$ref": "#/$defs/OrderStatus"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/OrderItem"
+      },
+      "minItems": 1
+    },
+    "total": {
+      "readOnly": true,
+      "$ref": "#/$defs/Money"
+    },
+    "placedAt": {
+      "readOnly": true,
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "id",
+    "status",
+    "items",
+    "total",
+    "placedAt"
+  ],
+  "$defs": {
+    "Money": {
+      "title": "Money",
+      "description": "An amount of money in a currency.",
+      "type": "object",
+      "properties": {
+        "amount": {
+          "type": "string",
+          "format": "decimal"
+        },
+        "currency": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$",
+          "examples": [
+            "EUR"
+          ]
+        }
+      },
+      "required": [
+        "amount",
+        "currency"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "A product in an order, and how many of it.",
+      "type": "object",
+      "properties": {
+        "sku": {
+          "type": "string",
+          "pattern": "^[A-Z0-9-]+$"
+        },
+        "quantity": {
+          "type": "integer",
+          "format": "int32",
+          "minimum": 1
+        },
+        "price": {
+          "readOnly": true,
+          "$ref": "#/$defs/Money"
+        }
+      },
+      "required": [
+        "sku",
+        "quantity",
+        "price"
+      ]
+    },
+    "OrderStatus": {
+      "title": "OrderStatus",
+      "description": "Where an order is.",
+      "type": "string",
+      "oneOf": [
+        {
+          "description": "Placed, not paid yet.",
+          "const": "placed"
+        },
+        {
+          "const": "paid"
+        },
+        {
+          "const": "shipped"
+        },
+        {
+          "const": "cancelled"
+        }
+      ]
+    }
+  }
+}
