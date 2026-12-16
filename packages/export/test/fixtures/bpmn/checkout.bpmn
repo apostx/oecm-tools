@@ -1,0 +1,392 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:oecm="https://apostx.github.io/open-enterprise-context-model/vocab/0.1/" id="definitions" targetNamespace="urn:oecm:checkout" exporter="OECM" exporterVersion="0.1">
+  <bpmn:resource id="resource-cart" name="Cart service" />
+  <bpmn:resource id="resource-clerk" name="Clerk" />
+  <bpmn:resource id="resource-customer" name="Customer" />
+  <bpmn:resource id="resource-web" name="Web shop" />
+  <bpmn:message id="message-payment-received" name="PaymentReceived" />
+  <bpmn:category id="flow-checkout__phases">
+    <bpmn:categoryValue id="flow-checkout__phase-basket" value="Basket" />
+    <bpmn:categoryValue id="flow-checkout__phase-payment" value="Payment" />
+  </bpmn:category>
+  <bpmn:process id="flow-checkout" name="Check out" isExecutable="false">
+    <bpmn:documentation>A customer pays for the basket, from the cart to the receipt.</bpmn:documentation>
+    <bpmn:extensionElements>
+      <oecm:property name="summary" value="A customer pays for the basket." />
+      <oecm:property name="domain" value="sales" />
+      <oecm:property name="links" value="[{&quot;url&quot;:&quot;https://wiki.example.com/checkout&quot;}]" />
+      <oecm:property name="owner" value="shop-team" />
+      <oecm:property name="title" value="Checkout" />
+    </bpmn:extensionElements>
+    <bpmn:startEvent id="flow-checkout__start" name="The customer opens the basket.">
+      <bpmn:extensionElements>
+        <oecm:property name="startedBy" value="customer" />
+      </bpmn:extensionElements>
+    </bpmn:startEvent>
+    <bpmn:userTask id="flow-checkout__step-open" name="Shops">
+      <bpmn:extensionElements>
+        <oecm:property name="interaction" value="customer-uses-web" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>flow-checkout__phase-basket</bpmn:categoryValueRef>
+      <bpmn:performer id="flow-checkout__step-open-performer">
+        <bpmn:resourceRef>resource-customer</bpmn:resourceRef>
+      </bpmn:performer>
+    </bpmn:userTask>
+    <bpmn:serviceTask id="flow-checkout__at-2" name="The web shop loads the cart.">
+      <bpmn:extensionElements>
+        <oecm:property name="interaction" value="web-calls-cart" />
+        <oecm:property name="environments" value="production" />
+        <oecm:property name="retry" value="{&quot;backoff&quot;:&quot;exponential from 1 second&quot;,&quot;maxAttempts&quot;:3}" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>flow-checkout__phase-basket</bpmn:categoryValueRef>
+      <bpmn:performer id="flow-checkout__at-2-performer">
+        <bpmn:resourceRef>resource-web</bpmn:resourceRef>
+      </bpmn:performer>
+    </bpmn:serviceTask>
+    <bpmn:boundaryEvent id="flow-checkout__at-2-failure" name="The cart is down." attachedToRef="flow-checkout__at-2">
+      <bpmn:categoryValueRef>flow-checkout__phase-basket</bpmn:categoryValueRef>
+      <bpmn:errorEventDefinition id="flow-checkout__at-2-failure-error" />
+    </bpmn:boundaryEvent>
+    <bpmn:serviceTask id="flow-checkout__at-2-f-1" name="The web shop shows a cached cart.">
+      <bpmn:categoryValueRef>flow-checkout__phase-basket</bpmn:categoryValueRef>
+      <bpmn:performer id="flow-checkout__at-2-f-1-performer">
+        <bpmn:resourceRef>resource-web</bpmn:resourceRef>
+      </bpmn:performer>
+    </bpmn:serviceTask>
+    <bpmn:inclusiveGateway id="flow-checkout__at-3-split" name="What is in the basket?" gatewayDirection="Diverging" default="flow-checkout__flow-7">
+      <bpmn:categoryValueRef>flow-checkout__phase-basket</bpmn:categoryValueRef>
+    </bpmn:inclusiveGateway>
+    <bpmn:userTask id="flow-checkout__at-3-b1-1" name="The clerk packs the goods.">
+      <bpmn:categoryValueRef>flow-checkout__phase-basket</bpmn:categoryValueRef>
+      <bpmn:performer id="flow-checkout__at-3-b1-1-performer">
+        <bpmn:resourceRef>resource-clerk</bpmn:resourceRef>
+      </bpmn:performer>
+    </bpmn:userTask>
+    <bpmn:sendTask id="flow-checkout__at-3-b2-1" name="cart-tells-mailer">
+      <bpmn:extensionElements>
+        <oecm:property name="interaction" value="cart-tells-mailer" />
+        <oecm:property name="asyncBoundary" value="true" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>flow-checkout__phase-basket</bpmn:categoryValueRef>
+      <bpmn:performer id="flow-checkout__at-3-b2-1-performer">
+        <bpmn:resourceRef>resource-cart</bpmn:resourceRef>
+      </bpmn:performer>
+    </bpmn:sendTask>
+    <bpmn:inclusiveGateway id="flow-checkout__at-3-join" gatewayDirection="Converging">
+      <bpmn:categoryValueRef>flow-checkout__phase-basket</bpmn:categoryValueRef>
+    </bpmn:inclusiveGateway>
+    <bpmn:callActivity id="flow-checkout__step-pay" name="Payment" calledElement="flow-payment">
+      <bpmn:categoryValueRef>flow-checkout__phase-payment</bpmn:categoryValueRef>
+    </bpmn:callActivity>
+    <bpmn:eventBasedGateway id="flow-checkout__at-5" gatewayDirection="Diverging">
+      <bpmn:categoryValueRef>flow-checkout__phase-payment</bpmn:categoryValueRef>
+    </bpmn:eventBasedGateway>
+    <bpmn:intermediateCatchEvent id="flow-checkout__at-5-wait" name="PaymentReceived">
+      <bpmn:categoryValueRef>flow-checkout__phase-payment</bpmn:categoryValueRef>
+      <bpmn:messageEventDefinition id="flow-checkout__at-5-wait-message" messageRef="message-payment-received" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:intermediateCatchEvent id="flow-checkout__at-5-timeout" name="No money in two days.">
+      <bpmn:categoryValueRef>flow-checkout__phase-payment</bpmn:categoryValueRef>
+      <bpmn:timerEventDefinition id="flow-checkout__at-5-timeout-timer">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">2 days</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:endEvent id="flow-checkout__at-5-t-1" name="cancelled">
+      <bpmn:categoryValueRef>flow-checkout__phase-payment</bpmn:categoryValueRef>
+      <bpmn:terminateEventDefinition id="flow-checkout__at-5-t-1-terminate" />
+    </bpmn:endEvent>
+    <bpmn:parallelGateway id="flow-checkout__at-6-split" gatewayDirection="Diverging">
+      <bpmn:categoryValueRef>flow-checkout__phase-payment</bpmn:categoryValueRef>
+    </bpmn:parallelGateway>
+    <bpmn:receiveTask id="flow-checkout__at-6-b1-1" name="Calls the cart">
+      <bpmn:extensionElements>
+        <oecm:property name="interaction" value="web-calls-cart" />
+        <oecm:property name="leg" value="response" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>flow-checkout__phase-payment</bpmn:categoryValueRef>
+      <bpmn:performer id="flow-checkout__at-6-b1-1-performer">
+        <bpmn:resourceRef>resource-web</bpmn:resourceRef>
+      </bpmn:performer>
+    </bpmn:receiveTask>
+    <bpmn:intermediateCatchEvent id="flow-checkout__at-6-b2-1" name="The mailer waits an hour.">
+      <bpmn:categoryValueRef>flow-checkout__phase-payment</bpmn:categoryValueRef>
+      <bpmn:timerEventDefinition id="flow-checkout__at-6-b2-1-timer">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression">1 hour</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:intermediateCatchEvent>
+    <bpmn:parallelGateway id="flow-checkout__at-6-join" gatewayDirection="Converging">
+      <bpmn:categoryValueRef>flow-checkout__phase-payment</bpmn:categoryValueRef>
+    </bpmn:parallelGateway>
+    <bpmn:receiveTask id="flow-checkout__at-7" name="The clerk checks the payment.">
+      <bpmn:extensionElements>
+        <oecm:property name="x-sla" value="4h" />
+        <oecm:property name="manual" value="true" />
+      </bpmn:extensionElements>
+      <bpmn:categoryValueRef>flow-checkout__phase-payment</bpmn:categoryValueRef>
+    </bpmn:receiveTask>
+    <bpmn:endEvent id="flow-checkout__end">
+      <bpmn:categoryValueRef>flow-checkout__phase-payment</bpmn:categoryValueRef>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow-checkout__flow-1" sourceRef="flow-checkout__at-2-failure" targetRef="flow-checkout__at-2-f-1" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-2" sourceRef="flow-checkout__step-open" targetRef="flow-checkout__at-2" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-3" name="Goods" sourceRef="flow-checkout__at-3-split" targetRef="flow-checkout__at-3-b1-1">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Goods</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow-checkout__flow-4" name="Vouchers" sourceRef="flow-checkout__at-3-split" targetRef="flow-checkout__at-3-b2-1">
+      <bpmn:extensionElements>
+        <oecm:property name="x-review" value="open" />
+      </bpmn:extensionElements>
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Vouchers</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow-checkout__flow-5" sourceRef="flow-checkout__at-3-b1-1" targetRef="flow-checkout__at-3-join" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-6" sourceRef="flow-checkout__at-3-b2-1" targetRef="flow-checkout__at-3-join" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-7" name="Nothing" sourceRef="flow-checkout__at-3-split" targetRef="flow-checkout__at-3-join">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Nothing</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow-checkout__flow-8" sourceRef="flow-checkout__at-2" targetRef="flow-checkout__at-3-split" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-9" sourceRef="flow-checkout__at-2-f-1" targetRef="flow-checkout__at-3-split" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-10" sourceRef="flow-checkout__at-3-join" targetRef="flow-checkout__step-pay" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-11" sourceRef="flow-checkout__at-5" targetRef="flow-checkout__at-5-wait" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-12" sourceRef="flow-checkout__at-5" targetRef="flow-checkout__at-5-timeout" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-13" sourceRef="flow-checkout__at-5-timeout" targetRef="flow-checkout__at-5-t-1" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-14" sourceRef="flow-checkout__step-pay" targetRef="flow-checkout__at-5" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-15" name="Receipt" sourceRef="flow-checkout__at-6-split" targetRef="flow-checkout__at-6-b1-1" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-16" sourceRef="flow-checkout__at-6-split" targetRef="flow-checkout__at-6-b2-1" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-17" sourceRef="flow-checkout__at-6-b1-1" targetRef="flow-checkout__at-6-join" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-18" sourceRef="flow-checkout__at-6-b2-1" targetRef="flow-checkout__at-6-join" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-19" sourceRef="flow-checkout__at-5-wait" targetRef="flow-checkout__at-6-split" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-20" sourceRef="flow-checkout__at-6-join" targetRef="flow-checkout__at-7" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-21" sourceRef="flow-checkout__start" targetRef="flow-checkout__step-open" />
+    <bpmn:sequenceFlow id="flow-checkout__flow-22" sourceRef="flow-checkout__at-7" targetRef="flow-checkout__end" />
+    <bpmn:group id="flow-checkout__group-basket" categoryValueRef="flow-checkout__phase-basket" />
+    <bpmn:group id="flow-checkout__group-payment" categoryValueRef="flow-checkout__phase-payment">
+      <bpmn:documentation>Until the money is in.</bpmn:documentation>
+      <bpmn:extensionElements>
+        <oecm:property name="title" value="Paying" />
+      </bpmn:extensionElements>
+    </bpmn:group>
+  </bpmn:process>
+  <bpmn:process id="flow-payment" name="Payment" isExecutable="false">
+    <bpmn:startEvent id="flow-payment__start" />
+    <bpmn:intermediateCatchEvent id="flow-payment__at-1" name="PaymentReceived">
+      <bpmn:messageEventDefinition id="flow-payment__at-1-message" messageRef="message-payment-received" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="flow-payment__at-2-split" gatewayDirection="Diverging" />
+    <bpmn:endEvent id="flow-payment__at-2-b1-1" name="Paid in full" />
+    <bpmn:endEvent id="flow-payment__at-2-b2-1" name="failure">
+      <bpmn:errorEventDefinition id="flow-payment__at-2-b2-1-error" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow-payment__flow-1" name="Paid" sourceRef="flow-payment__at-2-split" targetRef="flow-payment__at-2-b1-1">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Paid</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow-payment__flow-2" name="Refused" sourceRef="flow-payment__at-2-split" targetRef="flow-payment__at-2-b2-1">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Refused</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow-payment__flow-3" sourceRef="flow-payment__at-1" targetRef="flow-payment__at-2-split" />
+    <bpmn:sequenceFlow id="flow-payment__flow-4" sourceRef="flow-payment__start" targetRef="flow-payment__at-1" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="flow-checkout__diagram">
+    <bpmndi:BPMNPlane id="flow-checkout__plane" bpmnElement="flow-checkout">
+      <bpmndi:BPMNShape id="flow-checkout__group-basket_di" bpmnElement="flow-checkout__group-basket">
+        <dc:Bounds x="166" y="70" width="785" height="250" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__group-payment_di" bpmnElement="flow-checkout__group-payment">
+        <dc:Bounds x="961" y="70" width="1058" height="206" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__start_di" bpmnElement="flow-checkout__start">
+        <dc:Bounds x="100" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__step-open_di" bpmnElement="flow-checkout__step-open">
+        <dc:Bounds x="186" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-2_di" bpmnElement="flow-checkout__at-2">
+        <dc:Bounds x="356" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-2-failure_di" bpmnElement="flow-checkout__at-2-failure">
+        <dc:Bounds x="398" y="162" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-2-f-1_di" bpmnElement="flow-checkout__at-2-f-1">
+        <dc:Bounds x="441" y="220" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-3-split_di" bpmnElement="flow-checkout__at-3-split">
+        <dc:Bounds x="611" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-3-b1-1_di" bpmnElement="flow-checkout__at-3-b1-1">
+        <dc:Bounds x="711" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-3-b2-1_di" bpmnElement="flow-checkout__at-3-b2-1">
+        <dc:Bounds x="711" y="220" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-3-join_di" bpmnElement="flow-checkout__at-3-join">
+        <dc:Bounds x="881" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__step-pay_di" bpmnElement="flow-checkout__step-pay">
+        <dc:Bounds x="981" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-5_di" bpmnElement="flow-checkout__at-5">
+        <dc:Bounds x="1151" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-5-wait_di" bpmnElement="flow-checkout__at-5-wait">
+        <dc:Bounds x="1251" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-5-timeout_di" bpmnElement="flow-checkout__at-5-timeout">
+        <dc:Bounds x="1251" y="198" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-5-t-1_di" bpmnElement="flow-checkout__at-5-t-1">
+        <dc:Bounds x="1337" y="198" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-6-split_di" bpmnElement="flow-checkout__at-6-split">
+        <dc:Bounds x="1423" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-6-b1-1_di" bpmnElement="flow-checkout__at-6-b1-1">
+        <dc:Bounds x="1523" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-6-b2-1_di" bpmnElement="flow-checkout__at-6-b2-1">
+        <dc:Bounds x="1523" y="220" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-6-join_di" bpmnElement="flow-checkout__at-6-join">
+        <dc:Bounds x="1693" y="115" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__at-7_di" bpmnElement="flow-checkout__at-7">
+        <dc:Bounds x="1793" y="100" width="120" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-checkout__end_di" bpmnElement="flow-checkout__end">
+        <dc:Bounds x="1963" y="122" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-1_di" bpmnElement="flow-checkout__flow-1">
+        <di:waypoint x="416" y="198" />
+        <di:waypoint x="416" y="260" />
+        <di:waypoint x="441" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-2_di" bpmnElement="flow-checkout__flow-2">
+        <di:waypoint x="306" y="140" />
+        <di:waypoint x="356" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-3_di" bpmnElement="flow-checkout__flow-3">
+        <di:waypoint x="661" y="140" />
+        <di:waypoint x="711" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-4_di" bpmnElement="flow-checkout__flow-4">
+        <di:waypoint x="636" y="165" />
+        <di:waypoint x="636" y="260" />
+        <di:waypoint x="711" y="260" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-5_di" bpmnElement="flow-checkout__flow-5">
+        <di:waypoint x="831" y="140" />
+        <di:waypoint x="881" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-6_di" bpmnElement="flow-checkout__flow-6">
+        <di:waypoint x="831" y="260" />
+        <di:waypoint x="906" y="260" />
+        <di:waypoint x="906" y="165" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-7_di" bpmnElement="flow-checkout__flow-7">
+        <di:waypoint x="636" y="165" />
+        <di:waypoint x="636" y="365" />
+        <di:waypoint x="906" y="365" />
+        <di:waypoint x="906" y="165" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-8_di" bpmnElement="flow-checkout__flow-8">
+        <di:waypoint x="476" y="140" />
+        <di:waypoint x="611" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-9_di" bpmnElement="flow-checkout__flow-9">
+        <di:waypoint x="561" y="260" />
+        <di:waypoint x="586" y="260" />
+        <di:waypoint x="586" y="140" />
+        <di:waypoint x="611" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-10_di" bpmnElement="flow-checkout__flow-10">
+        <di:waypoint x="931" y="140" />
+        <di:waypoint x="981" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-11_di" bpmnElement="flow-checkout__flow-11">
+        <di:waypoint x="1201" y="140" />
+        <di:waypoint x="1251" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-12_di" bpmnElement="flow-checkout__flow-12">
+        <di:waypoint x="1176" y="165" />
+        <di:waypoint x="1176" y="216" />
+        <di:waypoint x="1251" y="216" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-13_di" bpmnElement="flow-checkout__flow-13">
+        <di:waypoint x="1287" y="216" />
+        <di:waypoint x="1337" y="216" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-14_di" bpmnElement="flow-checkout__flow-14">
+        <di:waypoint x="1101" y="140" />
+        <di:waypoint x="1151" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-15_di" bpmnElement="flow-checkout__flow-15">
+        <di:waypoint x="1473" y="140" />
+        <di:waypoint x="1523" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-16_di" bpmnElement="flow-checkout__flow-16">
+        <di:waypoint x="1448" y="165" />
+        <di:waypoint x="1448" y="238" />
+        <di:waypoint x="1523" y="238" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-17_di" bpmnElement="flow-checkout__flow-17">
+        <di:waypoint x="1643" y="140" />
+        <di:waypoint x="1693" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-18_di" bpmnElement="flow-checkout__flow-18">
+        <di:waypoint x="1559" y="238" />
+        <di:waypoint x="1718" y="238" />
+        <di:waypoint x="1718" y="165" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-19_di" bpmnElement="flow-checkout__flow-19">
+        <di:waypoint x="1287" y="140" />
+        <di:waypoint x="1423" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-20_di" bpmnElement="flow-checkout__flow-20">
+        <di:waypoint x="1743" y="140" />
+        <di:waypoint x="1793" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-21_di" bpmnElement="flow-checkout__flow-21">
+        <di:waypoint x="136" y="140" />
+        <di:waypoint x="186" y="140" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-checkout__flow-22_di" bpmnElement="flow-checkout__flow-22">
+        <di:waypoint x="1913" y="140" />
+        <di:waypoint x="1963" y="140" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+  <bpmndi:BPMNDiagram id="flow-payment__diagram">
+    <bpmndi:BPMNPlane id="flow-payment__plane" bpmnElement="flow-payment">
+      <bpmndi:BPMNShape id="flow-payment__start_di" bpmnElement="flow-payment__start">
+        <dc:Bounds x="100" y="107" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-payment__at-1_di" bpmnElement="flow-payment__at-1">
+        <dc:Bounds x="186" y="107" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-payment__at-2-split_di" bpmnElement="flow-payment__at-2-split" isMarkerVisible="true">
+        <dc:Bounds x="272" y="100" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-payment__at-2-b1-1_di" bpmnElement="flow-payment__at-2-b1-1">
+        <dc:Bounds x="372" y="107" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-payment__at-2-b2-1_di" bpmnElement="flow-payment__at-2-b2-1">
+        <dc:Bounds x="372" y="183" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow-payment__flow-1_di" bpmnElement="flow-payment__flow-1">
+        <di:waypoint x="322" y="125" />
+        <di:waypoint x="372" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-payment__flow-2_di" bpmnElement="flow-payment__flow-2">
+        <di:waypoint x="297" y="150" />
+        <di:waypoint x="297" y="201" />
+        <di:waypoint x="372" y="201" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-payment__flow-3_di" bpmnElement="flow-payment__flow-3">
+        <di:waypoint x="222" y="125" />
+        <di:waypoint x="272" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-payment__flow-4_di" bpmnElement="flow-payment__flow-4">
+        <di:waypoint x="136" y="125" />
+        <di:waypoint x="186" y="125" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

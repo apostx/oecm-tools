@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:oecm="https://apostx.github.io/open-enterprise-context-model/vocab/0.1/" id="definitions" targetNamespace="urn:oecm:payment" exporter="OECM" exporterVersion="0.1">
+  <bpmn:message id="message-payment-received" name="PaymentReceived" />
+  <bpmn:process id="flow-payment" name="Payment" isExecutable="false">
+    <bpmn:startEvent id="flow-payment__start" />
+    <bpmn:intermediateCatchEvent id="flow-payment__at-1" name="PaymentReceived">
+      <bpmn:messageEventDefinition id="flow-payment__at-1-message" messageRef="message-payment-received" />
+    </bpmn:intermediateCatchEvent>
+    <bpmn:exclusiveGateway id="flow-payment__at-2-split" gatewayDirection="Diverging" />
+    <bpmn:endEvent id="flow-payment__at-2-b1-1" name="Paid in full" />
+    <bpmn:endEvent id="flow-payment__at-2-b2-1" name="failure">
+      <bpmn:errorEventDefinition id="flow-payment__at-2-b2-1-error" />
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="flow-payment__flow-1" name="Paid" sourceRef="flow-payment__at-2-split" targetRef="flow-payment__at-2-b1-1">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Paid</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow-payment__flow-2" name="Refused" sourceRef="flow-payment__at-2-split" targetRef="flow-payment__at-2-b2-1">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">Refused</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow-payment__flow-3" sourceRef="flow-payment__at-1" targetRef="flow-payment__at-2-split" />
+    <bpmn:sequenceFlow id="flow-payment__flow-4" sourceRef="flow-payment__start" targetRef="flow-payment__at-1" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="flow-payment__diagram">
+    <bpmndi:BPMNPlane id="flow-payment__plane" bpmnElement="flow-payment">
+      <bpmndi:BPMNShape id="flow-payment__start_di" bpmnElement="flow-payment__start">
+        <dc:Bounds x="100" y="107" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-payment__at-1_di" bpmnElement="flow-payment__at-1">
+        <dc:Bounds x="186" y="107" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-payment__at-2-split_di" bpmnElement="flow-payment__at-2-split" isMarkerVisible="true">
+        <dc:Bounds x="272" y="100" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-payment__at-2-b1-1_di" bpmnElement="flow-payment__at-2-b1-1">
+        <dc:Bounds x="372" y="107" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="flow-payment__at-2-b2-1_di" bpmnElement="flow-payment__at-2-b2-1">
+        <dc:Bounds x="372" y="183" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="flow-payment__flow-1_di" bpmnElement="flow-payment__flow-1">
+        <di:waypoint x="322" y="125" />
+        <di:waypoint x="372" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-payment__flow-2_di" bpmnElement="flow-payment__flow-2">
+        <di:waypoint x="297" y="150" />
+        <di:waypoint x="297" y="201" />
+        <di:waypoint x="372" y="201" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-payment__flow-3_di" bpmnElement="flow-payment__flow-3">
+        <di:waypoint x="222" y="125" />
+        <di:waypoint x="272" y="125" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="flow-payment__flow-4_di" bpmnElement="flow-payment__flow-4">
+        <di:waypoint x="136" y="125" />
+        <di:waypoint x="186" y="125" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

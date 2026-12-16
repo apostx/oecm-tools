@@ -4,6 +4,7 @@
 
 import { MODEL_RECORD_MEMBERS } from '@oecm/core';
 import type { Exporter } from './index.ts';
+import { escapeText as escape, NOT_XML } from './xml.ts';
 import { compare, list, record, technologyNames, text, texts, View, type Json } from './view.ts';
 
 export const ARCHIMATE_NAMESPACE = 'http://www.opengroup.org/xsd/archimate/3.0/';
@@ -66,11 +67,6 @@ const ACCESS_TYPES: Record<string, string> = {
   write: 'Write',
   'read-write': 'ReadWrite',
 };
-
-/** Characters that XML 1.0 cannot hold. */
-const NOT_XML =
-  // eslint-disable-next-line no-control-regex
-  /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
 export const archimate: Exporter = {
   id: 'archimate',
@@ -560,9 +556,4 @@ function relationshipXml(relationship: Relationship, body: string[]): string[] {
 function indent(lines: readonly string[], depth = 1): string[] {
   const pad = '  '.repeat(depth);
   return lines.map((line) => pad + line);
-}
-
-/** Text as XML character data; attributes hold identifiers and fixed values only. */
-function escape(value: string): string {
-  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

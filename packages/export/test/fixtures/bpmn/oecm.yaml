@@ -1,0 +1,83 @@
+# Every construct that the BPMN exporter writes, as spec/formats/bpmn.md maps it.
+oecm: '0.1'
+name: Example shop
+groups:
+  shop-team: { name: Shop team }
+domains:
+  sales: { name: Sales }
+actors:
+  customer: { name: Customer, kind: person }
+  clerk: { name: Clerk, kind: person }
+components:
+  web: { name: Web shop, kind: website }
+  cart: { name: Cart service, kind: service }
+  mailer: { name: Mailer, kind: service }
+environments:
+  production: { name: Production }
+interactions:
+  customer-uses-web: { source: customer, target: web, summary: Shops }
+  web-calls-cart: { name: Calls the cart, source: web, target: cart, style: synchronous }
+  cart-tells-mailer: { source: cart, target: mailer, pattern: publish-subscribe }
+messages:
+  payment-received: { name: PaymentReceived }
+flows:
+  checkout:
+    name: Check out
+    title: Checkout
+    summary: A customer pays for the basket.
+    description: A customer pays for the basket, from the cart to the receipt.
+    domain: sales
+    owner: shop-team
+    trigger: The customer opens the basket.
+    startedBy: [customer]
+    links: [{ url: 'https://wiki.example.com/checkout' }]
+    phases:
+      - { id: basket, name: Basket, start: open }
+      - { id: payment, name: Payment, title: Paying, description: Until the money is in., start: pay }
+    steps:
+      - { kind: interaction, id: open, interaction: customer-uses-web }
+      - kind: interaction
+        interaction: web-calls-cart
+        description: "The web shop loads the cart.\u0007"
+        retry: { maxAttempts: 3, backoff: exponential from 1 second }
+        environments: [production]
+        onFailure:
+          description: The cart is down.
+          steps:
+            - { kind: action, performer: web, description: The web shop shows a cached cart. }
+      - kind: choice
+        inclusive: true
+        description: What is in the basket?
+        branches:
+          - condition: Goods
+            steps: [{ kind: action, performer: clerk, description: The clerk packs the goods. }]
+          - condition: Vouchers
+            x-review: open
+            steps: [{ kind: interaction, interaction: cart-tells-mailer, asyncBoundary: true }]
+          - { condition: Nothing, default: true }
+      - { kind: subflow, id: pay, flow: payment }
+      - kind: wait
+        message: payment-received
+        timeout: 2 days
+        onTimeout:
+          description: No money in two days.
+          steps: [{ kind: end, outcome: cancelled }]
+      - kind: parallel
+        branches:
+          - name: Receipt
+            steps: [{ kind: interaction, interaction: web-calls-cart, leg: response }]
+          - steps: [{ kind: wait, timeout: 1 hour, description: The mailer waits an hour. }]
+      - kind: wait
+        description: The clerk checks the payment.
+        properties: { manual: true }
+        x-sla: 4h
+  payment:
+    name: Payment
+    steps:
+      - { kind: wait, message: payment-received }
+      - kind: choice
+        branches:
+          - condition: Paid
+            steps: [{ kind: end, outcome: success, description: Paid in full }]
+          - condition: Refused
+            steps: [{ kind: end, outcome: failure }]

@@ -202,6 +202,31 @@ const DEFINITIONS: Record<string, () => Promise<Definition>> = {
       ...['local-timestamp-nanos', 'duration', 'ascending', 'descending', 'ignore'],
     ].map((name) => ({ name, where: 'Avro' })),
   }),
+  bpmn: async () => {
+    // The metamodel of bpmn-moddle, the parser of bpmn.io: BPMN, its diagrams and their elements.
+    const definition: Definition = { members: [], values: [] };
+    for (const file of ['bpmn', 'bpmndi', 'dc', 'di']) {
+      const pkg = readJson(join(modules, `bpmn-moddle/resources/bpmn/json/${file}.json`));
+      for (const type of pkg['types'] as Json[]) {
+        const name = String(type['name']);
+        if (['bpmn', 'bpmndi'].includes(file) && type['isAbstract'] !== true) {
+          definition.members.push({ name, where: file });
+        }
+        for (const property of (type['properties'] ?? []) as Json[]) {
+          definition.members.push({ name: String(property['name']), where: `${file}:${name}` });
+        }
+      }
+      for (const enumeration of (pkg['enumerations'] ?? []) as Json[]) {
+        for (const literal of enumeration['literalValues'] as Json[]) {
+          definition.values.push({
+            name: String(literal['name']),
+            where: `${file}:${enumeration['name']}`,
+          });
+        }
+      }
+    }
+    return definition;
+  },
   archimate: async () => ({
     // The XML schema of the exchange format: see archimate-definition.ts.
     members: [
@@ -240,6 +265,10 @@ const COORDINATES =
   'A schema coordinate names a part of a schema from outside it; a schema has none';
 
 /** By format, by `where#name` or `name`. */
+// The members of BPMN types that a row of the page names as a whole, other than those named one by one.
+const wildcards = (row: string, types: string[]): Record<string, Not> =>
+  Object.fromEntries(types.map((type) => [`bpmn:${type}#*`, { row }]));
+
 const NOT_NAMED: Record<string, Record<string, Not>> = {
   openapi: {},
   asyncapi: {
@@ -424,6 +453,33 @@ const NOT_NAMED: Record<string, Record<string, Not>> = {
     '--': { outside: 'A comment of the DSL, which holds no data' },
   },
   archimate: {},
+  bpmn: {
+    ...wildcards('Members of collaborations, participants, partners, interfaces and operations', [
+      ...['Collaboration', 'Interface', 'Operation', 'Participant', 'ParticipantAssociation'],
+      ...['ParticipantMultiplicity', 'PartnerEntity', 'PartnerRole', 'MessageFlowAssociation'],
+    ]),
+    ...wildcards('Members of conversations and the correlation of messages', [
+      ...['CallConversation', 'ConversationAssociation', 'ConversationNode', 'CorrelationKey'],
+      ...['CorrelationProperty', 'CorrelationPropertyBinding', 'CorrelationSubscription'],
+      ...['CorrelationPropertyRetrievalExpression', 'InteractionNode', 'SubConversation'],
+    ]),
+    ...wildcards('Members of choreographies', [
+      ...['CallChoreography', 'ChoreographyActivity', 'ChoreographyTask'],
+      'GlobalChoreographyTask',
+    ]),
+    ...wildcards('Members of the data of processes, events and activities', [
+      ...['Activity', 'Assignment', 'CatchEvent', 'DataAssociation', 'DataInput', 'DataObject'],
+      ...['DataObjectReference', 'DataOutput', 'DataStore', 'DataStoreReference', 'ThrowEvent'],
+      ...['InputOutputBinding', 'InputOutputSpecification', 'InputSet', 'ItemAwareElement'],
+      ...['ItemDefinition', 'Message', 'OutputSet'],
+    ]),
+    ...Object.fromEntries(
+      ['Diagram', 'DiagramElement', 'LabeledEdge', 'LabeledShape'].map((type) => [
+        `di:${type}#*`,
+        { row: 'Members of diagrams and their elements in general' },
+      ]),
+    ),
+  },
   dbml: {},
   avro: {},
   skos: {},

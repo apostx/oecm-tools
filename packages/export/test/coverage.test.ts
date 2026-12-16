@@ -6,6 +6,7 @@
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { BpmnModdle } from 'bpmn-moddle';
 import { describe, expect, it } from 'vitest';
 import { parseAllDocuments } from 'yaml';
 import { repository } from './helpers.ts';
@@ -71,6 +72,8 @@ const PROBES: Record<string, Record<string, Probe>> = {
       inline: /displayName: 'Ada',\n\s+email: 'ada@example\.com',\n\s+picture: '/,
     },
   },
+  bpmn: {},
+
   calm: {
     '`controls`': { inline: /controls/ },
     '`adrs`': { inline: /adrs/ },
@@ -229,8 +232,40 @@ interface Written {
   adds: boolean;
 }
 
-/** The expected files of a format's tests, as text and, for YAML and JSON, as keys and values. */
-function written(format: string): Written {
+/**
+ * The types, with the types they extend, and the members of what bpmn-moddle reads from a BPMN
+ * file, by the names of its metamodel, which the matrix uses.
+ */
+async function bpmnNames(content: string, found: Written): Promise<void> {
+  const { rootElement } = await new BpmnModdle().fromXML(content);
+  const seen = new Set<unknown>();
+  const visit = (value: unknown): void => {
+    if (Array.isArray(value)) value.forEach(visit);
+    if (value === null || typeof value !== 'object' || Array.isArray(value) || seen.has(value)) {
+      if (value !== null && typeof value !== 'object') found.values.add(String(value));
+      return;
+    }
+    seen.add(value);
+    const element = value as Record<string, unknown> & {
+      $descriptor?: { allTypes?: Array<{ name: string }> };
+    };
+    for (const type of element.$descriptor?.allTypes ?? []) {
+      found.keys.add(type.name.replace(/^\w+:/, ''));
+    }
+    for (const [key, item] of Object.entries(element)) {
+      if (key.startsWith('$')) continue;
+      found.keys.add(key);
+      visit(item);
+    }
+  };
+  visit(rootElement);
+}
+
+/**
+ * The expected files of a format's tests, as text and, for YAML and JSON, as keys and values, and
+ * for BPMN, as the names of its metamodel.
+ */
+async function written(format: string): Promise<Written> {
   const fixtures = join(repository, 'packages/export/test/fixtures');
   const found: Written = {
     text: '',
@@ -261,6 +296,7 @@ function written(format: string): Written {
       continue;
     }
     found.text += `${content}\n`;
+    if (path.endsWith('.bpmn')) await bpmnNames(content, found);
     if (/\.(ya?ml|json|avsc|avpr)$/.test(path)) {
       for (const document of parseAllDocuments(content)) collect(document.toJS(), '');
     }
@@ -280,11 +316,11 @@ function found(name: string, output: Written): boolean {
 
 describe('coverage matrices', () => {
   for (const format of FORMATS) {
-    it(`exercises every row of ${format}`, () => {
+    it(`exercises every row of ${format}`, async () => {
       const page = readFileSync(join(repository, `spec/formats/${format}.md`), 'utf8');
       const status = /Status: \*\*(supported|partial)\*\*/.exec(page)?.[1];
       expect(status, 'the status of the page').toBeDefined();
-      const output = written(format);
+      const output = await written(format);
       const probes = PROBES[format]!;
       const used = new Set<string>();
       const gaps: string[] = [];

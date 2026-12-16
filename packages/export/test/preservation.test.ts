@@ -27,6 +27,7 @@ const SCOPE: Record<string, readonly string[]> = {
   asyncapi: ['interfaces', 'operations', 'messages', 'channels', 'types', 'securitySchemes'],
   avro: ['interfaces', 'operations', 'messages', 'types'],
   backstage: ['domains', 'systems', 'components', 'resources', 'groups', 'people', 'interfaces'],
+  bpmn: ['flows'],
   calm: [
     ...['actors', 'systems', 'components', 'environments', 'resources', 'deployments'],
     ...['interactions', 'relationships', 'flows'],
