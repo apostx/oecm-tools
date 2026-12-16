@@ -8,29 +8,46 @@ model does not hold ([conformance](../spec/conformance.md#format-support)).
 
 ## Formats
 
-| Format and version                                         | Official check of the output                                                                                        | Matrix checked against                                           | Status    |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | --------- |
-| [JSON Schema](../spec/formats/json-schema.md) 2020-12      | Meta-schema of 2020-12, Ajv 8.20 (`Ajv2020`, strict); sample values accepted and rejected                           | The 2020-12 meta-schema and its vocabularies                     | supported |
-| [OpenAPI](../spec/formats/openapi.md) 3.1 (`3.1.1`)        | Schema of OpenAPI 3.1 (`@seriousme/openapi-schema-validator` 2.12); Schema Objects with Ajv 8                       | The schema of OpenAPI 3.1                                        | supported |
-| [AsyncAPI](../spec/formats/asyncapi.md) 3.0 (`3.0.0`)      | `@asyncapi/parser` 3.6 with its rules; Schema Objects with Ajv 8; Avro and Protocol Buffers payloads with their own | The schema of AsyncAPI 3.0.0 (`@asyncapi/specs`)                 | supported |
-| [Protocol Buffers](../spec/formats/protobuf.md) proto3     | buf 1.76 and protoc 33.2, which give the same descriptors; read back with `@bufbuild/protobuf` 2.17                 | `google/protobuf/descriptor.proto`                               | supported |
-| [GraphQL](../spec/formats/graphql.md) September 2025       | graphql-js 17.1: parse, the type system rules, and read back                                                        | The AST kinds and directive locations of graphql-js              | supported |
-| [Apache Avro](../spec/formats/avro.md) 1.12                | avro-js 1.12.2 and the Java library of Avro 1.12.2, which find the same definitions; values written and read        | The constructs of the Avro 1.12.0 specification                  | supported |
-| [Backstage catalog](../spec/formats/backstage.md) v1alpha1 | The entity policies and kind validators of `@backstage/catalog-model` 1.10; read back against the model             | The entity schemas of `@backstage/catalog-model`                 | partial   |
-| [FINOS CALM](../spec/formats/calm.md) 1.3                  | Schema of `@finos/calm-schema` 1.3.0 and the reference rules of the CALM validator; `calm validate --strict` (1.75) | The CALM 1.3 meta-schemas                                        | partial   |
-| [Structurizr DSL](../spec/formats/structurizr.md) 6.2      | The parser of `structurizr-dsl` 6.2.4, read back against the model                                                  | The tokens of `structurizr-dsl` 6.2.4 and its language reference | partial   |
-| [DBML](../spec/formats/dbml.md)                            | `@dbml/core` 13.1, read back table by table                                                                         | The constructs of the DBML documentation                         | partial   |
-| [SKOS](../spec/formats/skos.md) 2009, in Turtle            | N3.js 2.13 parses the Turtle; the triples are read back                                                             | The classes and properties of the SKOS reference                 | partial   |
+| Format and version                                             | Official check of the output                                                                                        | Matrix checked against                                                | Status    |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------- |
+| [JSON Schema](../spec/formats/json-schema.md) 2020-12          | Meta-schema of 2020-12, Ajv 8.20 (`Ajv2020`, strict); sample values accepted and rejected                           | The 2020-12 meta-schema and its vocabularies                          | supported |
+| [OpenAPI](../spec/formats/openapi.md) 3.1 (`3.1.1`)            | Schema of OpenAPI 3.1 (`@seriousme/openapi-schema-validator` 2.12); Schema Objects with Ajv 8                       | The schema of OpenAPI 3.1                                             | supported |
+| [AsyncAPI](../spec/formats/asyncapi.md) 3.0 (`3.0.0`)          | `@asyncapi/parser` 3.6 with its rules; Schema Objects with Ajv 8; Avro and Protocol Buffers payloads with their own | The schema of AsyncAPI 3.0.0 (`@asyncapi/specs`)                      | supported |
+| [Protocol Buffers](../spec/formats/protobuf.md) proto3         | buf 1.76 and protoc 33.2, which give the same descriptors; read back with `@bufbuild/protobuf` 2.17                 | `google/protobuf/descriptor.proto`                                    | supported |
+| [GraphQL](../spec/formats/graphql.md) September 2025           | graphql-js 17.1: parse, the type system rules, and read back                                                        | The AST kinds and directive locations of graphql-js                   | supported |
+| [Apache Avro](../spec/formats/avro.md) 1.12                    | avro-js 1.12.2 and the Java library of Avro 1.12.2, which find the same definitions; values written and read        | The constructs of the Avro 1.12.0 specification                       | supported |
+| [Backstage catalog](../spec/formats/backstage.md) v1alpha1     | The entity policies and kind validators of `@backstage/catalog-model` 1.10; read back against the model             | The entity schemas of `@backstage/catalog-model`                      | partial   |
+| [FINOS CALM](../spec/formats/calm.md) 1.3                      | Schema of `@finos/calm-schema` 1.3.0 and the reference rules of the CALM validator; `calm validate --strict` (1.75) | The CALM 1.3 meta-schemas                                             | partial   |
+| [Structurizr DSL](../spec/formats/structurizr.md) 6.2          | The parser of `structurizr-dsl` 6.2.4, read back against the model                                                  | The tokens of `structurizr-dsl` 6.2.4 and its language reference      | partial   |
+| [DBML](../spec/formats/dbml.md)                                | `@dbml/core` 13.1, read back table by table                                                                         | The constructs of the DBML documentation                              | partial   |
+| [SKOS](../spec/formats/skos.md) 2009, in Turtle                | N3.js 2.13 parses the Turtle; the triples are read back                                                             | The classes and properties of the SKOS reference                      | partial   |
+| [ArchiMate](../spec/formats/archimate.md) 3.1 exchange format  | The XML schemas of the exchange format with xmllint, and the relationships that ArchiMate allows; read back         | The XML schema of the exchange format                                 | partial   |
+| [BPMN](../spec/formats/bpmn.md) 2.0.2                          | bpmn-moddle 10.4, the parser of bpmn.io, and the XML schema of BPMN 2.0 with xmllint; read back                     | The metamodel of bpmn-moddle                                          | partial   |
+| [SQL DDL](../spec/formats/sql.md), PostgreSQL 16 and MySQL 8.0 | The scripts run in PostgreSQL 16 and MySQL 8.0; the catalogs are read back                                          | The data definition statements of PostgreSQL and MySQL                | partial   |
+| [MongoDB](../spec/formats/mongodb.md) 8.0                      | The scripts run with mongosh 2 in MongoDB 8.0; collections, validators, indexes and documents are read back         | The keywords of `$jsonSchema`, the options of collections and indexes | partial   |
+| [DynamoDB](../spec/formats/dynamodb.md), CloudFormation        | cfn-lint 1.63, with no finding; tables created and items written in DynamoDB Local, and read back                   | The resource schema of `AWS::DynamoDB::Table` of cfn-lint             | partial   |
+| [Elasticsearch](../spec/formats/elasticsearch.md) 8            | The requests sent to Elasticsearch 8.17; indexes, mappings and documents read back                                  | The members of mappings, field types and bulk actions of 8.17         | partial   |
+| [OpenLineage](../spec/formats/openlineage.md) 2-0-2            | The JSON Schemas of OpenLineage 1.56 for every event and facet, with Ajv 8; the lineage is read back                | The schemas of the events and facets of OpenLineage 1.56              | partial   |
+| [PROV-O](../spec/formats/prov.md) 2013, in Turtle              | N3.js 2.13 parses the Turtle; the terms, domains and ranges of PROV-O and DQV are checked; read back                | The classes and properties of the PROV-O namespace document           | partial   |
+| [Documents](../spec/formats/documents.md)                      | Each content kept exactly; OpenAPI, AsyncAPI, JSON Schema, Avro and GraphQL contents read by their parsers          | The endings of the formats of documents                               | supported |
 
 ## What partial formats lack
 
-| Format      | Not covered yet                                                                                                                                                                                                | Presentation or not model data                                                                             |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| Backstage   | `AiResource`; the `spec.remotes` of APIs of type `mcp-server`                                                                                                                                                  | `Location`, which tells a catalog where to read catalog files                                              |
-| CALM        | Decorators, timelines, evidence                                                                                                                                                                                | Patterns and the `options` relationship, which are rules for architectures                                 |
-| Structurizr | Custom elements; deployment groups; `custom` and `image` views; element style `iconPosition` and `properties`; relationship style `jump`, `width`, `properties`; `light` and `dark` styles; the `default` view | Positions and vertices; `theme`, `themes`, `branding`, `terminology`; `configuration`; `!docs` and `!adrs` |
-| DBML        | Architecture files (`diagram_type: arch`)                                                                                                                                                                      | `color` of tables, groups and dependencies; sticky notes; `DiagramView`                                    |
-| SKOS        | `skos:note`; ordered collections; labels in further languages; SKOS-XL labels                                                                                                                                  |                                                                                                            |
+| Format        | Not covered yet                                                                                                                                                                                                | Presentation or not model data                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Backstage     | `AiResource`; the `spec.remotes` of APIs of type `mcp-server`                                                                                                                                                  | `Location`, which tells a catalog where to read catalog files                                              |
+| CALM          | Decorators, timelines, evidence                                                                                                                                                                                | Patterns and the `options` relationship, which are rules for architectures                                 |
+| Structurizr   | Custom elements; deployment groups; `custom` and `image` views; element style `iconPosition` and `properties`; relationship style `jump`, `width`, `properties`; `light` and `dark` styles; the `default` view | Positions and vertices; `theme`, `themes`, `branding`, `terminology`; `configuration`; `!docs` and `!adrs` |
+| DBML          | Architecture files (`diagram_type: arch`)                                                                                                                                                                      | `color` of tables, groups and dependencies; sticky notes; `DiagramView`                                    |
+| SKOS          | `skos:note`; ordered collections; labels in further languages; SKOS-XL labels                                                                                                                                  |                                                                                                            |
+| ArchiMate     | Behaviour, motivation and strategy elements; diagrams                                                                                                                                                          | The organizations (folders) of elements; metadata of the file                                              |
+| BPMN          | Collaborations, choreographies, process data, loops                                                                                                                                                            | Settings of engines: implementations, scripts, auditing, expression languages                              |
+| SQL DDL       | Views, generated columns, partitions, routines                                                                                                                                                                 | `SET standard_conforming_strings`                                                                          |
+| MongoDB       | Views, capped collections, limits of values, partial indexes                                                                                                                                                   | `validationLevel`, `validationAction`                                                                      |
+| DynamoDB      | Capacities, streams, expiry, encryption, vector indexes                                                                                                                                                        | `BillingMode`, `AWSTemplateFormatVersion`, `DeleteRequest`                                                 |
+| Elasticsearch | Settings, analyzers, aliases, parameters of fields                                                                                                                                                             | Changes of documents: `create`, `update`, `delete`                                                         |
+| OpenLineage   | Run facets, queries and code of jobs, statistics, data quality, transformations of columns                                                                                                                     | Runs and event times; producers and schema URLs                                                            |
+| PROV-O        | Activities, bundles, collections, revisions, quotations, primary sources                                                                                                                                       |                                                                                                            |
 
 ## What the model holds and a format has no place for
 
@@ -64,25 +81,26 @@ reports it in a diagnostic, and `oecm export --strict` fails on it.
 
 ## Test results
 
-On 2026-12-15, with Node.js 22, Java 21, protoc 33.2, the Java library of Avro 1.12.2 and the
-Structurizr DSL parser 6.2.4 at hand:
+On 2026-12-16, with Node.js 22, Java 21, protoc 33.2, the Java library of Avro 1.12.2, the
+Structurizr DSL parser 6.2.4, the ArchiMate schemas, cfn-lint 1.63, PostgreSQL 16, MySQL 8.0,
+MongoDB 8.0 with mongosh 2, Elasticsearch 8.17 and DynamoDB Local at hand:
 
-| Check                              | Result                          |
-| ---------------------------------- | ------------------------------- |
-| `npx vitest run`                   | 30 files, 374 tests, all passed |
-| `npm run typecheck`                | no errors                       |
-| `npm run format:check`             | no issues                       |
-| `calm validate --strict` (example) | no errors, no warnings          |
+| Check                  | Result                          |
+| ---------------------- | ------------------------------- |
+| `npx vitest run`       | 39 files, 494 tests, all passed |
+| `npm run typecheck`    | no errors                       |
+| `npm run format:check` | no issues                       |
 
-Without protoc, the Avro Java library or the Structurizr parser, the tests that need them are
-skipped; [Contributing](../CONTRIBUTING.md#checks) says how to get them.
+Without these tools and servers, the tests that need them are skipped;
+[Contributing](../CONTRIBUTING.md#checks) says how to get them.
 
 ## Remaining limitations
 
 - The gaps of the partial formats above.
 - One version of each format is supported: OpenAPI 3.0, AsyncAPI 2, Protocol Buffers editions and
   proto2, Avro IDL, GraphQL executable documents and DBML architecture files are not written.
-- The matrices of Avro, DBML and SKOS are checked against lists of their constructs taken from
-  their specifications, since these formats have no machine-readable definition.
-- The data module is written only to DBML; Backstage and CALM do not write data stores and tables
-  yet.
+- The matrices of Avro, DBML, SKOS, SQL DDL, MongoDB and Elasticsearch are checked against lists
+  of their constructs taken from their specifications, since these formats have no
+  machine-readable definition.
+- The viewers of the formats, such as Archi, bpmn.io, Marquez, MongoDB Compass, Kibana and Swagger
+  UI, are not yet checked to open the files.
