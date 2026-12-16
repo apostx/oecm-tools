@@ -182,6 +182,12 @@ const PROBES: Record<string, Record<string, Probe>> = {
     '`oecm:*`': /oecm:\w+/,
     '`skos:historyNote`, `skos:changeNote`': /skos:historyNote/,
   },
+  elasticsearch: {
+    'A file': /^PUT \/[\w-]+\n\{\n {2}"mappings"/m,
+    '`PUT /<index>`': /^PUT \/[\w-]+$/m,
+    'An array': /"tags": \{\n\s+"type": "keyword"/,
+    '`POST /<index>/_bulk`': /^POST \/[\w-]+\/_bulk$/m,
+  },
   mongodb: {
     'A script': /^db\.createCollection\(/m,
     'Keys: `1`, `-1`': [/\{"[\w.]+":1[,}]/, /"[\w.]+":-1[,}]/],

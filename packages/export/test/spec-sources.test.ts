@@ -239,6 +239,38 @@ const DEFINITIONS: Record<string, () => Promise<Definition>> = {
       names.map((name) => ({ name, where })),
     ),
   }),
+  elasticsearch: async () => ({
+    // Elasticsearch 8.17: the body of a request that creates an index, the members of a mapping
+    // and its metadata fields, the mapping parameters of fields, the bulk actions, and the
+    // requests of the Console that the files have.
+    members: [
+      ...['mappings', 'settings', 'aliases'].map((name) => ({ name, where: 'create index' })),
+      ...['_meta', 'properties', 'dynamic', 'dynamic_templates', 'runtime', 'date_detection']
+        .concat(['numeric_detection', 'subobjects'])
+        .map((name) => ({ name, where: 'mapping' })),
+      ...['_id', '_index', '_source', '_routing', '_field_names', '_size', '_doc_count']
+        .concat(['_ignored', '_tier'])
+        .map((name) => ({ name, where: 'metadata fields' })),
+      ...['type', 'analyzer', 'search_analyzer', 'normalizer', 'coerce', 'copy_to', 'doc_values']
+        .concat(['eager_global_ordinals', 'enabled', 'fielddata', 'fields', 'format'])
+        .concat(['ignore_above', 'ignore_malformed', 'index', 'index_options', 'index_phrases'])
+        .concat(['index_prefixes', 'meta', 'norms', 'null_value', 'position_increment_gap'])
+        .concat(['properties', 'similarity', 'store', 'term_vector'])
+        .map((name) => ({ name, where: 'mapping parameters' })),
+      ...['index', 'create', 'update', 'delete'].map((name) => ({ name, where: '_bulk' })),
+      ...['PUT /<index>', 'POST /<index>/_bulk'].map((name) => ({ name, where: 'Console' })),
+    ],
+    values: [
+      ...['binary', 'boolean', 'keyword', 'constant_keyword', 'wildcard', 'long', 'integer'],
+      ...['short', 'byte', 'double', 'float', 'half_float', 'scaled_float', 'unsigned_long'],
+      ...['date', 'date_nanos', 'alias', 'object', 'flattened', 'nested', 'join'],
+      ...['integer_range', 'float_range', 'long_range', 'double_range', 'date_range'],
+      ...['ip_range', 'ip', 'version', 'aggregate_metric_double', 'histogram', 'text'],
+      ...['match_only_text', 'completion', 'search_as_you_type', 'semantic_text', 'token_count'],
+      ...['dense_vector', 'sparse_vector', 'rank_feature', 'rank_features', 'geo_point'],
+      ...['geo_shape', 'point', 'shape', 'percolator'],
+    ].map((name) => ({ name, where: 'field types' })),
+  }),
   mongodb: async () => ({
     // MongoDB 8.0: the keywords that $jsonSchema takes and its BSON types, the options of
     // db.createCollection and of createIndex, and the index key values; and the mongosh methods
@@ -554,6 +586,7 @@ const NOT_NAMED: Record<string, Record<string, Not>> = {
   dbml: {},
   avro: {},
   skos: {},
+  elasticsearch: {},
   mongodb: {},
   sql: {},
 };

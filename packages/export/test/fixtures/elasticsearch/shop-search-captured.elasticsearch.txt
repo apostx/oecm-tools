@@ -1,0 +1,30 @@
+# shop-search-captured
+#
+# A snapshot of Shop search; origin: captured; capturedAt: 2026-10-05
+#
+# For the Console of Kibana Dev Tools, or of OpenSearch Dashboards: run the requests in order.
+
+PUT /orders
+{
+  "mappings": {
+    "_meta": {
+      "description": "One document for each order."
+    },
+    "properties": {
+      "number": {
+        "type": "keyword"
+      }
+    }
+  }
+}
+
+PUT /audit
+{
+  "mappings": {
+    "properties": {
+      "at": {
+        "type": "date"
+      }
+    }
+  }
+}

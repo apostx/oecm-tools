@@ -1,0 +1,17 @@
+# logs
+#
+# For the Console of Kibana Dev Tools, or of OpenSearch Dashboards: run the requests in order.
+
+PUT /entries
+{
+  "mappings": {
+    "_meta": {
+      "description": "Log entries."
+    },
+    "properties": {
+      "message": {
+        "type": "match_only_text"
+      }
+    }
+  }
+}

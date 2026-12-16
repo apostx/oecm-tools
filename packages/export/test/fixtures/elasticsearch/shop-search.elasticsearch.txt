@@ -1,0 +1,308 @@
+# Shop search
+#
+# Orders to search.
+#
+# The search store of the shop.
+# It holds "orders" and C:\data paths.
+#
+# For the Console of Kibana Dev Tools, or of OpenSearch Dashboards: run the requests in order.
+
+PUT /customers
+{
+  "mappings": {
+    "properties": {
+      "email": {
+        "type": "keyword"
+      }
+    }
+  }
+}
+
+PUT /empty
+{
+  "mappings": {}
+}
+
+PUT /events
+{
+  "mappings": {
+    "_meta": {
+      "description": "Any documents."
+    }
+  }
+}
+
+PUT /order-summary
+{
+  "mappings": {
+    "properties": {
+      "total": {
+        "type": "double"
+      }
+    }
+  }
+}
+
+PUT /orders
+{
+  "mappings": {
+    "_meta": {
+      "title": "Orders",
+      "description": "One document for each order.",
+      "fields": {
+        "_id": {
+          "description": "The number of the order."
+        },
+        "number": {
+          "description": "The number, such as \"A-1\"."
+        },
+        "status": {
+          "enum": "status"
+        },
+        "note": {
+          "title": "Note"
+        },
+        "customer": {
+          "description": "Who ordered."
+        },
+        "customer.name": {
+          "description": "The full name."
+        },
+        "customer.address.geo": {
+          "description": "Where it is."
+        },
+        "lines": {
+          "description": "What was ordered."
+        },
+        "lines[]": {
+          "description": "A line."
+        },
+        "lines[].sku": {
+          "description": "The product."
+        },
+        "tags[]": {
+          "description": "A tag."
+        }
+      },
+      "enums": {
+        "status": {
+          "description": "Where an order is.",
+          "values": [
+            {
+              "name": "pending"
+            },
+            {
+              "name": "paid",
+              "description": "Paid in full."
+            }
+          ]
+        }
+      }
+    },
+    "properties": {
+      "number": {
+        "type": "keyword"
+      },
+      "status": {
+        "type": "keyword"
+      },
+      "total": {
+        "type": "double"
+      },
+      "note": {
+        "type": "text"
+      },
+      "customer": {
+        "properties": {
+          "name": {
+            "type": "text"
+          },
+          "email": {
+            "type": "keyword"
+          },
+          "address": {
+            "properties": {
+              "city": {
+                "type": "keyword"
+              },
+              "geo": {
+                "type": "geo_point"
+              }
+            }
+          }
+        }
+      },
+      "lines": {
+        "type": "nested",
+        "properties": {
+          "sku": {
+            "type": "keyword"
+          },
+          "quantity": {
+            "type": "integer"
+          }
+        }
+      },
+      "tags": {
+        "type": "keyword"
+      },
+      "matrix": {
+        "type": "float"
+      },
+      "label": {
+        "type": "keyword"
+      },
+      "created": {
+        "type": "date"
+      },
+      "tally": {
+        "type": "long"
+      }
+    }
+  }
+}
+
+PUT /samples
+{
+  "mappings": {
+    "properties": {
+      "value": {
+        "type": "keyword"
+      }
+    }
+  }
+}
+
+PUT /types
+{
+  "mappings": {
+    "properties": {
+      "f_binary": {
+        "type": "binary"
+      },
+      "f_boolean": {
+        "type": "boolean"
+      },
+      "f_keyword": {
+        "type": "keyword"
+      },
+      "f_constant_keyword": {
+        "type": "constant_keyword"
+      },
+      "f_wildcard": {
+        "type": "wildcard"
+      },
+      "f_long": {
+        "type": "long"
+      },
+      "f_integer": {
+        "type": "integer"
+      },
+      "f_short": {
+        "type": "short"
+      },
+      "f_byte": {
+        "type": "byte"
+      },
+      "f_double": {
+        "type": "double"
+      },
+      "f_float": {
+        "type": "float"
+      },
+      "f_half_float": {
+        "type": "half_float"
+      },
+      "f_unsigned_long": {
+        "type": "unsigned_long"
+      },
+      "f_date": {
+        "type": "date"
+      },
+      "f_date_nanos": {
+        "type": "date_nanos"
+      },
+      "f_object": {
+        "type": "object"
+      },
+      "f_flattened": {
+        "type": "flattened"
+      },
+      "f_nested": {
+        "type": "nested"
+      },
+      "f_integer_range": {
+        "type": "integer_range"
+      },
+      "f_float_range": {
+        "type": "float_range"
+      },
+      "f_long_range": {
+        "type": "long_range"
+      },
+      "f_double_range": {
+        "type": "double_range"
+      },
+      "f_date_range": {
+        "type": "date_range"
+      },
+      "f_ip_range": {
+        "type": "ip_range"
+      },
+      "f_ip": {
+        "type": "ip"
+      },
+      "f_version": {
+        "type": "version"
+      },
+      "f_histogram": {
+        "type": "histogram"
+      },
+      "f_text": {
+        "type": "text"
+      },
+      "f_match_only_text": {
+        "type": "match_only_text"
+      },
+      "f_completion": {
+        "type": "completion"
+      },
+      "f_search_as_you_type": {
+        "type": "search_as_you_type"
+      },
+      "f_dense_vector": {
+        "type": "dense_vector"
+      },
+      "f_sparse_vector": {
+        "type": "sparse_vector"
+      },
+      "f_rank_feature": {
+        "type": "rank_feature"
+      },
+      "f_rank_features": {
+        "type": "rank_features"
+      },
+      "f_geo_point": {
+        "type": "geo_point"
+      },
+      "f_geo_shape": {
+        "type": "geo_shape"
+      },
+      "f_point": {
+        "type": "point"
+      },
+      "f_shape": {
+        "type": "shape"
+      },
+      "f_percolator": {
+        "type": "percolator"
+      }
+    }
+  }
+}
+
+POST /orders/_bulk
+{"index":{"_id":"A-1"}}
+{"number":"A-1","status":"pending","total":9.5}
+{"index":{}}
+{"created":"2026-10-05T10:00:00Z","note":"it's \"quoted\"","number":"A-2","status":"paid","total":12.25}

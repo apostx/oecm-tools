@@ -1,0 +1,170 @@
+# Every construct of the Elasticsearch export, and the cases it leaves out. The requests run on
+# Elasticsearch 8.17.
+oecm: '0.1'
+name: Elasticsearch constructs
+dataStores:
+  shop-search:
+    name: Shop search
+    summary: Orders to search.
+    description: |-
+      The search store of the shop.
+      It holds "orders" and C:\data paths.
+    kind: search
+    engine: Elasticsearch 8.17
+    enums:
+      - name: status
+        description: Where an order is.
+        values: [{ name: pending }, { name: paid, description: Paid in full. }]
+      - name: unused
+        values: [{ name: one }]
+  logs:
+    kind: search
+  solr:
+    kind: search
+    engine: Apache Solr 9
+  shop-db:
+    kind: relational
+    engine: PostgreSQL 16
+tables:
+  orders:
+    store: shop-search
+    title: Orders
+    description: One document for each order.
+    columns:
+      - { name: _id, type: keyword, description: The number of the order. }
+      - { name: number, type: keyword, nullable: false, description: 'The number, such as "A-1".' }
+      - { name: status, type: status }
+      - { name: total, type: double, default: 0, checks: [{ expression: total >= 0 }] }
+      - { name: note, type: text, title: Note }
+      - name: customer
+        type: object
+        description: Who ordered.
+        fields:
+          - { name: name, type: text, description: The full name. }
+          - { name: email, type: keyword, unique: true }
+          - name: address
+            type: object
+            fields:
+              - { name: city, type: keyword }
+              - { name: geo, type: geo_point, description: Where it is. }
+      - name: lines
+        type: array
+        description: What was ordered.
+        items:
+          type: nested
+          description: A line.
+          fields:
+            - { name: sku, type: keyword, description: The product. }
+            - { name: quantity, type: integer }
+      - { name: tags, type: array, items: { type: keyword, description: A tag. } }
+      - { name: matrix, type: array, items: { type: array, items: { type: float } } }
+      - { name: legacy, type: varchar(20) }
+      - { name: ratio, type: scaled_float }
+      - { name: any, type: array }
+      - { name: a.b, type: keyword }
+      - { name: _source, type: keyword }
+      - { name: label, type: keyword, fields: [{ name: x, type: keyword }] }
+      - { name: created, type: date, defaultExpression: now() }
+      - { name: tally, type: long, items: { type: long } }
+    primaryKey: { columns: [number] }
+    uniqueKeys:
+      - { columns: [number, status] }
+    indexes:
+      - { columns: [status] }
+    checks:
+      - { expression: total > 0 }
+    records:
+      rows:
+        - _id: A-1
+          number: A-1
+          status: pending
+          total: 9.5
+          created: { expression: now() }
+        - { number: A-2, status: paid, total: 12.25, note: "it's \"quoted\"", created: 2026-10-05T10:00:00Z }
+  customers:
+    store: shop-search
+    schema: crm
+    columns:
+      - { name: _id, type: keyword }
+      - { name: email, type: keyword }
+    primaryKey: { columns: [_id] }
+  events:
+    store: shop-search
+    description: Any documents.
+  empty:
+    store: shop-search
+  order-summary:
+    store: shop-search
+    kind: view
+    columns: [{ name: total, type: double }]
+  bad-name:
+    store: shop-search
+    name: Bad-Name
+    columns: [{ name: a, type: keyword }]
+  samples:
+    store: shop-search
+    columns: [{ name: value, type: keyword }]
+    records:
+      example: true
+      rows: [{ value: an example }]
+  types:
+    store: shop-search
+    columns:
+      - { name: f_binary, type: binary }
+      - { name: f_boolean, type: boolean }
+      - { name: f_keyword, type: keyword }
+      - { name: f_constant_keyword, type: constant_keyword }
+      - { name: f_wildcard, type: wildcard }
+      - { name: f_long, type: long }
+      - { name: f_integer, type: integer }
+      - { name: f_short, type: short }
+      - { name: f_byte, type: byte }
+      - { name: f_double, type: double }
+      - { name: f_float, type: float }
+      - { name: f_half_float, type: half_float }
+      - { name: f_unsigned_long, type: unsigned_long }
+      - { name: f_date, type: date }
+      - { name: f_date_nanos, type: date_nanos }
+      - { name: f_object, type: object }
+      - { name: f_flattened, type: flattened }
+      - { name: f_nested, type: nested }
+      - { name: f_integer_range, type: integer_range }
+      - { name: f_float_range, type: float_range }
+      - { name: f_long_range, type: long_range }
+      - { name: f_double_range, type: double_range }
+      - { name: f_date_range, type: date_range }
+      - { name: f_ip_range, type: ip_range }
+      - { name: f_ip, type: ip }
+      - { name: f_version, type: version }
+      - { name: f_histogram, type: histogram }
+      - { name: f_text, type: text }
+      - { name: f_match_only_text, type: match_only_text }
+      - { name: f_completion, type: completion }
+      - { name: f_search_as_you_type, type: search_as_you_type }
+      - { name: f_dense_vector, type: dense_vector }
+      - { name: f_sparse_vector, type: sparse_vector }
+      - { name: f_rank_feature, type: rank_feature }
+      - { name: f_rank_features, type: rank_features }
+      - { name: f_geo_point, type: geo_point }
+      - { name: f_geo_shape, type: geo_shape }
+      - { name: f_point, type: point }
+      - { name: f_shape, type: shape }
+      - { name: f_percolator, type: percolator }
+  entries:
+    store: logs
+    summary: Log entries.
+    columns: [{ name: message, type: match_only_text }]
+dataSnapshots:
+  shop-search-captured:
+    store: shop-search
+    origin: captured
+    capturedAt: 2026-10-05
+    tables:
+      - table: orders
+        columns:
+          - { name: number, type: keyword }
+      - name: audit
+        columns: [{ name: at, type: date }]
+  shop-db-captured:
+    store: shop-db
+    origin: captured
