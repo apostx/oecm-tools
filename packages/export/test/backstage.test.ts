@@ -95,6 +95,31 @@ components:
     ]);
   });
 
+  it('gives the owner of the model block to entities without one', async () => {
+    const model = await modelOf(`formats: { backstage: { owner: 'group:default/guests' } }
+groups: { team: { kind: team } }
+systems:
+  orphan: { name: Orphan }
+  owned: { name: Owned, owner: team }
+components:
+  api: { system: orphan, kind: service, formats: { backstage: { owner: team } } }
+`);
+    const result = backstage.export(model);
+    expect(messages(result)).toEqual([
+      'export-ignored-member: Backstage has no place for "owner" of a component; it is left out',
+    ]);
+    const owners = parseAllDocuments(result.files[0]!.content).map((document) => {
+      const entity = document.toJS();
+      return `${entity.kind}:${entity.metadata.name} ${entity.spec.owner ?? '-'}`;
+    });
+    expect(owners).toEqual([
+      'System:orphan group:default/guests',
+      'System:owned group:default/team',
+      'Component:api group:default/guests',
+      'Group:team -',
+    ]);
+  });
+
   it('inherits owners and systems, and converts namespaces and tags', async () => {
     const model = await modelOf(`groups: { team: { kind: team } }
 systems: { shop: { owner: team } }

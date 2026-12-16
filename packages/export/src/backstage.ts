@@ -62,7 +62,9 @@ export const backstage: Exporter = {
         ? ['annotations', 'labels', 'apiType']
         : type !== undefined && KINDS[type]
           ? ['annotations', 'labels']
-          : [],
+          : type === undefined
+            ? ['owner']
+            : [],
     );
     const entities = new BackstageWriter(view, definitions(result)).write();
     const content = entities.map((entity) => stringify(entity, { lineWidth: 0 })).join('---\n');
@@ -330,7 +332,10 @@ class BackstageWriter {
     return `${kind.toLowerCase()}:${target}/${localId}`;
   }
 
-  /** The owner; inner modules and nested resources inherit it from their parents and systems. */
+  /**
+   * The owner; inner modules and nested resources inherit it from their parents and systems, and
+   * the others from the `owner` of the model's block.
+   */
   #owner(id: string, entity: Json): string | undefined {
     for (let current: Json | undefined = entity; current;) {
       const owner = this.#ref(current['owner']);
@@ -339,6 +344,8 @@ class BackstageWriter {
         text(current['parent']) ?? text(current['system']) ?? text(current['provider']);
       current = next === undefined ? undefined : this.#view.get(next);
     }
+    const fallback = text(this.#view.block(undefined, 'backstage')['owner']);
+    if (fallback !== undefined) return fallback;
     this.#view.report(
       'export-missing-member',
       'Backstage needs an owner for this entity',

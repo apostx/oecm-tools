@@ -246,7 +246,7 @@ describe('format blocks', () => {
     formats:
       backstage:
         labels: { 'bad key': x, tier: 'not valid' }
-        owner: team
+        colour: team
 `),
     });
     expect(messages(result)).toEqual([
@@ -257,7 +257,7 @@ describe('format blocks', () => {
         "a DNS subdomain and '/', such as example.com/team-size.",
       'invalid-value: "tier" does not have the expected form. Letters and digits in groups ' +
         "separated by '-', '_' or '.', at most 63 characters; or empty.",
-      'unknown-member: "owner" is not a member of "backstage"',
+      'unknown-member: "colour" is not a member of "backstage"',
     ]);
   });
 });

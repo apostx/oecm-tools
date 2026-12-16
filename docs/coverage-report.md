@@ -58,6 +58,23 @@ of components and resources; CALM for domains, groups and people; Protocol Buffe
 and errors of operations. Where the exporter leaves out something that the format could hold, it
 reports it in a diagnostic, and `oecm export --strict` fails on it.
 
+## Where each area is kept whole
+
+No single format holds the whole model, but each area has a format that holds all of its data. The
+other formats of an area hold what their viewers show.
+
+| Area                                                                                | Format that holds all of it           | Notes                                                                                                                                     |
+| ----------------------------------------------------------------------------------- | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Domains, groups, people, systems, components, interactions, deployment, log sources | ArchiMate                             | Members without an ArchiMate concept are properties of the elements                                                                       |
+| Data stores, tables, columns, keys, indexes, relations                              | DBML                                  | One file for each store and at least one column in each table: tables without columns and relations to other stores are in ArchiMate only |
+| Details of a database engine                                                        | SQL, MongoDB, Elasticsearch, DynamoDB | Each for its own engine; the engine and its version are in DBML                                                                           |
+| Flows                                                                               | BPMN                                  |                                                                                                                                           |
+| Lineage                                                                             | OpenLineage                           |                                                                                                                                           |
+| Glossary                                                                            | SKOS                                  |                                                                                                                                           |
+| Documents                                                                           | Documents                             | The content of each document unchanged; their metadata is in ArchiMate                                                                    |
+| Sources, citations and reliability of the data                                      | PROV-O                                |                                                                                                                                           |
+| Catalog entries                                                                     | Backstage                             | Backstage needs an owner: the model's `backstage` block gives one to the entities that have none                                          |
+
 ## How the coverage is verified
 
 - **Matrix against the official definition.** For each format, a test reads its official
@@ -87,7 +104,7 @@ MongoDB 8.0 with mongosh 2, Elasticsearch 8.17 and DynamoDB Local at hand:
 
 | Check                  | Result                          |
 | ---------------------- | ------------------------------- |
-| `npx vitest run`       | 39 files, 494 tests, all passed |
+| `npx vitest run`       | 39 files, 495 tests, all passed |
 | `npm run typecheck`    | no errors                       |
 | `npm run format:check` | no issues                       |
 
@@ -104,3 +121,5 @@ Without these tools and servers, the tests that need them are skipped;
   machine-readable definition.
 - The viewers of the formats, such as Archi, bpmn.io, Marquez, MongoDB Compass, Kibana and Swagger
   UI, are not yet checked to open the files.
+- The table of areas comes from searching every value of large models in the output of the
+  formats; no test keeps it yet.
