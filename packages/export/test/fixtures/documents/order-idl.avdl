@@ -1,0 +1,3 @@
+protocol Orders {
+  record Order { string id; }
+}

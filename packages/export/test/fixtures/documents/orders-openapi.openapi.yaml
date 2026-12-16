@@ -1,0 +1,10 @@
+openapi: 3.1.0
+info:
+  title: Orders
+  version: 2.4.0
+paths:
+  /orders:
+    get:
+      responses:
+        '200':
+          description: The orders.

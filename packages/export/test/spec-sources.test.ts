@@ -656,6 +656,7 @@ const NOT_NAMED: Record<string, Record<string, Not>> = {
     ),
   },
   dbml: {},
+  documents: {},
   avro: {},
   skos: {},
   dynamodb: {},

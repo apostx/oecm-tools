@@ -8,6 +8,7 @@ import { backstage } from './backstage.ts';
 import { bpmn } from './bpmn.ts';
 import { calm } from './calm.ts';
 import { dbml } from './dbml.ts';
+import { documents } from './documents.ts';
 import { dynamodb } from './dynamodb.ts';
 import { elasticsearch } from './elasticsearch.ts';
 import { graphql } from './graphql.ts';
@@ -51,6 +52,7 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   bpmn,
   calm,
   dbml,
+  documents,
   dynamodb,
   elasticsearch,
   graphql,
@@ -73,6 +75,7 @@ export {
   bpmn,
   calm,
   dbml,
+  documents,
   dynamodb,
   elasticsearch,
   graphql,

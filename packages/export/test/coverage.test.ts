@@ -199,6 +199,21 @@ const PROBES: Record<string, Record<string, Probe>> = {
   openlineage: {
     'A file': /^\[\n {2}\{\n {4}"eventTime"/,
   },
+  documents: {
+    'A file': { inline: /'orders-openapi\.openapi\.yaml',/ },
+    '`.openapi.yaml`, `.openapi.json`': { inline: /'stock-openapi\.openapi\.json',/ },
+    '`.asyncapi.yaml`, `.asyncapi.json`': { inline: /'order-events\.asyncapi\.yaml',/ },
+    '`.schema.json`, `.schema.yaml`': { inline: /'order-schema\.schema\.json',/ },
+    '`.avsc`, `.avpr`, `.avdl`': {
+      inline: /'order-idl\.avdl',\n\s+'order-protocol\.avpr',\n\s+'order-record\.avsc',/,
+    },
+    '`.graphql`, `.graphql.json`': { inline: /'catalog-graphql\.graphql',/ },
+    '`.proto`': { inline: /'catalog-proto\.proto',/ },
+    '`.wsdl`': { inline: /'legacy-wsdl\.wsdl',/ },
+    '`.md`': { inline: /'design-note\.md',/ },
+    '`.json`, `.yaml`, `.xml`, `.html`, `.csv`': { inline: /'status-page\.html',/ },
+    '`.txt`': { inline: /'notes\.txt',/ },
+  },
   prov: {
     'A file': /^@prefix dct: <http:\/\/purl\.org\/dc\/terms\/> \.\n/,
     '`oecm:*`': [/oecm:kind /, /oecm:path /, /oecm:x-confidence /],

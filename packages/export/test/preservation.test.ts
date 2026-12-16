@@ -33,6 +33,7 @@ const SCOPE: Record<string, readonly string[]> = {
     ...['interactions', 'relationships', 'flows'],
   ],
   dbml: ['dataStores', 'tables', 'dataSnapshots'],
+  documents: ['documents'],
   dynamodb: ['dataStores', 'tables', 'dataSnapshots'],
   elasticsearch: ['dataStores', 'tables', 'dataSnapshots'],
   graphql: ['interfaces', 'operations', 'types'],
@@ -64,6 +65,10 @@ const ELSEWHERE = 'Requests and types that no message refers to are written by o
 const NO_DOCUMENT = 'An interface without operations of the format has no document';
 
 const UNWRITTEN: Record<string, readonly Unwritten[]> = {
+  documents: [
+    ['own', '/documents/orders-openapi/name', 'Coverage matrix', 'Names are in ArchiMate'],
+    ['own', '/documents/published', 'Coverage matrix', 'A document without content'],
+  ],
   openlineage: [
     ['platform', '/models/0/dataStores/orders-data/enums', 'Not in the files', 'No enums'],
     ['platform', '/models/0/tables/orders/indexes', 'Not in the files', 'No indexes'],

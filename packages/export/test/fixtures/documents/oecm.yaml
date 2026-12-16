@@ -1,0 +1,98 @@
+# Documents of every format that the documents exporter names files for, and of others.
+oecm: '0.1'
+documents:
+  orders-openapi:
+    name: Orders API description
+    format: openapi
+    formatVersion: 3.1.0
+    mediaType: application/yaml
+    content: |
+      openapi: 3.1.0
+      info:
+        title: Orders
+        version: 2.4.0
+      paths:
+        /orders:
+          get:
+            responses:
+              '200':
+                description: The orders.
+  stock-openapi:
+    format: openapi
+    content: '{"openapi":"3.0.3","info":{"title":"Stock","version":"1.0.0"},"paths":{}}'
+  order-events:
+    format: asyncapi
+    formatVersion: 3.0.0
+    content: |
+      asyncapi: 3.0.0
+      info:
+        title: Order events
+        version: 1.0.0
+      channels:
+        orderPlaced:
+          address: orders.placed
+          messages:
+            placed:
+              payload:
+                type: object
+  order-schema:
+    format: json-schema
+    mediaType: application/schema+json
+    content: |
+      {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "title": "Order",
+        "type": "object"
+      }
+  order-record:
+    format: avro
+    content: '{"type":"record","name":"Order","fields":[{"name":"id","type":"string"}]}'
+  order-protocol:
+    format: avro
+    content: '{"protocol":"Orders","types":[],"messages":{}}'
+  order-idl:
+    format: avro
+    content: |
+      protocol Orders {
+        record Order { string id; }
+      }
+  catalog-graphql:
+    format: graphql
+    content: |
+      type Query {
+        products: [String!]!
+      }
+  catalog-proto:
+    format: protobuf
+    content: |
+      syntax = "proto3";
+      package catalog;
+      message Product { string id = 1; }
+  legacy-wsdl:
+    format: wsdl
+    mediaType: application/wsdl+xml
+    content: |
+      <?xml version="1.0"?>
+      <definitions xmlns="http://schemas.xmlsoap.org/wsdl/" name="Legacy"/>
+  design-note:
+    format: markdown
+    content: |
+      # Design
+
+      Orders are kept for "ten" years.
+  status-page:
+    format: html
+    mediaType: text/html
+    content: '<p>Status</p>'
+  notes:
+    content: Plain notes.
+  published:
+    name: Published elsewhere
+    format: openapi
+    url: 'https://docs.example.com/published.yaml'
+models:
+  - namespace: billing
+    documents:
+      invoices:
+        format: openapi
+        content: '{"openapi":"3.1.0","info":{"title":"Invoices","version":"1.0.0"},"paths":{}}'
