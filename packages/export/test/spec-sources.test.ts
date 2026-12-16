@@ -297,6 +297,20 @@ const DEFINITIONS: Record<string, () => Promise<Definition>> = {
       values: found.flatMap((definition) => definition.values),
     };
   },
+  prov: async () => {
+    // The classes and properties of PROV-O: its starting point, expanded and qualified terms.
+    const content = readFileSync(
+      join(repository, 'packages/export/test/parsers/prov/prov-o.nq'),
+      'utf8',
+    );
+    const category =
+      /^<http:\/\/www\.w3\.org\/ns\/prov#(\w+)> <http:\/\/www\.w3\.org\/ns\/prov#category> "(starting-point|expanded|qualified)"/gm;
+    const terms = [...new Set([...content.matchAll(category)].map((match) => match[1]!))];
+    return {
+      members: terms.map((name) => ({ name: `prov:${name}`, where: 'PROV-O' })),
+      values: [],
+    };
+  },
   elasticsearch: async () => ({
     // Elasticsearch 8.17: the body of a request that creates an index, the members of a mapping
     // and its metadata fields, the mapping parameters of fields, the bulk actions, and the
@@ -648,6 +662,7 @@ const NOT_NAMED: Record<string, Record<string, Not>> = {
   elasticsearch: {},
   mongodb: {},
   openlineage: {},
+  prov: {},
   sql: {},
 };
 

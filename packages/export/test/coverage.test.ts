@@ -199,6 +199,10 @@ const PROBES: Record<string, Record<string, Probe>> = {
   openlineage: {
     'A file': /^\[\n {2}\{\n {4}"eventTime"/,
   },
+  prov: {
+    'A file': /^@prefix dct: <http:\/\/purl\.org\/dc\/terms\/> \.\n/,
+    '`oecm:*`': [/oecm:kind /, /oecm:path /, /oecm:x-confidence /],
+  },
   sql: {
     '`CREATE TYPE … AS ENUM`': /^CREATE TYPE \S+ AS ENUM \(/m,
     '`DEFAULT`: a string, number, `TRUE`, `FALSE`, `NULL`': [

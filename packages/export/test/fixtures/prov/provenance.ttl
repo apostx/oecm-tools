@@ -1,0 +1,227 @@
+@prefix dct: <http://purl.org/dc/terms/> .
+@prefix dqv: <http://www.w3.org/ns/dqv#> .
+@prefix oecm: <https://apostx.github.io/open-enterprise-context-model/vocab/0.1/> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+<https://docs.example.com/design.md#data>
+  a prov:Entity ;
+  oecm:document <https://models.example.com/shop/design> ;
+  oecm:entityType "source" ;
+  oecm:kind "document" ;
+  prov:wasDerivedFrom <https://models.example.com/shop/wiki> ;
+  rdfs:label "copy"@hu .
+
+<https://docs.example.com/ledger>
+  a prov:Location .
+
+<https://models.example.com/shop/_model/billing-model>
+  a prov:Entity ;
+  dct:identifier "billing-model" ;
+  oecm:entityType "model" ;
+  oecm:generatedAt "2026-05-30"^^xsd:date ;
+  oecm:revision "12" ;
+  prov:wasAttributedTo [
+    a prov:SoftwareAgent ;
+    rdfs:label "example-scanner"
+  ] ;
+  rdfs:label "Billing"@hu .
+
+<https://models.example.com/shop/_model/shop-model>
+  a prov:Entity ;
+  dct:description "What the shop is made of, and where that is known from."@en ;
+  dct:hasPart <https://models.example.com/shop/_model/billing-model>, [
+    a prov:Entity ;
+    oecm:entityType "model" ;
+    oecm:revision "r7"
+  ] ;
+  dct:identifier "shop-model" ;
+  dct:title "Shop"@en ;
+  oecm:entityType "model" ;
+  oecm:reliabilityRules "{\"basis\":{\"observed\":0.95,\"unknown\":0.4},\"contradiction\":0.6,\"halfLifeDays\":365}"^^rdf:JSON ;
+  oecm:revision "4f1c2e9" ;
+  prov:generatedAtTime "2026-06-01T03:00:00Z"^^xsd:dateTime ;
+  prov:wasAttributedTo [
+    a prov:SoftwareAgent ;
+    oecm:version "2.1.0" ;
+    rdfs:label "example-scanner"
+  ] ;
+  rdfs:label "Bolt"@hu .
+
+<https://models.example.com/shop/ana>
+  a prov:Person ;
+  oecm:entityType "person" ;
+  rdfs:label "Ana Example"@hu .
+
+<https://models.example.com/shop/billing/ledger>
+  a prov:Entity ;
+  oecm:entityType "source" ;
+  oecm:kind "document" ;
+  prov:atLocation <https://docs.example.com/ledger> ;
+  rdfs:label "ledger"@hu .
+
+<https://models.example.com/shop/code>
+  a prov:Entity ;
+  oecm:capturedAt "2026-05-04"^^xsd:date ;
+  oecm:entityType "source" ;
+  oecm:kind "repository" ;
+  oecm:path "db/schema.sql" ;
+  oecm:repository <https://models.example.com/shop/shop-repo> ;
+  oecm:revision "9b2e1f0" ;
+  oecm:version "3.4.0" ;
+  rdfs:label "code"@hu .
+
+<https://models.example.com/shop/data-team>
+  a prov:Organization ;
+  oecm:entityType "group" ;
+  rdfs:label "Data team"@hu .
+
+<https://models.example.com/shop/design>
+  oecm:entityType "document" ;
+  rdfs:label "Design notes"@hu .
+
+<https://models.example.com/shop/interview>
+  a prov:Entity ;
+  oecm:capturedAt "2026-04-02T10:00Z" ;
+  oecm:entityType "source" ;
+  oecm:kind "person" ;
+  prov:wasAttributedTo <https://models.example.com/shop/ana> ;
+  rdfs:label "interview"@hu .
+
+<https://models.example.com/shop/orders>
+  a prov:Entity ;
+  oecm:alternative [
+    a prov:Entity ;
+    oecm:member "/columns/0/type" ;
+    prov:qualifiedDerivation [
+      a prov:Derivation ;
+      oecm:basis "documented" ;
+      prov:entity <https://models.example.com/shop/wiki>
+    ] ;
+    prov:value "7"^^xsd:integer ;
+    prov:wasDerivedFrom <https://models.example.com/shop/wiki>
+  ] ;
+  oecm:entityType "table" ;
+  prov:qualifiedDerivation [
+    a prov:Derivation ;
+    oecm:about "/columns/0/type" ;
+    prov:entity <https://models.example.com/shop/code>
+  ] ;
+  prov:wasDerivedFrom <https://models.example.com/shop/code> ;
+  rdfs:label "orders"@hu .
+
+<https://models.example.com/shop/shop-db>
+  a prov:Entity ;
+  oecm:coverage [
+    oecm:level "covered"
+  ] ;
+  oecm:entityType "data-store" ;
+  rdfs:label "shop"@hu .
+
+<https://models.example.com/shop/shop-repo>
+  oecm:entityType "repository" ;
+  rdfs:label "shop"@hu .
+
+<https://models.example.com/shop/shop>
+  a prov:Entity ;
+  dqv:hasQualityMeasurement [
+    a dqv:QualityMeasurement ;
+    dqv:isMeasurementOf oecm:reliability ;
+    dqv:value "0.8"^^xsd:double
+  ] ;
+  oecm:alternative [
+    a prov:Entity ;
+    oecm:member "/name" ;
+    oecm:rank "deprecated" ;
+    prov:qualifiedDerivation [
+      a prov:Derivation ;
+      prov:entity <https://docs.example.com/design.md#data>
+    ] ;
+    prov:value "Store" ;
+    prov:wasDerivedFrom <https://docs.example.com/design.md#data> ;
+    rdfs:comment "The name before 2025."@en
+  ], [
+    a prov:Entity ;
+    dqv:hasQualityMeasurement [
+      a dqv:QualityMeasurement ;
+      dqv:isMeasurementOf oecm:reliability ;
+      dqv:value "0.3"^^xsd:double
+    ] ;
+    oecm:member "/description"
+  ], [
+    a prov:Entity ;
+    oecm:member "/properties" ;
+    oecm:x-checked "false"^^xsd:boolean ;
+    prov:qualifiedDerivation [
+      a prov:Derivation ;
+      oecm:basis "documented" ;
+      oecm:capturedAt "2026-02-01"^^xsd:date ;
+      prov:entity <https://models.example.com/shop/wiki>
+    ] ;
+    prov:value "{\"tier\":1}"^^rdf:JSON ;
+    prov:wasDerivedFrom <https://models.example.com/shop/wiki>
+  ] ;
+  oecm:coverage [
+    oecm:level "partial" ;
+    oecm:x-tool "scanner" ;
+    rdfs:comment "Known from its callers."@en
+  ] ;
+  oecm:entityType "system" ;
+  oecm:formerId "store" ;
+  prov:qualifiedDerivation [
+    a prov:Derivation ;
+    oecm:basis "declared" ;
+    prov:entity <https://models.example.com/shop/code>
+  ], [
+    a prov:Derivation ;
+    oecm:about "/name", "/owner" ;
+    oecm:basis "asserted" ;
+    oecm:x-confidence "high" ;
+    prov:entity <https://models.example.com/shop/interview> ;
+    prov:hadUsage [
+      a prov:Usage ;
+      prov:atTime "2026-04-03T11:00:00Z"^^xsd:dateTime ;
+      prov:entity <https://models.example.com/shop/interview>
+    ] ;
+    rdfs:comment "Asked at the kick-off."@en
+  ], [
+    a prov:Derivation ;
+    oecm:about "/name" ;
+    oecm:basis "inferred" ;
+    prov:entity [
+      a prov:Entity
+    ]
+  ] ;
+  prov:wasDerivedFrom <https://models.example.com/shop/code>, <https://models.example.com/shop/interview> ;
+  rdfs:label "Shop"@hu .
+
+<https://models.example.com/shop/wiki>
+  a prov:Entity ;
+  dct:abstract "The wiki page of the data model."@en ;
+  dct:description "Written by the data team.\nKept \"up to date\" by hand."@en ;
+  dct:title "Data model"@en ;
+  oecm:alias "Wiki"@hu ;
+  oecm:capturedAt "2026-03-01T09:00:00Z"^^xsd:dateTime ;
+  oecm:entityType "source" ;
+  oecm:kind "document" ;
+  oecm:properties "{\"space\":\"SHOP\"}"^^rdf:JSON ;
+  oecm:tag "wiki", "manual" ;
+  oecm:x-reviewed "true"^^xsd:boolean ;
+  prov:atLocation <https://wiki.example.com/shop/data-model> ;
+  prov:wasAttributedTo <https://models.example.com/shop/data-team> ;
+  rdfs:label "Adatmodell"@hu ;
+  rdfs:seeAlso <https://wiki.example.com/shop/history> .
+
+<https://wiki.example.com/shop/data-model>
+  a prov:Location .
+
+<https://wiki.example.com/shop/history>
+  dct:title "History" ;
+  dct:type "changelog" .
+
+oecm:reliability
+  a dqv:Metric ;
+  dqv:expectedDataType xsd:double ;
+  rdfs:label "reliability"@en .

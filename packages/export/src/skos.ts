@@ -4,10 +4,10 @@
 
 import { MODEL_RECORD_MEMBERS } from '@oecm/core';
 import type { Exporter } from './index.ts';
-import { compare, list, record, text, texts, View, type Json } from './view.ts';
+import { data, Graph, iriRef, literal, OECM_VOCABULARY, vocabulary } from './turtle.ts';
+import { list, text, texts, View, type Json } from './view.ts';
 
-/** The namespace of the OECM vocabulary: properties for what SKOS has none for. */
-export const OECM_VOCABULARY = 'https://apostx.github.io/open-enterprise-context-model/vocab/0.1/';
+export { OECM_VOCABULARY };
 
 const PREFIXES: ReadonlyArray<[string, string]> = [
   ['dct', 'http://purl.org/dc/terms/'],
@@ -78,13 +78,10 @@ export const skos: Exporter = {
   },
 };
 
-type Statements = Map<string, string[]>;
-
 class SkosWriter {
   readonly #view: View;
   readonly #base: string;
-  /** Statements by subject, written as an IRI in Turtle. */
-  readonly #subjects = new Map<string, Statements>();
+  readonly #graph = new Graph();
 
   constructor(view: View) {
     this.#view = view;
@@ -116,11 +113,7 @@ class SkosWriter {
         this.#add(broader, 'skos:narrower', this.#iri(id));
       }
     }
-    const prefixes = PREFIXES.map(([prefix, iri]) => `@prefix ${prefix}: ${iriRef(iri)} .`);
-    const blocks = [...this.#subjects.keys()]
-      .sort(compare)
-      .map((iri) => subject(iri, this.#subjects.get(iri)!));
-    return `${prefixes.join('\n')}\n\n${blocks.join('\n\n')}\n`;
+    return this.#graph.write(PREFIXES);
   }
 
   /** The members that every glossary, topic and term has, and the members of the OECM vocabulary. */
@@ -257,58 +250,11 @@ class SkosWriter {
   }
 
   #statement(subject: string, property: string, object: string): void {
-    let statements = this.#subjects.get(subject);
-    if (!statements) {
-      statements = new Map();
-      this.#subjects.set(subject, statements);
-    }
-    const objects = statements.get(property) ?? [];
-    if (!objects.includes(object)) objects.push(object);
-    statements.set(property, objects);
+    this.#graph.node(subject).add(property, object);
   }
-}
-
-/** The statements about a subject: the type first, then by property. */
-function subject(iri: string, statements: Statements): string {
-  const lines = [...statements]
-    .sort(([a], [b]) => (a === 'a' ? -1 : b === 'a' ? 1 : compare(a, b)))
-    .map(([property, objects]) => `  ${property} ${objects.join(', ')}`);
-  return `${iri}\n${lines.join(' ;\n')} .`;
 }
 
 function references(value: unknown): string[] {
   if (typeof value === 'string') return [value];
   return texts(value);
-}
-
-/** An IRI in Turtle: the characters that an IRI reference cannot hold are percent-encoded. */
-function iriRef(iri: string): string {
-  return `<${iri.replace(/[\x00-\x20<>"{}|^`\\]/g, (char) => encodeURIComponent(char))}>`;
-}
-
-function literal(value: string, language?: string): string {
-  const escaped = value
-    .replace(/\\/g, '\\\\')
-    .replace(/"/g, '\\"')
-    .replace(/\n/g, '\\n')
-    .replace(/\r/g, '\\r')
-    .replace(/\t/g, '\\t');
-  return language === undefined ? `"${escaped}"` : `"${escaped}"@${language}`;
-}
-
-/** The property of the OECM vocabulary for a member. */
-function vocabulary(member: string): string {
-  return /^[A-Za-z][A-Za-z0-9_-]*$/.test(member)
-    ? `oecm:${member}`
-    : iriRef(`${OECM_VOCABULARY}${encodeURIComponent(member)}`);
-}
-
-/** A value of the OECM vocabulary: a string, a typed boolean or number, or JSON. */
-function data(value: unknown): string {
-  if (typeof value === 'string') return literal(value);
-  if (typeof value === 'boolean') return `"${value}"^^xsd:boolean`;
-  if (typeof value === 'number') {
-    return Number.isInteger(value) ? `"${value}"^^xsd:integer` : `"${value}"^^xsd:double`;
-  }
-  return `${literal(JSON.stringify(record(value) ?? value))}^^rdf:JSON`;
 }

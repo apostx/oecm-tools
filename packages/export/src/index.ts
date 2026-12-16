@@ -16,6 +16,7 @@ import { mongodb } from './mongodb.ts';
 import { openapi } from './openapi.ts';
 import { openlineage } from './openlineage.ts';
 import { protobuf } from './protobuf.ts';
+import { prov } from './prov.ts';
 import { skos } from './skos.ts';
 import { sql } from './sql.ts';
 import { structurizr } from './structurizr.ts';
@@ -58,6 +59,7 @@ export const EXPORTERS: Readonly<Record<string, Exporter>> = {
   openapi,
   openlineage,
   protobuf,
+  prov,
   skos,
   sql,
   structurizr,
@@ -79,6 +81,7 @@ export {
   openapi,
   openlineage,
   protobuf,
+  prov,
   skos,
   sql,
   structurizr,

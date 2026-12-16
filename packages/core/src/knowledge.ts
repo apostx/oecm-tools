@@ -17,7 +17,7 @@ export const KNOWLEDGE_MEMBERS: readonly string[] = [
 
 /**
  * Members of entities that are about the model rather than the described system: knowledge, and
- * the identifiers the entities had before. Exporters do not write them.
+ * the identifiers the entities had before. Only the PROV-O exporter writes them.
  */
 export const MODEL_RECORD_MEMBERS: readonly string[] = [...KNOWLEDGE_MEMBERS, 'formerIds'];
 

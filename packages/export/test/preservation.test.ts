@@ -41,6 +41,7 @@ const SCOPE: Record<string, readonly string[]> = {
   openlineage: ['dataStores', 'tables'],
   openapi: ['interfaces', 'operations', 'types', 'securitySchemes'],
   protobuf: ['interfaces', 'operations', 'messages', 'types'],
+  prov: ['sources'],
   skos: ['glossaries', 'topics', 'terms'],
   sql: ['dataStores', 'tables', 'dataSnapshots'],
   structurizr: [
