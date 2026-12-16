@@ -139,7 +139,7 @@ class LineageWriter {
 
   #storeFacets(id: string, store: Json): Json {
     const facets = this.#common(store, FACETS);
-    facets['dataSource'] = facet(FACETS['dataSource']!, { name: this.#view.name(id) });
+    facets['dataSource'] = dataSource(this.#view, id);
     facets['datasetType'] = facet(FACETS['datasetType']!, {
       datasetType: 'DATABASE',
       ...(text(store['kind']) === undefined ? {} : { subType: text(store['kind']) }),
@@ -150,7 +150,7 @@ class LineageWriter {
   #tableFacets(id: string, table: Json): Json {
     const facets = this.#common(table, FACETS);
     const store = String(table['store']);
-    facets['dataSource'] = facet(FACETS['dataSource']!, { name: this.#view.name(store) });
+    facets['dataSource'] = dataSource(this.#view, store);
     facets['datasetType'] = facet(FACETS['datasetType']!, {
       datasetType: (text(table['kind']) ?? 'table').toUpperCase(),
     });
@@ -306,4 +306,12 @@ function schemaField(value: Json, name: string): Json {
 
 function sorted(facets: Json): Json {
   return Object.fromEntries(Object.entries(facets).sort(([a], [b]) => compare(a, b)));
+}
+
+/**
+ * The data source of a store: its name, and as its URI the IRI that PROV-O and SKOS give it, since
+ * the model has no addresses of stores; Marquez needs a URI.
+ */
+function dataSource(view: View, store: string): Json {
+  return facet(FACETS['dataSource']!, { name: view.name(store), uri: `urn:oecm:${store}` });
 }

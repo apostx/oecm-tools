@@ -8,6 +8,9 @@ import { expectGolden, loadExample, modelOf, repository } from './helpers.ts';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
+/** A Marquez server, such as http://localhost:5000, which loads the events and draws the lineage. */
+const MARQUEZ = process.env['OECM_MARQUEZ_URL'];
+
 async function loadConstructs(): Promise<ModelResult> {
   const result = await loadModel(
     join(repository, 'packages/export/test/fixtures/openlineage/oecm.yaml'),
@@ -213,5 +216,54 @@ describe('OpenLineage export', () => {
   it('writes nothing for a model without data', async () => {
     const result = openlineage.export(await modelOf('systems:\n  s: { name: S }\n'));
     expect(result.files).toEqual([]);
+  });
+
+  describe.skipIf(MARQUEZ === undefined)('on Marquez', () => {
+    it('loads every event, and draws the lineage that the events give', async () => {
+      const events: Json[] = [];
+      for (const result of [await loadExample(), await loadConstructs()]) {
+        events.push(...(JSON.parse(openlineage.export(result).files[0]!.content) as Json[]));
+      }
+      for (const event of events) {
+        const response = await fetch(`${MARQUEZ}/api/v1/lineage`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(event),
+        });
+        expect(response.status, JSON.stringify(event).slice(0, 200)).toBeLessThan(300);
+      }
+      const key = (kind: string, node: Json): string =>
+        `${kind}:${node['namespace']}:${node['name']}`;
+      for (const event of events) {
+        if (event['dataset'] !== undefined) {
+          // Each dataset, with the fields of its schema.
+          const dataset = event['dataset'] as Json;
+          const path = `${encodeURIComponent(dataset['namespace'])}/datasets/${encodeURIComponent(dataset['name'])}`;
+          const stored = (await (
+            await fetch(`${MARQUEZ}/api/v1/namespaces/${path}`)
+          ).json()) as Json;
+          const fields = ((dataset['facets']?.['schema']?.['fields'] ?? []) as Json[]).map(
+            (field) => field['name'],
+          );
+          expect((stored['fields'] as Json[]).map((field) => field['name'])).toEqual(
+            expect.arrayContaining(fields),
+          );
+        } else {
+          // Each job, with the datasets it reads and writes as the edges of the graph.
+          const job = key('job', event['job']);
+          const graph = (await (
+            await fetch(`${MARQUEZ}/api/v1/lineage?nodeId=${encodeURIComponent(job)}&depth=1`)
+          ).json()) as Json;
+          const node = (graph['graph'] as Json[]).find((item) => item['id'] === job)!;
+          const inputs = (node['inEdges'] as Json[]).map((edge) => edge['origin']);
+          const outputs = (node['outEdges'] as Json[]).map((edge) => edge['destination']);
+          for (const input of event['inputs'] ?? [])
+            expect(inputs, job).toContain(key('dataset', input));
+          for (const output of event['outputs'] ?? []) {
+            expect(outputs, job).toContain(key('dataset', output));
+          }
+        }
+      }
+    });
   });
 });

@@ -10,7 +10,8 @@
         "dataSource": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
           "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
-          "name": "Orders data"
+          "name": "Orders data",
+          "uri": "urn:oecm:orders/orders-data"
         },
         "datasetType": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
@@ -47,7 +48,8 @@
         "dataSource": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
           "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
-          "name": "Orders data"
+          "name": "Orders data",
+          "uri": "urn:oecm:orders/orders-data"
         },
         "datasetType": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
@@ -90,7 +92,8 @@
         "dataSource": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
           "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
-          "name": "Orders data"
+          "name": "Orders data",
+          "uri": "urn:oecm:orders/orders-data"
         },
         "datasetType": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",

@@ -16,6 +16,8 @@ async function loadConstructs(): Promise<ModelResult> {
 }
 
 const ELASTICSEARCH = process.env['OECM_ELASTICSEARCH_URL'];
+/** A Kibana of that Elasticsearch, such as http://localhost:5601. */
+const KIBANA = process.env['OECM_KIBANA_URL'];
 
 /** A request of a Console file: its method, path and the lines of its body. */
 interface Request {
@@ -348,6 +350,82 @@ tables:
     expect(parseConsole(content).map((request) => request.path)).toEqual(['/u', '/u/_bulk']);
   });
 
+  // The requests go through the Console of Kibana Dev Tools; a data view of each index shows its
+  // fields in Discover.
+  describe.skipIf(KIBANA === undefined)('in Kibana', { timeout: 60_000 }, () => {
+    it('runs the requests in the Console, and Discover shows every field and document', async () => {
+      const kibana = async (method: string, path: string, body?: string): Promise<Json> => {
+        const response = await fetch(new URL(path, KIBANA), {
+          method,
+          headers: { 'kbn-xsrf': 'oecm', 'content-type': 'application/json' },
+          body,
+        });
+        const answer = (await response.json()) as Json;
+        expect(response.status, `${method} ${path}: ${JSON.stringify(answer)}`).toBeLessThan(300);
+        return answer;
+      };
+      const consoleRequest = (method: string, path: string, body?: string): Promise<Json> =>
+        kibana(
+          'POST',
+          `/api/console/proxy?path=${encodeURIComponent(path)}&method=${method}`,
+          body,
+        );
+      const prefix = `oecm-kibana-${process.pid}-${Date.now()}-`;
+      let checked = 0;
+      for (const file of elasticsearch.export(await loadConstructs()).files) {
+        const names = new Set<string>();
+        const views: string[] = [];
+        try {
+          for (const request of parseConsole(file.content)) {
+            const [, index, rest] = /^\/([^/]+)(.*)$/.exec(request.path)!;
+            names.add(decodeURIComponent(index!));
+            const bulk = rest === '/_bulk';
+            const answer = await consoleRequest(
+              request.method,
+              `/${prefix}${index}${rest}${bulk ? '?refresh=true' : ''}`,
+              bulk ? `${request.body.join('\n')}\n` : request.body.join('\n'),
+            );
+            if (bulk) expect(answer['errors'], JSON.stringify(answer)).toBe(false);
+          }
+          for (const name of names) {
+            const index = prefix + name;
+            const mapping = await consoleRequest('GET', `/${encodeURIComponent(index)}/_mapping`);
+            const created = await kibana(
+              'POST',
+              '/api/data_views/data_view',
+              JSON.stringify({ data_view: { title: index, name: index } }),
+            );
+            views.push(created['data_view']['id']);
+            const shown = Object.keys(created['data_view']['fields']);
+            const lacking = leaves(mapping[index]['mappings']).filter((f) => !shown.includes(f));
+            expect(lacking, `${file.path}: ${name}`).toEqual([]);
+            const { count } = await consoleRequest('GET', `/${encodeURIComponent(index)}/_count`);
+            const search = await kibana(
+              'POST',
+              '/internal/search/es',
+              JSON.stringify({ params: { index, body: { size: 0, track_total_hits: true } } }),
+            );
+            // Kibana gives the total as a number, as Elasticsearch did before version 7.
+            const total = search['rawResponse']['hits']['total'];
+            expect(typeof total === 'number' ? total : total['value'], name).toBe(count);
+            checked++;
+          }
+        } finally {
+          for (const view of views) {
+            await fetch(new URL(`/api/data_views/data_view/${view}`, KIBANA), {
+              method: 'DELETE',
+              headers: { 'kbn-xsrf': 'oecm' },
+            });
+          }
+          for (const name of names) {
+            await consoleRequest('DELETE', `/${encodeURIComponent(prefix + name)}`);
+          }
+        }
+      }
+      expect(checked).toBeGreaterThan(0);
+    });
+  });
+
   describe.skipIf(ELASTICSEARCH === undefined)('on Elasticsearch', { timeout: 60_000 }, () => {
     it('runs the requests, and the server holds what the model gives', async () => {
       const model = await loadConstructs();
@@ -356,3 +434,21 @@ tables:
     });
   });
 });
+
+/**
+ * The fields of a mapping that Discover lists: the leaves, by their paths, with their multi-fields;
+ * an object that is not indexed has none.
+ */
+function leaves(mapping: Json, prefix = ''): string[] {
+  const out: string[] = [];
+  for (const [name, field] of Object.entries((mapping['properties'] ?? {}) as Json)) {
+    const path = `${prefix}${name}`;
+    if (field['properties'] !== undefined) {
+      if (field['enabled'] !== false) out.push(...leaves(field, `${path}.`));
+    } else if (field['type'] !== 'object' && field['type'] !== 'nested') {
+      out.push(path);
+      for (const sub of Object.keys(field['fields'] ?? {})) out.push(`${path}.${sub}`);
+    }
+  }
+  return out;
+}

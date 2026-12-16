@@ -96,15 +96,39 @@ each value is in the file of its format, or the file changes when the value does
   files.
 - **Mutations.** Values dropped from exporters by hand, one at a time, made these tests fail.
 
+## Viewers
+
+Each area has a free viewer (the [formats](../spec/formats/README.md) name them). Where the viewer
+runs in a test, the files are opened in it:
+
+| Format                 | Viewer                                                          | Check                                                                                                   |
+| ---------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| BPMN                   | bpmn.io (bpmn-js 18.33), which Camunda Modeler is built on      | Each file opens without a warning, and every element of every process is drawn, in Chromium             |
+| OpenAPI                | Swagger UI 5.36                                                 | Each document renders without an error and shows every operation, webhook and schema, in Chromium       |
+| AsyncAPI               | The AsyncAPI React component 3.3, the viewer of AsyncAPI Studio | Each document renders without an error and shows every server, operation, message and schema            |
+| OpenLineage            | Marquez 0.50                                                    | Every event loads; the lineage graph has the inputs and outputs of every job, and datasets their fields |
+| Elasticsearch          | Kibana 8.17                                                     | The requests run in the Console of Dev Tools; a data view of each index lists every field and document  |
+| CALM                   | The CALM command line 1.76                                      | `calm validate --strict` passes, and `calm docify` writes a page for each node, relationship and flow   |
+| DBML                   | dbdiagram.io                                                    | `@dbml/core`, its parser, reads every file                                                              |
+| SQL, MongoDB, DynamoDB | MySQL Workbench and DBeaver, MongoDB Compass, NoSQL Workbench   | These show the database: the tests run the files in it and read back what it holds                      |
+| Structurizr            | Structurizr                                                     | The parser of `structurizr-dsl`, which Structurizr reads workspaces with                                |
+| Backstage              | The Backstage catalog                                           | The entity policies of `@backstage/catalog-model`, which the catalog applies to the entities it reads   |
+| GraphQL                | GraphiQL                                                        | graphql-js, which GraphiQL builds the schema with                                                       |
+| ArchiMate              | Archi                                                           | Not run: the XML schemas of the exchange format, which Archi imports by                                 |
+| SKOS, PROV-O           | Skosmos, RDF tools                                              | Not run: N3.js parses the Turtle                                                                        |
+
+[Contributing](../CONTRIBUTING.md#checks) says how to run the viewers.
+
 ## Test results
 
 On 2026-12-16, with Node.js 22, Java 21, protoc 33.2, the Java library of Avro 1.12.2, the
 Structurizr DSL parser 6.2.4, the ArchiMate schemas, cfn-lint 1.63, PostgreSQL 16, MySQL 8.0,
-MongoDB 8.0 with mongosh 2, Elasticsearch 8.17 and DynamoDB Local at hand:
+MongoDB 8.0 with mongosh 2, Elasticsearch 8.17, DynamoDB Local, Chromium, Marquez 0.50, Kibana 8.17
+and the CALM command line 1.76 at hand:
 
 | Check                  | Result                          |
 | ---------------------- | ------------------------------- |
-| `npx vitest run`       | 40 files, 542 tests, all passed |
+| `npx vitest run`       | 41 files, 548 tests, all passed |
 | `npm run typecheck`    | no errors                       |
 | `npm run format:check` | no issues                       |
 
@@ -119,5 +143,5 @@ Without these tools and servers, the tests that need them are skipped;
 - The matrices of Avro, DBML, SKOS, SQL DDL, MongoDB and Elasticsearch are checked against lists
   of their constructs taken from their specifications, since these formats have no
   machine-readable definition.
-- The viewers of the formats, such as Archi, bpmn.io, Marquez, MongoDB Compass, Kibana and Swagger
-  UI, are not yet checked to open the files.
+- Archi and Skosmos are not run, and the desktop viewers of databases are checked through the
+  databases they show.

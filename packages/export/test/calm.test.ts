@@ -1,5 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 import { calm } from '../src/index.ts';
@@ -71,6 +74,9 @@ function check(architecture: Json): string[] {
 function architectureOf(content: string): Json {
   return JSON.parse(content) as Json;
 }
+
+/** The calm command of @finos/calm-cli. */
+const CALM = process.env['OECM_CALM'];
 
 const bank = `name: Bank
 links:
@@ -156,6 +162,40 @@ describe('CALM exporter', () => {
     ]);
     expect(check(architectureOf(constructs.files[0]!.content))).toEqual([]);
   });
+
+  // The CALM command line of @finos/calm-cli: its strict validation, and the documentation site of
+  // docify, which has a page for each node, relationship and flow.
+  it.skipIf(CALM === undefined)(
+    'passes calm validate --strict, and docify shows it all',
+    async () => {
+      // The other test models name requirement schemas and interface definitions at example.com,
+      // which calm loads and cannot find.
+      for (const model of [await loadExample()]) {
+        const content = calm.export(model).files[0]!.content;
+        const directory = mkdtempSync(join(tmpdir(), 'oecm-calm-'));
+        try {
+          const file = join(directory, 'architecture.json');
+          writeFileSync(file, content);
+          execFileSync(CALM!, ['validate', '--strict', '-a', file], { stdio: 'pipe' });
+          const site = join(directory, 'site');
+          const log = execFileSync(CALM!, ['docify', '-a', file, '-o', site], { encoding: 'utf8' });
+          expect(log).not.toMatch(/warn|error/i);
+          const pages = (kind: string): number =>
+            readdirSync(join(site, 'docs', kind), { recursive: true }).filter((name) =>
+              String(name).endsWith('.md'),
+            ).length;
+          const architecture = architectureOf(content) as Record<string, unknown[] | undefined>;
+          expect(pages('nodes')).toBe(architecture['nodes']!.length);
+          expect(pages('relationships')).toBe(architecture['relationships']!.length);
+          if (architecture['flows'] !== undefined) {
+            expect(pages('flows')).toBe(architecture['flows'].length);
+          }
+        } finally {
+          rmSync(directory, { recursive: true, force: true });
+        }
+      }
+    },
+  );
 
   it('writes the same bytes for the same model', async () => {
     const model = await loadExample();

@@ -10,7 +10,8 @@
         "dataSource": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
           "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
-          "name": "Shop database"
+          "name": "Shop database",
+          "uri": "urn:oecm:shop-db"
         },
         "datasetType": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
@@ -47,7 +48,8 @@
         "dataSource": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
           "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
-          "name": "warehouse"
+          "name": "warehouse",
+          "uri": "urn:oecm:warehouse"
         },
         "datasetType": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
@@ -69,7 +71,8 @@
         "dataSource": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
           "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
-          "name": "Shop database"
+          "name": "Shop database",
+          "uri": "urn:oecm:shop-db"
         },
         "datasetType": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
@@ -110,7 +113,8 @@
         "dataSource": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
           "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
-          "name": "warehouse"
+          "name": "warehouse",
+          "uri": "urn:oecm:warehouse"
         },
         "datasetType": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
@@ -149,7 +153,8 @@
         "dataSource": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
           "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
-          "name": "Shop database"
+          "name": "Shop database",
+          "uri": "urn:oecm:shop-db"
         },
         "datasetType": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
@@ -243,7 +248,8 @@
         "dataSource": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
           "_schemaURL": "https://openlineage.io/spec/facets/1-0-1/DatasourceDatasetFacet.json#/$defs/DatasourceDatasetFacet",
-          "name": "warehouse"
+          "name": "warehouse",
+          "uri": "urn:oecm:warehouse"
         },
         "datasetType": {
           "_producer": "https://apostx.github.io/open-enterprise-context-model/",
