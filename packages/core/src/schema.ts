@@ -91,6 +91,32 @@ export function loadSchemas(
   return schemas;
 }
 
+/**
+ * The collections of a version, by the member of the model that holds each, such as "systems":
+ * the members of the model whose schema has `x-oecm-collection`.
+ */
+export function collectionNames(version: string = SPEC_VERSION): string[] {
+  const schemas = loadSchemas(version);
+  const model = schemas['model.schema.json']?.['$defs'] as Record<string, Record<string, unknown>>;
+  const properties = (model?.['model']?.['properties'] ?? {}) as Record<string, { $ref?: string }>;
+  return Object.entries(properties).flatMap(([member, schema]) => {
+    const [file, pointer] = (schema.$ref ?? '').split('#/$defs/');
+    const defs = schemas[file ?? '']?.['$defs'] as
+      Record<string, Record<string, unknown>> | undefined;
+    return defs?.[pointer ?? '']?.['x-oecm-collection'] === undefined ? [] : [member];
+  });
+}
+
+/** The members of the model of a version that are not collections, such as "name". */
+export function modelMemberNames(version: string = SPEC_VERSION): string[] {
+  const schemas = loadSchemas(version);
+  const model = schemas['model.schema.json']?.['$defs'] as Record<string, Record<string, unknown>>;
+  const collections = new Set(collectionNames(version));
+  return Object.keys((model?.['model']?.['properties'] ?? {}) as object).filter(
+    (member) => !collections.has(member),
+  );
+}
+
 function compile(version: string): ValidateFunction {
   // Strict mode keeps the schemas clean; "required" may name members defined through "$ref".
   const ajv = new Ajv2020({

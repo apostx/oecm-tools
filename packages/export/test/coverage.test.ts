@@ -202,6 +202,10 @@ const PROBES: Record<string, Record<string, Probe>> = {
   openlineage: {
     'A file': /^\[\n {2}\{\n {4}"eventTime"/,
   },
+  oecm: {
+    'A file': /^\{"\w+":\{/,
+    'A reference': /"system":"shop"/,
+  },
   documents: {
     'A file': { inline: /'orders-openapi\.openapi\.yaml',/ },
     '`.openapi.yaml`, `.openapi.json`': { inline: /'stock-openapi\.openapi\.json',/ },

@@ -1,0 +1,20 @@
+# Every member of the normalized form, for the OECM export.
+oecm: '1.1'
+name: Shop
+title: The shop
+revision: '7'
+models:
+  - ./billing/oecm.yaml
+systems:
+  shop:
+    name: Shop
+    description: Takes orders.
+    tags: [core]
+formats:
+  graphql:
+    directiveDefinitions:
+      key:
+        description: The fields that identify an object.
+        locations: [OBJECT]
+        arguments:
+          - { name: fields, scalar: string, required: true }

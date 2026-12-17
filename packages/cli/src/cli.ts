@@ -34,7 +34,7 @@ import {
   type ModelResult,
   type OutputFormat,
 } from '@oecm/core';
-import { EXPORTERS } from '@oecm/export';
+import { EXPORTERS, parseQuery } from '@oecm/export';
 
 export interface Io {
   stdout(text: string): void;
@@ -69,6 +69,8 @@ Options:
                         export: write the files into a directory
   --canonical           resolve: write the JSON Canonicalization Scheme (RFC 8785) form
   --strict              validate, export: fail on warnings too; export then writes nothing
+  --query <query>       export --format oecm: only these members, as a selection set such as
+                        '{ systems { name } }', or a file that holds it
   --partial             validate: references to entities that other models define are warnings
   --root <dir>          a directory that local includes may read from
                         (default: the directory of the model; get: of the index); repeat it
@@ -101,6 +103,7 @@ const OPTIONS = {
   at: { type: 'string' },
   depth: { type: 'string' },
   select: { type: 'string', multiple: true },
+  query: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
   version: { type: 'boolean', short: 'v' },
 } as const;
@@ -113,7 +116,7 @@ const COMMAND_OPTIONS: Record<string, readonly OptionName[]> = {
   bundle: ['format', 'output', 'root', 'allow-host', 'lockfile', 'offline'],
   lock: ['root', 'allow-host', 'lockfile', 'offline', 'update'],
   migrate: ['root', 'allow-host', 'lockfile', 'offline'],
-  export: ['format', 'output', 'strict', 'root', 'allow-host', 'lockfile', 'offline'],
+  export: ['format', 'output', 'strict', 'query', 'root', 'allow-host', 'lockfile', 'offline'],
   reliability: ['format', 'at', 'root', 'allow-host', 'lockfile', 'offline'],
   index: ['output', 'root', 'allow-host', 'lockfile', 'offline'],
   get: ['format', 'depth', 'select', 'root', 'allow-host', 'lockfile', 'offline'],
@@ -361,10 +364,23 @@ async function exportModel(file: string, values: Values, io: Io): Promise<number
       `there is no export format "${values.format}"; the formats are ${formats}`,
     );
   }
+  let query: string | undefined;
+  if (values.query !== undefined) {
+    if (!exporter.options?.includes('query')) {
+      throw new UsageError(`${exporter.name} does not take --query`);
+    }
+    query = values.query.trimStart().startsWith('{')
+      ? values.query
+      : await readFile(resolvePath(io.cwd, values.query), 'utf8');
+  }
   const result = await loadModel(entryUri(file, io), loadOptions(values, io));
   reportProblems(result.diagnostics, io);
   if (!result.valid || !result.normalized) return EXIT_INVALID;
-  const exported = exporter.export(result);
+  if (query !== undefined) {
+    const problems = parseQuery(query, String(result.normalized['oecm'])).problems;
+    if (problems.length > 0) throw new UsageError(`--query: ${problems.join('; ')}`);
+  }
+  const exported = exporter.export(result, query === undefined ? {} : { query });
   reportProblems(exported.diagnostics, io);
   if (exported.diagnostics.some((diagnostic) => diagnostic.severity === 'error')) {
     return EXIT_INVALID;

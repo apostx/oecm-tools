@@ -30,6 +30,7 @@ model does not hold ([conformance](../spec/conformance.md#format-support)).
 | [OpenLineage](../spec/formats/openlineage.md) 2-0-2            | The JSON Schemas of OpenLineage 1.56 for every event and facet, with Ajv 8; the lineage is read back                | The schemas of the events and facets of OpenLineage 1.56              | partial   |
 | [PROV-O](../spec/formats/prov.md) 2013, in Turtle              | N3.js 2.13 parses the Turtle; the terms, domains and ranges of PROV-O and DQV are checked; read back                | The classes and properties of the PROV-O namespace document           | partial   |
 | [Documents](../spec/formats/documents.md)                      | Each content kept exactly; OpenAPI, AsyncAPI, JSON Schema, Avro and GraphQL contents read by their parsers          | The endings of the formats of documents                               | supported |
+| [OECM](../spec/formats/oecm.md), the normalized form           | The file is the normalized form of the model; a query keeps what it selects and nothing else                        | The members of the normalized form                                    | supported |
 
 ## What partial formats lack
 
@@ -57,8 +58,9 @@ reports it in a diagnostic, and `oecm export --strict` fails on it.
 
 ## Where each area is kept whole
 
-No single format holds the whole model, but each area has a format that holds all of its data. The
-other formats of an area write what their viewers show.
+No format of another tool holds the whole model, which [OECM](../spec/formats/oecm.md) writes as
+it is, but each area has a format that holds all of its data. The other formats of an area write
+what their viewers show.
 
 | Area                                                                                                                                           | Format that holds all of it | Notes                                                                                                          |
 | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | -------------------------------------------------------------------------------------------------------------- |
