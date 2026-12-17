@@ -11,7 +11,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { loadModel } from '@oecm/core';
+import { collectionNames, loadModel } from '@oecm/core';
 import { describe, expect, it } from 'vitest';
 import { parseAllDocuments } from 'yaml';
 import { EXPORTERS } from '../src/index.ts';
@@ -39,6 +39,7 @@ const SCOPE: Record<string, readonly string[]> = {
   graphql: ['interfaces', 'operations', 'types'],
   'json-schema': ['types'],
   mongodb: ['dataStores', 'tables', 'dataSnapshots'],
+  oecm: collectionNames(),
   openlineage: ['dataStores', 'tables'],
   openapi: ['interfaces', 'operations', 'types', 'securitySchemes'],
   protobuf: ['interfaces', 'operations', 'messages', 'types'],

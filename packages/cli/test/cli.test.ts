@@ -284,6 +284,40 @@ describe('oecm export', () => {
     await expect(readFile(join(cwd, 'strict/oecm.proto'))).rejects.toThrow();
   });
 
+  it('keeps what --query selects, given as text or as a file', async () => {
+    const golden = await readFile(
+      join(repository, 'packages/export/test/fixtures/oecm/query/oecm.json'),
+      'utf8',
+    );
+    const query =
+      '{ systems { name owner } components { name system } ' +
+      'tables { name columns { name type } } nestedModels name }';
+    expect(await oecm('export', example, '--format', 'oecm', '--query', query)).toBe(EXIT_OK);
+    expect(out).toBe(golden);
+    out = '';
+    await write({ 'query.graphql': `# What the viewer reads.\n${query}\n` });
+    expect(
+      await oecm('export', example, '--format', 'oecm', '--query', 'query.graphql', '-o', 'out'),
+    ).toBe(EXIT_OK);
+    expect(await readFile(join(cwd, 'out/oecm.json'), 'utf8')).toBe(golden);
+  });
+
+  it('refuses a query with errors, and --query for other formats', async () => {
+    expect(await oecm('export', example, '--format', 'oecm', '--query', '{ system }')).toBe(
+      EXIT_USAGE,
+    );
+    expect(err).toContain('oecm: --query: OECM 1.0 has no collection or model member "system"');
+    err = '';
+    expect(await oecm('export', example, '--format', 'sql', '--query', '{ systems }')).toBe(
+      EXIT_USAGE,
+    );
+    expect(err).toContain('oecm: SQL DDL does not take --query');
+    err = '';
+    expect(await oecm('resolve', example, '--query', '{ systems }')).toBe(EXIT_USAGE);
+    expect(err).toContain('oecm: resolve does not take --query');
+    expect(out).toBe('');
+  });
+
   it('exports valid models only', async () => {
     await write({ 'oecm.yaml': "oecm: '1.0'\nsystems:\n  shop: { owner: nobody }\n" });
     expect(await oecm('export', 'oecm.yaml', '--format', 'backstage')).toBe(EXIT_INVALID);
@@ -294,11 +328,11 @@ describe('oecm export', () => {
   it('needs a known format', async () => {
     expect(await oecm('export', example)).toBe(EXIT_USAGE);
     expect(err).toContain(
-      'oecm: export needs --format: archimate, asyncapi, avro, backstage, bpmn, calm, dbml, documents, dynamodb, elasticsearch, graphql, json-schema, mongodb, openapi, openlineage, protobuf, prov, skos, sql, structurizr',
+      'oecm: export needs --format: archimate, asyncapi, avro, backstage, bpmn, calm, dbml, documents, dynamodb, elasticsearch, graphql, json-schema, mongodb, oecm, openapi, openlineage, protobuf, prov, skos, sql, structurizr',
     );
     expect(await oecm('export', example, '--format', 'visio')).toBe(EXIT_USAGE);
     expect(err).toContain(
-      'oecm: there is no export format "visio"; the formats are archimate, asyncapi, avro, backstage, bpmn, calm, dbml, documents, dynamodb, elasticsearch, graphql, json-schema, mongodb, openapi, openlineage, protobuf, prov, skos, sql, structurizr',
+      'oecm: there is no export format "visio"; the formats are archimate, asyncapi, avro, backstage, bpmn, calm, dbml, documents, dynamodb, elasticsearch, graphql, json-schema, mongodb, oecm, openapi, openlineage, protobuf, prov, skos, sql, structurizr',
     );
   });
 });

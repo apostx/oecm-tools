@@ -1,0 +1,7 @@
+oecm: '1.0'
+namespace: billing
+name: Billing
+components:
+  invoices:
+    name: Invoices
+    system: /shop

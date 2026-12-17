@@ -81,6 +81,32 @@ export function loadSchemas(): Record<string, Record<string, unknown>> {
   return schemas;
 }
 
+/**
+ * The collections, by the member of the model that holds each, such as "systems":
+ * the members of the model whose schema has `x-oecm-collection`.
+ */
+export function collectionNames(): string[] {
+  const schemas = loadSchemas();
+  const model = schemas['model.schema.json']?.['$defs'] as Record<string, Record<string, unknown>>;
+  const properties = (model?.['model']?.['properties'] ?? {}) as Record<string, { $ref?: string }>;
+  return Object.entries(properties).flatMap(([member, schema]) => {
+    const [file, pointer] = (schema.$ref ?? '').split('#/$defs/');
+    const defs = schemas[file ?? '']?.['$defs'] as
+      Record<string, Record<string, unknown>> | undefined;
+    return defs?.[pointer ?? '']?.['x-oecm-collection'] === undefined ? [] : [member];
+  });
+}
+
+/** The members of the model that are not collections, such as "name". */
+export function modelMemberNames(): string[] {
+  const schemas = loadSchemas();
+  const model = schemas['model.schema.json']?.['$defs'] as Record<string, Record<string, unknown>>;
+  const collections = new Set(collectionNames());
+  return Object.keys((model?.['model']?.['properties'] ?? {}) as object).filter(
+    (member) => !collections.has(member),
+  );
+}
+
 function compile(): ValidateFunction {
   // Strict mode keeps the schemas clean; "required" may name members defined through "$ref".
   const ajv = new Ajv2020({
