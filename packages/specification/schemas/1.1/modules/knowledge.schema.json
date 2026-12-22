@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/modules/knowledge.schema.json",
+  "title": "OECM knowledge module",
+  "description": "Where the knowledge of a model comes from, and how far tools rely on it.",
+  "$defs": {
+    "source": {
+      "description": "Where knowledge comes from: a repository, a document, a person, a tool or an observation of a running system.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/entity",
+      "properties": {
+        "kind": {
+          "description": "What kind of source it is. Known values: repository, document, person, tool, observation. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "url": {
+          "description": "Where the source is read.",
+          "type": "string",
+          "format": "uri"
+        },
+        "repository": {
+          "description": "The repository the source is in.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["repository"] }
+        },
+        "path": {
+          "description": "The file or directory of the source within its repository or URL.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "revision": {
+          "description": "The commit or edition of the source that was read.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "version": {
+          "description": "The version of what was read, as its project names it, such as the release at the commit or the version in its build file.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "document": {
+          "description": "The document of the model that the source is, or that was taken from it.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["document"] }
+        },
+        "author": {
+          "description": "Who wrote or gave the source, such as a person who was asked.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["group", "person"] }
+        },
+        "capturedAt": { "$ref": "../core.schema.json#/$defs/dateTime" },
+        "derivedFrom": {
+          "description": "The source that this one was taken from, such as a wiki page copied from a design document. Citations of both count as one source.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["source"], "containment": true }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "sources": {
+      "type": "object",
+      "x-oecm-collection": "source",
+      "propertyNames": { "$ref": "../core.schema.json#/$defs/localId" },
+      "additionalProperties": { "$ref": "#/$defs/source" }
+    },
+    "weight": { "type": "number", "minimum": 0, "maximum": 1 },
+    "reliabilityRules": {
+      "description": "How tools compute the reliability of entities, instead of the defaults.",
+      "type": "object",
+      "properties": {
+        "basis": {
+          "description": "The weight of a citation of each basis.",
+          "type": "object",
+          "properties": {
+            "documented": { "$ref": "#/$defs/weight" },
+            "declared": { "$ref": "#/$defs/weight" },
+            "observed": { "$ref": "#/$defs/weight" },
+            "inferred": { "$ref": "#/$defs/weight" },
+            "asserted": { "$ref": "#/$defs/weight" },
+            "unknown": { "$ref": "#/$defs/weight" }
+          },
+          "additionalProperties": false
+        },
+        "halfLifeDays": {
+          "description": "The age, in days, at which a citation counts half; without it, age does not count.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "contradiction": {
+          "description": "The factor that each contradicting claim multiplies the reliability by.",
+          "$ref": "#/$defs/weight"
+        }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    }
+  }
+}

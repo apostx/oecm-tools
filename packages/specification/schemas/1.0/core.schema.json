@@ -1,0 +1,358 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.0/core.schema.json",
+  "title": "OECM core definitions",
+  "description": "Definitions shared by all modules: identifiers, references, common entity members and the generic relationships collection.",
+  "$defs": {
+    "localId": {
+      "description": "Local identifier: lowercase ASCII letters and digits in groups separated by a single '-', '_' or '.', at most 100 characters.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*$",
+      "maxLength": 100
+    },
+    "namespace": {
+      "description": "Namespace of the entities a model defines; same syntax as a local identifier, at most 63 characters.",
+      "type": "string",
+      "pattern": "^[a-z0-9]+([._-][a-z0-9]+)*$",
+      "maxLength": 63
+    },
+    "reference": {
+      "description": "Reference to an entity: 'local-id' (the referring model's namespace, then the root namespace), 'namespace/local-id', or '/local-id' (root namespace).",
+      "type": "string",
+      "pattern": "^(/?[a-z0-9]+([._-][a-z0-9]+)*|[a-z0-9]+([._-][a-z0-9]+)*/[a-z0-9]+([._-][a-z0-9]+)*)$",
+      "maxLength": 164
+    },
+    "markdown": {
+      "description": "Markdown text (CommonMark).",
+      "type": "string"
+    },
+    "nonEmptyString": {
+      "type": "string",
+      "minLength": 1
+    },
+    "title": {
+      "description": "A human-friendly name in English, the base language of models, for displays: for a name that is technical or in another language.",
+      "type": "string",
+      "minLength": 1
+    },
+    "language": {
+      "description": "The language of the names of an object and of what it holds, as a BCP 47 language tag, such as fr; inherited, and English without one.",
+      "type": "string",
+      "pattern": "^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$"
+    },
+    "dateTime": {
+      "description": "A date, such as 2026-05-04, or a date and time with its offset, as in RFC 3339, such as 2026-05-04T10:00:00Z; the seconds may be left out.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}(T\\d{2}:\\d{2}(:\\d{2}(\\.\\d+)?)?(Z|[+-]\\d{2}:\\d{2}))?$"
+    },
+    "memberPointer": {
+      "description": "A JSON Pointer to a member of an entity, from the entity, such as /columns/0/type.",
+      "type": "string",
+      "pattern": "^(/([^~/]|~[01])*)+$"
+    },
+    "citation": {
+      "description": "Where a claim of an entity comes from: a source, how it is known, or both.",
+      "type": "object",
+      "anyOf": [{ "required": ["source"] }, { "required": ["basis"] }],
+      "properties": {
+        "source": {
+          "description": "The source.",
+          "$ref": "#/$defs/reference",
+          "x-oecm-ref": { "types": ["source"] }
+        },
+        "basis": {
+          "description": "How the source knows: documented, declared, observed, inferred or asserted.",
+          "enum": ["documented", "declared", "observed", "inferred", "asserted"]
+        },
+        "about": {
+          "description": "The members that the source gives; the whole entity when left out.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/memberPointer" },
+          "uniqueItems": true
+        },
+        "capturedAt": { "$ref": "#/$defs/dateTime" },
+        "note": { "$ref": "#/$defs/nonEmptyString" }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "documentLocator": {
+      "description": "A document, or a place in it: an operation, a channel and message, or a JSON Pointer. Give at most one of operationId, method with path, channel, and pointer.",
+      "type": "object",
+      "required": ["document"],
+      "properties": {
+        "document": {
+          "description": "The document.",
+          "$ref": "#/$defs/reference",
+          "x-oecm-ref": { "types": ["document"] }
+        },
+        "operationId": {
+          "description": "The operation, by its operationId in an OpenAPI or AsyncAPI document.",
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "method": {
+          "description": "The HTTP method of an OpenAPI operation, with path.",
+          "enum": ["get", "put", "post", "delete", "options", "head", "patch", "trace", "query"]
+        },
+        "path": {
+          "description": "The path template of an OpenAPI operation, with method.",
+          "type": "string",
+          "pattern": "^/"
+        },
+        "channel": {
+          "description": "The channel of an AsyncAPI document.",
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "message": {
+          "description": "A message of the channel; needs channel.",
+          "$ref": "#/$defs/nonEmptyString"
+        },
+        "pointer": {
+          "description": "A JSON Pointer into the document, such as /components/schemas/Order.",
+          "$ref": "#/$defs/memberPointer"
+        },
+        "label": {
+          "description": "What the place is called, for readers, such as a gRPC method in a protobuf file.",
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      },
+      "dependentRequired": { "method": ["path"], "path": ["method"], "message": ["channel"] },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "citations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/citation" },
+      "uniqueItems": true
+    },
+    "reliability": {
+      "description": "How far the knowledge can be relied on, from 0 to 1.",
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "alternative": {
+      "description": "Another value that a source gives a member of the entity.",
+      "type": "object",
+      "required": ["member"],
+      "properties": {
+        "member": { "$ref": "#/$defs/memberPointer" },
+        "value": {
+          "description": "The value the source gives; left out, the source says the member has none."
+        },
+        "rank": {
+          "description": "normal: an open contradiction; deprecated: known to be wrong or outdated, kept for history.",
+          "enum": ["normal", "deprecated"]
+        },
+        "citations": { "$ref": "#/$defs/citations" },
+        "reliability": { "$ref": "#/$defs/reliability" },
+        "note": { "$ref": "#/$defs/nonEmptyString" }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "environmentList": {
+      "description": "Environments, for where something is present: only in these, or in all but these.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/reference",
+        "x-oecm-ref": { "types": ["environment"] }
+      },
+      "uniqueItems": true
+    },
+    "coverage": {
+      "description": "How well the entity is known.",
+      "type": "object",
+      "properties": {
+        "level": {
+          "description": "covered: its own code or configuration was analysed; partial: it is known from indirect sources, such as its callers, contracts or documents; uncovered: it is known to exist, and little else.",
+          "enum": ["covered", "partial", "uncovered"]
+        },
+        "note": {
+          "description": "What the coverage rests on, or what is missing.",
+          "$ref": "#/$defs/markdown"
+        }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "stringList": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/nonEmptyString" },
+      "uniqueItems": true
+    },
+    "technologies": {
+      "description": "Technologies the element is built with or runs on, such as languages, runtimes, frameworks and products.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/technology" },
+      "uniqueItems": true
+    },
+    "technology": {
+      "description": "A technology, by its name, or with what kind of technology it is and its version.",
+      "oneOf": [
+        { "$ref": "#/$defs/nonEmptyString" },
+        {
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": {
+              "description": "The name, such as Kotlin or PostgreSQL.",
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "kind": {
+              "description": "What kind of technology it is: language, runtime, framework, library, product or platform. Other values are allowed.",
+              "$ref": "#/$defs/nonEmptyString"
+            },
+            "version": {
+              "description": "The version, such as 21 or 3.2.",
+              "$ref": "#/$defs/nonEmptyString"
+            }
+          },
+          "patternProperties": { "^x-": true },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "properties": {
+      "description": "Further facts as key-value pairs.",
+      "type": "object",
+      "propertyNames": { "type": "string", "minLength": 1 },
+      "additionalProperties": {
+        "type": ["string", "number", "boolean"]
+      }
+    },
+    "link": {
+      "description": "Where to read more about an entity.",
+      "type": "object",
+      "required": ["url"],
+      "properties": {
+        "url": { "type": "string", "format": "uri" },
+        "title": { "$ref": "#/$defs/nonEmptyString" },
+        "type": { "$ref": "#/$defs/nonEmptyString" },
+        "formats": { "$ref": "#/$defs/linkFormats" }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "formats": {
+      "description": "Format blocks: data that only one export format needs, keyed by format identifier.",
+      "type": "object",
+      "properties": {
+        "asyncapi": { "$ref": "formats/asyncapi.schema.json" },
+        "avro": { "$ref": "formats/avro.schema.json" },
+        "backstage": { "$ref": "formats/backstage.schema.json" },
+        "calm": { "$ref": "formats/calm.schema.json" },
+        "graphql": { "$ref": "formats/graphql.schema.json" },
+        "json-schema": { "$ref": "formats/json-schema.schema.json" },
+        "openapi": { "$ref": "formats/openapi.schema.json" },
+        "protobuf": { "$ref": "formats/protobuf.schema.json" },
+        "prov": { "$ref": "formats/prov.schema.json" },
+        "skos": { "$ref": "formats/skos.schema.json" },
+        "structurizr": { "$ref": "formats/structurizr.schema.json" }
+      },
+      "additionalProperties": false
+    },
+    "linkFormats": {
+      "description": "Format blocks of a link, keyed by format identifier.",
+      "type": "object",
+      "properties": {
+        "backstage": { "$ref": "formats/backstage.schema.json#/$defs/link" }
+      },
+      "additionalProperties": false
+    },
+    "entity": {
+      "description": "Members of every entity. Entity types reference this schema and close it with unevaluatedProperties.",
+      "type": "object",
+      "properties": {
+        "title": { "$ref": "#/$defs/title" },
+        "language": { "$ref": "#/$defs/language" },
+        "environments": { "$ref": "#/$defs/environmentList" },
+        "exceptEnvironments": { "$ref": "#/$defs/environmentList" },
+        "name": { "$ref": "#/$defs/nonEmptyString" },
+        "summary": { "$ref": "#/$defs/nonEmptyString" },
+        "description": { "$ref": "#/$defs/markdown" },
+        "aliases": { "$ref": "#/$defs/stringList" },
+        "tags": { "$ref": "#/$defs/stringList" },
+        "properties": { "$ref": "#/$defs/properties" },
+        "links": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/link" },
+          "uniqueItems": true
+        },
+        "documentation": {
+          "description": "Documents, or places in them, that describe the entity.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/documentLocator" },
+          "uniqueItems": true
+        },
+        "formats": { "$ref": "#/$defs/formats" },
+        "citations": { "$ref": "#/$defs/citations" },
+        "alternatives": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/alternative" }
+        },
+        "reliability": { "$ref": "#/$defs/reliability" },
+        "coverage": { "$ref": "#/$defs/coverage" },
+        "formerIds": {
+          "description": "Identifiers that the entity had before, in the form of references; references to them resolve to the entity.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^(/?[a-z0-9]+([._-][a-z0-9]+)*|[a-z0-9]+([._-][a-z0-9]+)*/[a-z0-9]+([._-][a-z0-9]+)*)$",
+            "maxLength": 128
+          },
+          "uniqueItems": true
+        }
+      },
+      "patternProperties": { "^x-": true }
+    },
+    "ownedEntity": {
+      "description": "Members of entities that people build, run or are responsible for.",
+      "type": "object",
+      "$ref": "#/$defs/entity",
+      "properties": {
+        "owner": {
+          "description": "The group or person responsible for the entity.",
+          "$ref": "#/$defs/reference",
+          "x-oecm-ref": { "types": ["group", "person"] }
+        },
+        "lifecycle": {
+          "description": "Where the entity is in its life. Known values: planned, experimental, active, deprecated, retired.",
+          "$ref": "#/$defs/nonEmptyString"
+        }
+      }
+    },
+    "relationship": {
+      "description": "A typed relationship between two entities that no specialised collection covers.",
+      "type": "object",
+      "$ref": "#/$defs/entity",
+      "required": ["type", "source", "target"],
+      "properties": {
+        "type": {
+          "description": "The kind of relationship, read as 'source type target'. Known values: depends-on, replaces, related-to.",
+          "$ref": "#/$defs/localId"
+        },
+        "source": {
+          "description": "The entity the relationship starts at.",
+          "$ref": "#/$defs/reference",
+          "x-oecm-ref": { "types": [] }
+        },
+        "target": {
+          "description": "The entity the relationship points to.",
+          "$ref": "#/$defs/reference",
+          "x-oecm-ref": { "types": [] }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "relationships": {
+      "description": "Relationships that no specialised collection covers.",
+      "type": "object",
+      "x-oecm-collection": "relationship",
+      "propertyNames": { "$ref": "#/$defs/localId" },
+      "additionalProperties": { "$ref": "#/$defs/relationship" }
+    }
+  }
+}

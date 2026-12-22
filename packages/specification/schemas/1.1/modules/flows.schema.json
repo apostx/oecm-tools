@@ -1,0 +1,446 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/modules/flows.schema.json",
+  "title": "OECM flows module",
+  "description": "Business flows: named scenarios told as steps over the interactions of the architecture.",
+  "$defs": {
+    "flow": {
+      "description": "A business flow: a named scenario, such as placing an order, told as steps over the interactions of the architecture. Flows describe what is supported, not what was observed.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "required": ["steps"],
+      "properties": {
+        "domain": {
+          "description": "The business domain the flow belongs to.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["domain"]
+          }
+        },
+        "trigger": {
+          "description": "What starts the flow, in one sentence.",
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "startedBy": {
+          "description": "Who or what starts the flow.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["actor", "system", "component"]
+            }
+          }
+        },
+        "steps": {
+          "description": "Steps, in order.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "phases": {
+          "description": "The main stages of the flow, in order: each starts with a step and lasts until the next one starts.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/phase"
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "flows": {
+      "type": "object",
+      "x-oecm-collection": "flow",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/flow"
+      }
+    },
+    "phase": {
+      "description": "A main stage of a flow. A step belongs to the last phase that starts at or before it, in the order the steps are written, branches and failure paths included.",
+      "type": "object",
+      "required": ["id", "name", "start"],
+      "properties": {
+        "id": {
+          "description": "Identifies the phase within the flow.",
+          "$ref": "../core.schema.json#/$defs/localId"
+        },
+        "name": {
+          "description": "A few words in business terms, such as Payment.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "title": {
+          "$ref": "../core.schema.json#/$defs/title"
+        },
+        "description": {
+          "description": "What the stage achieves.",
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "start": {
+          "description": "The step the phase starts with, by its id, at any depth of the flow.",
+          "$ref": "../core.schema.json#/$defs/localId"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "step": {
+      "description": "A step of a flow. Its kind says what happens: an interaction, an action, a choice, parallel branches, a wait, a subflow or the end.",
+      "type": "object",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "description": "What kind of step it is.",
+          "enum": ["interaction", "action", "choice", "parallel", "wait", "subflow", "end"]
+        },
+        "id": {
+          "description": "Identifies the step within the flow, for phases and readers.",
+          "$ref": "../core.schema.json#/$defs/localId"
+        },
+        "description": {
+          "description": "What happens, in one sentence in business terms and the present tense, such as The shop asks the payment provider to charge the card.",
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "environments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "exceptEnvironments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "properties": {
+          "$ref": "../core.schema.json#/$defs/properties"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "interaction"
+              }
+            },
+            "required": ["kind"],
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/interactionStep"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "action"
+              }
+            },
+            "required": ["kind"],
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/actionStep"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "choice"
+              }
+            },
+            "required": ["kind"],
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/choiceStep"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "parallel"
+              }
+            },
+            "required": ["kind"],
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/parallelStep"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "wait"
+              }
+            },
+            "required": ["kind"],
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/waitStep"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "subflow"
+              }
+            },
+            "required": ["kind"],
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/subflowStep"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "end"
+              }
+            },
+            "required": ["kind"],
+            "type": "object"
+          },
+          "then": {
+            "$ref": "#/$defs/endStep"
+          }
+        }
+      ],
+      "patternProperties": {
+        "^x-": true
+      },
+      "unevaluatedProperties": false
+    },
+    "interactionStep": {
+      "description": "A step that uses an interaction of the architecture.",
+      "type": "object",
+      "required": ["interaction"],
+      "properties": {
+        "interaction": {
+          "description": "The interaction.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["interaction"]
+          }
+        },
+        "leg": {
+          "description": "Which leg of a request-response interaction the step tells: request (the default) or response.",
+          "enum": ["request", "response"]
+        },
+        "asyncBoundary": {
+          "description": "Whether the flow goes on asynchronously after the step.",
+          "type": "boolean"
+        },
+        "retry": {
+          "$ref": "#/$defs/retry"
+        },
+        "onFailure": {
+          "$ref": "#/$defs/failurePath"
+        }
+      }
+    },
+    "actionStep": {
+      "description": "Work done by one element, without communication, such as checking a rule.",
+      "type": "object",
+      "required": ["performer"],
+      "properties": {
+        "performer": {
+          "description": "Who or what does the work.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["actor", "system", "component"]
+          }
+        },
+        "asyncBoundary": {
+          "description": "Whether the flow goes on asynchronously after the step.",
+          "type": "boolean"
+        },
+        "retry": {
+          "$ref": "#/$defs/retry"
+        },
+        "onFailure": {
+          "$ref": "#/$defs/failurePath"
+        }
+      }
+    },
+    "choiceStep": {
+      "description": "A decision: the branch whose condition holds runs; with inclusive, every such branch runs.",
+      "type": "object",
+      "required": ["branches"],
+      "properties": {
+        "inclusive": {
+          "description": "Whether every branch whose condition holds runs, rather than exactly one.",
+          "type": "boolean"
+        },
+        "branches": {
+          "description": "The branches, each with its condition.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["condition"],
+            "properties": {
+              "condition": {
+                "description": "When the branch runs, as a short statement, such as Approved. A business decision; a technical failure is the onFailure of its step.",
+                "$ref": "../core.schema.json#/$defs/nonEmptyString"
+              },
+              "default": {
+                "description": "Whether the branch runs when no other condition holds.",
+                "type": "boolean"
+              },
+              "steps": {
+                "description": "Steps, in order.",
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/step"
+                }
+              }
+            },
+            "patternProperties": {
+              "^x-": true
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "parallelStep": {
+      "description": "Branches that run at the same time; the flow goes on when all are done.",
+      "type": "object",
+      "required": ["branches"],
+      "properties": {
+        "branches": {
+          "description": "The branches that run at the same time.",
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "required": ["steps"],
+            "properties": {
+              "name": {
+                "description": "A name for the branch.",
+                "$ref": "../core.schema.json#/$defs/nonEmptyString"
+              },
+              "steps": {
+                "description": "Steps, in order.",
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "$ref": "#/$defs/step"
+                }
+              }
+            },
+            "patternProperties": {
+              "^x-": true
+            },
+            "additionalProperties": false
+          }
+        }
+      }
+    },
+    "waitStep": {
+      "description": "The flow waits: for a message, a callback, a person or a time.",
+      "type": "object",
+      "properties": {
+        "message": {
+          "description": "The message the flow waits for.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["message"]
+          }
+        },
+        "timeout": {
+          "description": "How long the flow waits at most, such as 15 minutes.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "onTimeout": {
+          "$ref": "#/$defs/failurePath"
+        }
+      }
+    },
+    "subflowStep": {
+      "description": "Another flow runs here.",
+      "type": "object",
+      "required": ["flow"],
+      "properties": {
+        "flow": {
+          "description": "The flow that runs.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["flow"],
+            "containment": true
+          }
+        }
+      }
+    },
+    "endStep": {
+      "description": "The flow ends here.",
+      "type": "object",
+      "required": ["outcome"],
+      "properties": {
+        "outcome": {
+          "description": "How the flow ends: success, failure or cancelled.",
+          "enum": ["success", "failure", "cancelled"]
+        }
+      }
+    },
+    "retry": {
+      "description": "How a step is tried again after a failure.",
+      "type": "object",
+      "properties": {
+        "maxAttempts": {
+          "description": "How many attempts in all, the first one included.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "backoff": {
+          "description": "How long it waits between attempts, such as exponential, from 1 second.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "description": {
+          "description": "Anything else about the attempts.",
+          "$ref": "../core.schema.json#/$defs/markdown"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "failurePath": {
+      "description": "What happens when a step fails for good, or a wait times out: steps of their own, often ending in failure.",
+      "type": "object",
+      "required": ["steps"],
+      "properties": {
+        "description": {
+          "description": "When the path is taken.",
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "steps": {
+          "description": "Steps, in order.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    }
+  }
+}

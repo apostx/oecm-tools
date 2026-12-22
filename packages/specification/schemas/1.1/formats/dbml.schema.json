@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/formats/dbml.schema.json",
+  "title": "OECM format block: DBML",
+  "description": "Data that only DBML architecture files need.",
+  "type": "object",
+  "properties": {
+    "role": {
+      "description": "Actors, systems, components and data stores: the role of the element in an architecture file, one of the built-in roles of DBML such as Server, Database or Queue, in any case; without it, the exporter derives one from the kind.",
+      "type": "string",
+      "pattern": "^[A-Za-z]+$"
+    },
+    "type": {
+      "description": "Actors, systems, components and data stores: the product the element is, such as postgres, which gives its icon.",
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": false
+}

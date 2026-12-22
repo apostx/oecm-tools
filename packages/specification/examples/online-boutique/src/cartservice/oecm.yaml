@@ -1,0 +1,70 @@
+# Kept next to the code of the cart service, src/cartservice; validated on its own with
+# "oecm validate --partial".
+oecm: '1.0'
+namespace: cartservice
+name: Cart service
+components:
+  cartservice:
+    name: cartservice
+    summary: "Stores the items in the user's shopping cart in Redis and retrieves it."
+    kind: service
+    system: /online-boutique
+    technologies: [C#]
+    source: { repository: /microservices-demo, path: src/cartservice }
+  redis-cart:
+    name: redis-cart
+    summary: Holds the carts.
+    kind: database
+    system: /online-boutique
+    technologies: [Redis]
+interfaces:
+  cart-service:
+    provider: cartservice
+    protocol: grpc
+    package: hipstershop
+operations:
+  add-item:
+    interface: cart-service
+    input: { type: hipstershop/add-item-request }
+    output: { type: hipstershop/empty }
+    bindings: { grpc: {} }
+  get-cart:
+    interface: cart-service
+    input: { type: hipstershop/get-cart-request }
+    output: { type: hipstershop/cart }
+    bindings: { grpc: {} }
+  empty-cart:
+    interface: cart-service
+    input: { type: hipstershop/empty-cart-request }
+    output: { type: hipstershop/empty }
+    bindings: { grpc: {} }
+dataStores:
+  carts:
+    name: Carts
+    kind: key-value
+    engine: Redis
+    provider: redis-cart
+relationships:
+  cartservice-reads-carts: { type: reads, source: cartservice, target: carts }
+  cartservice-writes-carts: { type: writes, source: cartservice, target: carts }
+interactions:
+  cartservice-calls-redis-cart:
+    summary: Reads and writes carts
+    source: cartservice
+    target: redis-cart
+    style: synchronous
+    protocol: redis
+deployments:
+  cartservice-in-cluster:
+    component: cartservice
+    environment: /cluster
+    resources: [/kubernetes]
+    version: 0.10.7
+    instances: 1
+    endpoints: [{ url: 'grpc://cartservice:7070', interface: cart-service }]
+  redis-cart-in-cluster:
+    component: redis-cart
+    environment: /cluster
+    resources: [/kubernetes]
+    version: alpine
+    endpoints: [{ url: redis://redis-cart:6379 }]

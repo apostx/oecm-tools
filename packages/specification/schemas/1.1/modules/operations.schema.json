@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/modules/operations.schema.json",
+  "title": "OECM operations module",
+  "description": "Knowledge for running systems: where their logs are.",
+  "$defs": {
+    "logSource": {
+      "description": "A place in a log platform where systems, components, deployments or resources write their logs, such as an index that several services share, told apart by a field.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/entity",
+      "properties": {
+        "writers": {
+          "description": "What writes the logs.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/logWriter"
+          }
+        },
+        "kind": {
+          "description": "What the logs record, such as application, access or audit. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "format": {
+          "description": "How entries are written, such as json, logfmt or text. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "platform": {
+          "description": "The log platform, such as elasticsearch, opensearch, loki, cloudwatch, splunk or datadog. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "storage": {
+          "description": "What the place is in the platform, such as index, index-pattern, data-stream, data-view, log-group or stream. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "field": {
+          "description": "The field that tells the writers apart when they share the place, such as service.name; each writer gives its value.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "locations": {
+          "description": "What the place is called in each environment: one location without environments when it is called the same everywhere.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/logLocation"
+          }
+        }
+      },
+      "required": ["writers"],
+      "unevaluatedProperties": false
+    },
+    "logSources": {
+      "type": "object",
+      "x-oecm-collection": "log-source",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/logSource"
+      }
+    },
+    "logWriter": {
+      "description": "Something that writes to a log source, and how its entries are found there.",
+      "type": "object",
+      "required": ["subject"],
+      "properties": {
+        "subject": {
+          "description": "What writes the logs.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["system", "component", "deployment", "resource"]
+          }
+        },
+        "value": {
+          "description": "The value of the log source's field for this writer, such as orders-api for service.name.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "logLocation": {
+      "description": "The name of a log source in the environments it applies to: every environment when none is given.",
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "environments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "exceptEnvironments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "name": {
+          "description": "What to pick or type in the log platform, such as an index pattern, a data stream or a log group.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "url": {
+          "description": "Where to read the logs, such as a search page.",
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    }
+  }
+}

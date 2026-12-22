@@ -6,18 +6,29 @@
 // version; an entry that nothing needs fails too.
 
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { file_google_protobuf_descriptor } from '@bufbuild/protobuf/wkt';
 import { DirectiveLocation, Kind } from 'graphql';
 import { describe, expect, it } from 'vitest';
 import { ELEMENT_TYPES, MEMBERS, RELATIONSHIP_TYPES, VALUES } from './archimate-definition.ts';
-import { repository } from './helpers.ts';
+import { repository, specification } from './helpers.ts';
 import { names, page, rows } from './matrix.ts';
 
 const require = createRequire(import.meta.url);
 const modules = join(repository, 'node_modules');
+
+/** The parser of Structurizr, when Maven has fetched it (CONTRIBUTING.md, "Checks"). */
+const STRUCTURIZR_DSL = structurizrDsl(
+  join(repository, 'packages/export/test/parsers/structurizr/target/dependency'),
+);
+
+function structurizrDsl(directory: string): string | undefined {
+  const jars = existsSync(directory) ? readdirSync(directory) : [];
+  const dsl = jars.find((file) => /^structurizr-dsl-.*\.jar$/.test(file));
+  return dsl === undefined ? undefined : join(directory, dsl);
+}
 
 type Json = Record<string, unknown>;
 
@@ -155,12 +166,9 @@ const DEFINITIONS: Record<string, () => Promise<Definition>> = {
     values: Object.values(DirectiveLocation).map((name) => ({ name, where: 'DirectiveLocation' })),
   }),
   structurizr: async () => {
-    const jar = join(repository, 'packages/export/test/parsers/structurizr/target/dependency');
-    const dsl = readdirSync(jar).find((file) => /^structurizr-dsl-.*\.jar$/.test(file));
-    if (dsl === undefined) return { members: [], values: [] };
     const out = execFileSync(
       'javap',
-      ['-constants', '-cp', join(jar, dsl), 'com.structurizr.dsl.StructurizrDslTokens'],
+      ['-constants', '-cp', STRUCTURIZR_DSL!, 'com.structurizr.dsl.StructurizrDslTokens'],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
     );
     const tokens = [...out.matchAll(/= "([^"]+)";/g)].map((match) => match[1]!);
@@ -702,14 +710,15 @@ function ticked(text: string): Set<string> {
 }
 
 const MODULES = [
-  join(repository, 'spec/core.md'),
-  ...readdirSync(join(repository, 'spec/modules')).map((file) =>
-    join(repository, 'spec/modules', file),
+  join(specification, 'spec/core.md'),
+  ...readdirSync(join(specification, 'spec/modules')).map((file) =>
+    join(specification, 'spec/modules', file),
   ),
 ].map((path) => readFileSync(path, 'utf8'));
 
 describe.each(Object.keys(DEFINITIONS))('%s', (format) => {
-  it('names every construct of the format, or says why not', async () => {
+  const missing = format === 'structurizr' && STRUCTURIZR_DSL === undefined;
+  it.skipIf(missing)('names every construct of the format, or says why not', async () => {
     const definition = await DEFINITIONS[format]!();
     expect(definition.members.length, 'the definition has members').toBeGreaterThan(0);
     const text = page(format);

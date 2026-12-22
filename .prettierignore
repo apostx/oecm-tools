@@ -2,3 +2,8 @@ node_modules/
 coverage/
 package-lock.json
 packages/*/test/fixtures/
+# The copy of the specification, which is formatted in its own repository.
+packages/specification/*
+!packages/specification/src/
+!packages/specification/test/
+!packages/specification/package.json

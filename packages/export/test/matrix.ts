@@ -2,7 +2,7 @@
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { repository } from './helpers.ts';
+import { specification } from './helpers.ts';
 
 export interface Row {
   construct: string;
@@ -11,7 +11,7 @@ export interface Row {
 
 /** The text of a format page. */
 export function page(format: string): string {
-  return readFileSync(join(repository, `spec/formats/${format}.md`), 'utf8');
+  return readFileSync(join(specification, `spec/formats/${format}.md`), 'utf8');
 }
 
 /** The rows of the coverage matrix of a format page. */

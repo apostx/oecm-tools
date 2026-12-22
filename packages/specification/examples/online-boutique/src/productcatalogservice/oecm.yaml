@@ -1,0 +1,42 @@
+# Kept next to the code of the product catalog service, src/productcatalogservice; validated on its own with
+# "oecm validate --partial".
+oecm: '1.0'
+namespace: productcatalogservice
+name: Product catalog service
+components:
+  productcatalogservice:
+    name: productcatalogservice
+    summary: Provides the list of products from a JSON file and ability to search products and get individual products.
+    kind: service
+    system: /online-boutique
+    technologies: [Go]
+    source: { repository: /microservices-demo, path: src/productcatalogservice }
+interfaces:
+  product-catalog-service:
+    provider: productcatalogservice
+    protocol: grpc
+    package: hipstershop
+operations:
+  list-products:
+    interface: product-catalog-service
+    input: { type: hipstershop/empty }
+    output: { type: hipstershop/list-products-response }
+    bindings: { grpc: {} }
+  get-product:
+    interface: product-catalog-service
+    input: { type: hipstershop/get-product-request }
+    output: { type: hipstershop/product }
+    bindings: { grpc: {} }
+  search-products:
+    interface: product-catalog-service
+    input: { type: hipstershop/search-products-request }
+    output: { type: hipstershop/search-products-response }
+    bindings: { grpc: {} }
+deployments:
+  productcatalogservice-in-cluster:
+    component: productcatalogservice
+    environment: /cluster
+    resources: [/kubernetes]
+    version: 0.10.7
+    instances: 1
+    endpoints: [{ url: 'grpc://productcatalogservice:3550', interface: product-catalog-service }]

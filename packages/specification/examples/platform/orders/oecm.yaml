@@ -1,0 +1,177 @@
+# Owned by the orders team; validated on its own with "oecm validate --partial".
+oecm: '1.0'
+namespace: orders
+name: Orders service
+groups:
+  team:
+    name: Orders team
+    kind: team
+    parent: /platform
+    email: orders@example.com
+domains:
+  ordering:
+    name: Ordering
+    summary: Taking and tracking orders.
+    owner: team
+    parent: /commerce
+    tags: [core, { $include: ../tags.yaml#/0 }]
+    lifecycle: active
+relationships: { $include: ./relationships.yaml }
+dataStores: { $include: ./data.yaml#/dataStores }
+tables: { $include: ./data.yaml#/tables }
+types: { $include: ./contracts.yaml#/types }
+operations: { $include: ./contracts.yaml#/operations }
+messages: { $include: ./contracts.yaml#/messages }
+channels: { $include: ./contracts.yaml#/channels }
+securitySchemes: { $include: ./contracts.yaml#/securitySchemes }
+repositories:
+  orders-repo:
+    name: orders
+    url: https://git.example.com/shop/orders
+    kind: git
+    defaultBranch: main
+    owner: team
+components:
+  orders-api:
+    name: Orders API
+    summary: Takes and tracks orders.
+    kind: service
+    system: /shop
+    owner: team
+    technologies: [TypeScript, Node.js]
+    source: { repository: orders-repo, path: services/api }
+  order-validation:
+    name: Order validation
+    kind: module
+    parent: orders-api
+  orders-db:
+    name: Orders database
+    kind: database
+    system: /shop
+    owner: team
+    technologies: [PostgreSQL]
+interfaces:
+  orders-http:
+    name: Orders HTTP API
+    provider: orders-api
+    protocol: https
+    version: v1
+    owner: team
+    security: [[{ scheme: oauth, scopes: [orders.read] }]]
+    formats:
+      avro: { protocol: Orders }
+      backstage: { apiType: openapi }
+  orders-events:
+    name: Order events
+    provider: orders-api
+    protocol: kafka
+    version: v1
+    owner: team
+interactions:
+  customer-places-orders:
+    summary: Places and tracks orders
+    source: /customer
+    target: orders-http
+    style: synchronous
+    protocol: https
+  orders-api-stores-orders:
+    summary: Reads and writes orders
+    source: orders-api
+    target: orders-db
+    style: synchronous
+    technologies: [SQL]
+  orders-api-charges-payments:
+    summary: Charges payments
+    source: orders-api
+    target: /payment-provider
+    style: synchronous
+    protocol: https
+deployments:
+  orders-api-production:
+    component: orders-api
+    environment: /production
+    resources: [/prod-cluster]
+    version: 1.4.2
+    instances: 3
+    endpoints:
+      - { url: https://api.example.com/orders, interface: orders-http }
+      - { url: kafka://kafka.example.com:9092, interface: orders-events }
+    healthChecks:
+      - { name: Liveness, url: https://api.example.com/orders/health, interval: 60, timeout: 1000 }
+  orders-db-production:
+    component: orders-db
+    environment: /production
+    resources: [/prod-database]
+    version: '16.4'
+logSources:
+  orders-api-logs:
+    name: Orders API logs
+    writers: [{ subject: orders-api-production, value: orders-api }]
+    kind: application
+    format: json
+    platform: opensearch
+    storage: data-stream
+    field: service.name
+    locations: [{ name: logs-app-production, environments: [/production] }]
+    links:
+      - { url: https://logs.example.com/app/orders-api, title: Log search }
+flows:
+  ordering-flow:
+    name: Place order
+    summary: A customer orders and pays.
+    domain: ordering
+    owner: team
+    trigger: A customer submits the basket in the shop.
+    startedBy: [/customer]
+    phases:
+      - { id: ordering, name: Ordering, start: submit }
+      - { id: payment, name: Payment, start: charge }
+    steps:
+      - kind: interaction
+        id: submit
+        interaction: customer-places-orders
+        description: The customer sends the order to the orders API.
+      - kind: action
+        performer: order-validation
+        description: The orders API checks the order.
+      - kind: choice
+        branches:
+          - { condition: The order is valid, default: true }
+          - condition: The order is not valid
+            steps:
+              - kind: interaction
+                interaction: customer-places-orders
+                leg: response
+                description: The orders API tells the customer what is wrong.
+              - { kind: end, outcome: cancelled }
+      - kind: interaction
+        interaction: orders-api-stores-orders
+        description: The orders API stores the order.
+      - kind: interaction
+        id: charge
+        interaction: orders-api-charges-payments
+        description: The orders API asks the payment provider to charge the card.
+        retry: { maxAttempts: 3, backoff: exponential from 1 second }
+        onFailure:
+          description: The card cannot be charged.
+          steps:
+            - kind: interaction
+              interaction: customer-places-orders
+              leg: response
+              description: The orders API tells the customer that the payment failed.
+            - { kind: end, outcome: failure }
+      - kind: parallel
+        branches:
+          - name: Answer
+            steps:
+              - kind: interaction
+                interaction: customer-places-orders
+                leg: response
+                description: The orders API confirms the order to the customer.
+          - name: Announce
+            steps:
+              - kind: action
+                performer: orders-api
+                asyncBoundary: true
+                description: The orders API publishes that the order was placed.
+      - { kind: end, outcome: success }

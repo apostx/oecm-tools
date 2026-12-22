@@ -5,11 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { SPEC_VERSION } from '../src/index.ts';
 import { check } from './helpers.ts';
 
-const repository = fileURLToPath(new URL('../../../', import.meta.url));
+const specification = fileURLToPath(new URL('../../specification/', import.meta.url));
 
 /** The Markdown files of the specification and the documentation. */
 function pages(directory: string): string[] {
-  return readdirSync(join(repository, directory), { withFileTypes: true }).flatMap((entry) => {
+  return readdirSync(join(specification, directory), { withFileTypes: true }).flatMap((entry) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return pages(path);
     return entry.name.endsWith('.md') ? [path] : [];
@@ -20,7 +20,7 @@ function pages(directory: string): string[] {
 const MODEL_MEMBERS = Object.keys(
   (
     JSON.parse(
-      readFileSync(join(repository, `schemas/${SPEC_VERSION}/model.schema.json`), 'utf8'),
+      readFileSync(join(specification, `schemas/${SPEC_VERSION}/model.schema.json`), 'utf8'),
     ) as {
       $defs: { model: { properties: Record<string, unknown> } };
     }
@@ -30,7 +30,7 @@ const MODEL_MEMBERS = Object.keys(
 /** YAML blocks that are models, or the members of one: they get the `oecm` member if they lack it. */
 function examples(page: string): Array<{ line: number; text: string }> {
   const found: Array<{ line: number; text: string }> = [];
-  const lines = readFileSync(join(repository, page), 'utf8').split('\n');
+  const lines = readFileSync(join(specification, page), 'utf8').split('\n');
   for (let index = 0; index < lines.length; index += 1) {
     const first = /^([A-Za-z$][\w-]*):/.exec(lines[index + 1] ?? '')?.[1];
     if (lines[index] !== '```yaml' || first === undefined || !MODEL_MEMBERS.includes(first)) {

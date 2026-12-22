@@ -1,0 +1,32 @@
+# Kept next to the code of the payment service, src/paymentservice; validated on its own with
+# "oecm validate --partial".
+oecm: '1.0'
+namespace: paymentservice
+name: Payment service
+components:
+  paymentservice:
+    name: paymentservice
+    summary: Charges the given credit card info (mock) with the given amount and returns a transaction ID.
+    kind: service
+    system: /online-boutique
+    technologies: [Node.js]
+    source: { repository: /microservices-demo, path: src/paymentservice }
+interfaces:
+  payment-service:
+    provider: paymentservice
+    protocol: grpc
+    package: hipstershop
+operations:
+  charge:
+    interface: payment-service
+    input: { type: hipstershop/charge-request }
+    output: { type: hipstershop/charge-response }
+    bindings: { grpc: {} }
+deployments:
+  paymentservice-in-cluster:
+    component: paymentservice
+    environment: /cluster
+    resources: [/kubernetes]
+    version: 0.10.7
+    instances: 1
+    endpoints: [{ url: 'grpc://paymentservice:50051', interface: payment-service }]

@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/formats/calm.schema.json",
+  "title": "OECM format block: FINOS CALM",
+  "description": "Data that only CALM needs. Which members apply depends on what the entity becomes in CALM: a node, a relationship or an interface.",
+  "type": "object",
+  "properties": {
+    "nodeType": {
+      "description": "Nodes: the node-type, instead of the one the exporter derives.",
+      "type": "string",
+      "minLength": 1
+    },
+    "detailedArchitecture": {
+      "description": "Nodes: where the CALM architecture that details the node is.",
+      "type": "string",
+      "minLength": 1
+    },
+    "requiredPattern": {
+      "description": "Nodes: where the CALM pattern is that the detailed architecture must follow.",
+      "type": "string",
+      "minLength": 1
+    },
+    "definitionUrl": {
+      "description": "Interfaces: where the schema is that the configuration of the interface follows.",
+      "type": "string",
+      "minLength": 1
+    },
+    "config": {
+      "description": "Interfaces: the configuration of the interface, following the schema of definitionUrl.",
+      "type": "object"
+    },
+    "controls": {
+      "$ref": "#/$defs/controls"
+    },
+    "metadata": {
+      "description": "Nodes, relationships, interfaces and the model: entries of the metadata. They win over the ones the exporter writes.",
+      "type": "object"
+    }
+  },
+  "dependentRequired": {
+    "definitionUrl": ["config"],
+    "config": ["definitionUrl"]
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "controls": {
+      "description": "Nodes, relationships and the model: controls as CALM writes them, keyed by control identifier.",
+      "type": "object",
+      "propertyNames": {
+        "description": "A control identifier: letters, digits and '-'.",
+        "type": "string",
+        "pattern": "^[a-zA-Z0-9-]+$"
+      },
+      "additionalProperties": {
+        "description": "A control: how it applies, and the requirements it meets.",
+        "type": "object",
+        "required": ["description", "requirements"],
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/controlDetail"
+            }
+          }
+        }
+      }
+    },
+    "controlDetail": {
+      "description": "A requirement of a control, and how it is met: a configuration, or where it is.",
+      "type": "object",
+      "required": ["requirement-url"],
+      "properties": {
+        "requirement-url": {
+          "type": "string"
+        },
+        "config-url": {
+          "type": "string"
+        },
+        "config": {
+          "type": "object"
+        }
+      },
+      "oneOf": [{ "required": ["config-url"] }, { "required": ["config"] }]
+    }
+  }
+}

@@ -1,0 +1,296 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/modules/deployment.schema.json",
+  "title": "OECM deployment module",
+  "description": "Environments, the infrastructure resources in them, and what is deployed where.",
+  "$defs": {
+    "environment": {
+      "description": "A deployment environment, such as production or staging.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/entity",
+      "properties": {
+        "kind": {
+          "description": "What kind of environment it is, such as production, staging, test or development. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "environments": {
+      "type": "object",
+      "x-oecm-collection": "environment",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/environment"
+      }
+    },
+    "resource": {
+      "description": "An infrastructure resource: a cluster, a namespace, a virtual machine, a managed database, a bucket, a load balancer, a network.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "kind": {
+          "description": "What kind of resource it is, such as kubernetes-cluster, namespace, virtual-machine, database-server, bucket, load-balancer or network. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "environment": {
+          "description": "The environment the resource is in. Nested resources name their parent instead.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["environment"],
+            "containment": true
+          }
+        },
+        "parent": {
+          "description": "The resource this one is part of or runs in.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["resource"],
+            "containment": true
+          }
+        },
+        "system": {
+          "description": "The system the resource belongs to, when it serves one system.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["system"]
+          }
+        },
+        "technologies": {
+          "$ref": "../core.schema.json#/$defs/technologies"
+        },
+        "provider": {
+          "description": "Who operates the resource, such as aws, azure, gcp or on-premise. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "infrastructureNames": {
+          "description": "Names that infrastructure uses for the resource, such as account numbers or resource names.",
+          "$ref": "../core.schema.json#/$defs/stringList"
+        },
+        "instances": {
+          "description": "How many identical instances of the resource there are.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "resources": {
+      "type": "object",
+      "x-oecm-collection": "resource",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/resource"
+      }
+    },
+    "deployment": {
+      "description": "A system or component deployed to an environment, on resources.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "component": {
+          "description": "The component that is deployed.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["component"]
+          }
+        },
+        "system": {
+          "description": "The system that is deployed, when it is deployed as a whole.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["system"]
+          }
+        },
+        "environment": {
+          "description": "The environment. Tools derive it from the resources when it is left out.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["environment"]
+          }
+        },
+        "resources": {
+          "description": "The resources the deployment runs on.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["resource"]
+            }
+          }
+        },
+        "version": {
+          "description": "The version that runs, such as a release number or a commit.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "instances": {
+          "description": "How many instances run, on each resource.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "endpoints": {
+          "description": "Where the deployment can be reached.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/endpoint"
+          }
+        },
+        "healthChecks": {
+          "description": "How the health of the deployment is checked.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/healthCheck"
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": ["component"]
+        },
+        {
+          "required": ["system"]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "deployments": {
+      "type": "object",
+      "x-oecm-collection": "deployment",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/deployment"
+      }
+    },
+    "endpoint": {
+      "description": "An address of a deployment: a URL, or the command that starts a local server, such as an MCP server over stdio.",
+      "type": "object",
+      "oneOf": [
+        {
+          "required": ["url"]
+        },
+        {
+          "required": ["command"]
+        }
+      ],
+      "properties": {
+        "url": {
+          "description": "The URL, such as https://api.example.com/orders. With variables, a template in which names in braces are variables, such as https://{region}.example.com.",
+          "type": "string"
+        },
+        "command": {
+          "description": "Instead of a URL: the command line that starts the server and talks to it over its standard input and output, such as npx -y @example/mcp-server.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "interface": {
+          "description": "The interface reached at this address.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["interface"]
+          }
+        },
+        "transport": {
+          "description": "How clients talk to the server at this address, such as streamable-http, sse or stdio for MCP servers. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "variables": {
+          "description": "The variables of a URL template, by name.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9_]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/variable"
+          }
+        }
+      },
+      "if": {
+        "required": ["variables"]
+      },
+      "then": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri-template"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "variable": {
+      "description": "A variable of a URL template.",
+      "type": "object",
+      "required": ["default"],
+      "properties": {
+        "default": {
+          "description": "The value used when no other is chosen.",
+          "type": "string"
+        },
+        "enum": {
+          "description": "The values it may take.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "$ref": "../core.schema.json#/$defs/markdown"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "healthCheck": {
+      "description": "A health check of a deployment.",
+      "type": "object",
+      "required": ["name", "url"],
+      "properties": {
+        "name": {
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "url": {
+          "description": "The URL that is checked.",
+          "type": "string",
+          "format": "uri"
+        },
+        "interval": {
+          "description": "Seconds between checks.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "timeout": {
+          "description": "Milliseconds after which a check fails.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    }
+  }
+}

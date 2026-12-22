@@ -1,0 +1,32 @@
+# Kept next to the code of the email service, src/emailservice; validated on its own with
+# "oecm validate --partial".
+oecm: '1.0'
+namespace: emailservice
+name: Email service
+components:
+  emailservice:
+    name: emailservice
+    summary: Sends users an order confirmation email (mock).
+    kind: service
+    system: /online-boutique
+    technologies: [Python]
+    source: { repository: /microservices-demo, path: src/emailservice }
+interfaces:
+  email-service:
+    provider: emailservice
+    protocol: grpc
+    package: hipstershop
+operations:
+  send-order-confirmation:
+    interface: email-service
+    input: { type: hipstershop/send-order-confirmation-request }
+    output: { type: hipstershop/empty }
+    bindings: { grpc: {} }
+deployments:
+  emailservice-in-cluster:
+    component: emailservice
+    environment: /cluster
+    resources: [/kubernetes]
+    version: 0.10.7
+    instances: 1
+    endpoints: [{ url: 'grpc://emailservice:5000', interface: email-service }]

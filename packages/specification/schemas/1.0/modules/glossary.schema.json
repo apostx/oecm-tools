@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.0/modules/glossary.schema.json",
+  "title": "OECM glossary module",
+  "description": "Business terms: what the words used in names, descriptions and flows mean, how they relate, and who uses them.",
+  "$defs": {
+    "glossary": {
+      "description": "A set of business terms kept together, such as the glossary of a domain.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "domain": {
+          "description": "The business domain the glossary belongs to.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["domain"]
+          }
+        },
+        "reviewers": {
+          "description": "Who approves its terms.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["group", "person"]
+            }
+          }
+        },
+        "exclusive": {
+          "description": "Whether an element can be about only one term of the glossary.",
+          "type": "boolean"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "glossaries": {
+      "type": "object",
+      "x-oecm-collection": "glossary",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/glossary"
+      }
+    },
+    "topic": {
+      "description": "A subject area that groups terms, such as payments or risk.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/entity",
+      "properties": {
+        "glossary": {
+          "description": "The glossary the topic belongs to.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["glossary"],
+            "containment": true
+          }
+        },
+        "parent": {
+          "description": "The topic this one is part of.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["topic"],
+            "containment": true
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "topics": {
+      "type": "object",
+      "x-oecm-collection": "topic",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/topic"
+      }
+    },
+    "term": {
+      "description": "A business term: a word or phrase and what it means in this business.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "glossary": {
+          "description": "The glossary the term belongs to.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["glossary"],
+            "containment": true
+          }
+        },
+        "definition": {
+          "description": "What the term means in this business.",
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "abbreviation": {
+          "description": "The short form of the term, such as KYC.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "notation": {
+          "description": "A code that identifies the term within its glossary, such as a classification code.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "hiddenLabels": {
+          "description": "Spellings that search finds but readers are not shown, such as misspellings.",
+          "$ref": "../core.schema.json#/$defs/stringList"
+        },
+        "history": {
+          "description": "How the meaning or the use of the term changed over time.",
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "editorialNote": {
+          "description": "A note for the people who keep the glossary, such as what is still to be checked.",
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "usage": {
+          "description": "How and where the term is used, and where it is not.",
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "examples": {
+          "description": "Examples of the term in use, or of things it names.",
+          "$ref": "../core.schema.json#/$defs/stringList"
+        },
+        "topics": {
+          "description": "The subject areas the term belongs to.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["topic"]
+            }
+          }
+        },
+        "scope": {
+          "description": "Who uses the term with this meaning: common (everyone, in everyday language), industry (the trade or profession, in any company of it) or company (this organisation only, such as its jargon, product names and abbreviations).",
+          "enum": ["common", "industry", "company"]
+        },
+        "level": {
+          "description": "How much prior knowledge the term takes: basic (general knowledge), intermediate (known to anyone who works in business or IT), advanced (known to people who work in this field) or expert (narrow specialist knowledge).",
+          "enum": ["basic", "intermediate", "advanced", "expert"]
+        },
+        "status": {
+          "description": "Where the term is in its approval: draft, in-review, approved, deprecated or rejected.",
+          "enum": ["draft", "in-review", "approved", "deprecated", "rejected"]
+        },
+        "reviewers": {
+          "description": "Who approves the term, besides the reviewers of its glossary.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["group", "person"]
+            }
+          }
+        },
+        "broader": {
+          "description": "More general terms this one is a kind or a part of.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["term"],
+              "containment": true
+            }
+          }
+        },
+        "related": {
+          "description": "Terms associated with this one, without one being broader.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["term"]
+            }
+          }
+        },
+        "parts": {
+          "description": "Terms for the parts that what this term names has.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["term"]
+            }
+          }
+        },
+        "validValues": {
+          "description": "Terms for the values that what this term names can take, such as the currencies of Currency.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["term"]
+            }
+          }
+        },
+        "antonyms": {
+          "description": "Terms with the opposite meaning.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["term"]
+            }
+          }
+        },
+        "replacedBy": {
+          "description": "Terms to use instead of this one.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["term"]
+            }
+          }
+        },
+        "matches": {
+          "description": "The same or similar concepts in other vocabularies, such as an industry ontology.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/match"
+          }
+        },
+        "about": {
+          "description": "Elements the term is about, such as the tables, components and flows that hold or handle what it names.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": []
+            }
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "terms": {
+      "type": "object",
+      "x-oecm-collection": "term",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/term"
+      }
+    },
+    "match": {
+      "description": "A concept of another vocabulary, and how close it is to the term.",
+      "type": "object",
+      "required": ["uri"],
+      "properties": {
+        "uri": {
+          "description": "The concept in the other vocabulary.",
+          "type": "string",
+          "format": "uri"
+        },
+        "kind": {
+          "description": "How close the concept is: exact (the default), close, broader, narrower or related.",
+          "enum": ["exact", "close", "broader", "narrower", "related"]
+        },
+        "vocabulary": {
+          "description": "The name of the other vocabulary, such as FIBO.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    }
+  }
+}

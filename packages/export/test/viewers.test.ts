@@ -13,7 +13,7 @@ import { BpmnModdle } from 'bpmn-moddle';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { EXPORTERS } from '../src/index.ts';
-import { repository } from './helpers.ts';
+import { repository, specification } from './helpers.ts';
 
 const BROWSER = process.env['OECM_BROWSER'] !== undefined;
 const require = createRequire(import.meta.url);
@@ -39,7 +39,7 @@ interface Browser {
 
 /** The files that a format writes for the platform example and for its own test model. */
 async function files(format: string): Promise<Array<{ path: string; content: string }>> {
-  const models = [join(repository, 'examples/platform/oecm.yaml')];
+  const models = [join(specification, 'examples/platform/oecm.yaml')];
   const own = join(repository, 'packages/export/test/fixtures', format, 'oecm.yaml');
   if (existsSync(own)) models.push(own);
   const out: Array<{ path: string; content: string }> = [];

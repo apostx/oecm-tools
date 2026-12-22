@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.0/modules/documents.schema.json",
+  "title": "OECM documents module",
+  "description": "Documents that describe elements, such as contract documents and design notes, kept as they are.",
+  "$defs": {
+    "document": {
+      "description": "A document kept as it is, such as an OpenAPI or AsyncAPI document or a design note: its content, or where it is.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "format": {
+          "description": "The format of the document, such as openapi, asyncapi, json-schema, avro, graphql, protobuf, wsdl, markdown or pdf. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "formatVersion": {
+          "description": "The version of the format, such as 3.1.0 for OpenAPI.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "version": {
+          "description": "The version of the document itself, such as the info.version of an OpenAPI document.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "mediaType": {
+          "description": "How the content is written, such as application/yaml or text/markdown.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "content": {
+          "description": "The document, unchanged, in its own format.",
+          "type": "string"
+        },
+        "url": {
+          "description": "Where the document is published.",
+          "type": "string",
+          "format": "uri"
+        },
+        "source": {
+          "description": "Where the document is in a repository.",
+          "$ref": "source.schema.json#/$defs/codeLocation"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "documents": {
+      "type": "object",
+      "x-oecm-collection": "document",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/document"
+      }
+    }
+  }
+}

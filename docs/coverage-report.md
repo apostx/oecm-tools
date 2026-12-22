@@ -1,36 +1,36 @@
 # Coverage report
 
 The coverage of each export format by the model of version 1.0, and how it is verified. The
-[page of each format](../spec/formats/README.md) has the full matrix; this report sums them up. A
+[page of each format](../packages/specification/spec/formats/README.md) has the full matrix; this report sums them up. A
 format is **supported** when the model holds every construct of the format's version; it is
 **partial** when some construct is not covered yet, or is presentation or not model data, which the
-model does not hold ([conformance](../spec/conformance.md#format-support)).
+model does not hold ([conformance](../packages/specification/spec/conformance.md#format-support)).
 
 ## Formats
 
-| Format and version                                             | Official check of the output                                                                                        | Matrix checked against                                                | Status    |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------- |
-| [JSON Schema](../spec/formats/json-schema.md) 2020-12          | Meta-schema of 2020-12, Ajv 8.20 (`Ajv2020`, strict); sample values accepted and rejected                           | The 2020-12 meta-schema and its vocabularies                          | supported |
-| [OpenAPI](../spec/formats/openapi.md) 3.1 (`3.1.1`)            | Schema of OpenAPI 3.1 (`@seriousme/openapi-schema-validator` 2.12); Schema Objects with Ajv 8                       | The schema of OpenAPI 3.1                                             | supported |
-| [AsyncAPI](../spec/formats/asyncapi.md) 3.0 (`3.0.0`)          | `@asyncapi/parser` 3.6 with its rules; Schema Objects with Ajv 8; Avro and Protocol Buffers payloads with their own | The schema of AsyncAPI 3.0.0 (`@asyncapi/specs`)                      | supported |
-| [Protocol Buffers](../spec/formats/protobuf.md) proto3         | buf 1.76 and protoc 33.2, which give the same descriptors; read back with `@bufbuild/protobuf` 2.17                 | `google/protobuf/descriptor.proto`                                    | supported |
-| [GraphQL](../spec/formats/graphql.md) September 2025           | graphql-js 17.1: parse, the type system rules, and read back                                                        | The AST kinds and directive locations of graphql-js                   | supported |
-| [Apache Avro](../spec/formats/avro.md) 1.12                    | avro-js 1.12.2 and the Java library of Avro 1.12.2, which find the same definitions; values written and read        | The constructs of the Avro 1.12.0 specification                       | supported |
-| [Backstage catalog](../spec/formats/backstage.md) v1alpha1     | The entity policies and kind validators of `@backstage/catalog-model` 1.10; read back against the model             | The entity schemas of `@backstage/catalog-model`                      | supported |
-| [FINOS CALM](../spec/formats/calm.md) 1.3                      | Schema of `@finos/calm-schema` 1.3.0 and the reference rules of the CALM validator; `calm validate --strict` (1.75) | The CALM 1.3 meta-schemas                                             | partial   |
-| [Structurizr DSL](../spec/formats/structurizr.md) 6.2          | The parser of `structurizr-dsl` 6.2.4, read back against the model                                                  | The tokens of `structurizr-dsl` 6.2.4 and its language reference      | partial   |
-| [DBML](../spec/formats/dbml.md)                                | `@dbml/core` 13.1, read back table by table, and the elements, groups and links of architecture files               | The constructs of the DBML documentation                              | supported |
-| [SKOS](../spec/formats/skos.md) 2009, in Turtle                | N3.js 2.13 parses the Turtle; the triples are read back                                                             | The classes and properties of the SKOS reference, with SKOS-XL        | supported |
-| [ArchiMate](../spec/formats/archimate.md) 3.1 exchange format  | The XML schemas of the exchange format with xmllint, and the relationships that ArchiMate allows; read back         | The XML schema of the exchange format                                 | partial   |
-| [BPMN](../spec/formats/bpmn.md) 2.0.2                          | bpmn-moddle 10.4, the parser of bpmn.io, and the XML schema of BPMN 2.0 with xmllint; read back                     | The metamodel of bpmn-moddle                                          | partial   |
-| [SQL DDL](../spec/formats/sql.md), PostgreSQL 16 and MySQL 8.0 | The scripts run in PostgreSQL 16 and MySQL 8.0; the catalogs are read back                                          | The data definition statements of PostgreSQL and MySQL                | partial   |
-| [MongoDB](../spec/formats/mongodb.md) 8.0                      | The scripts run with mongosh 2 in MongoDB 8.0; collections, validators, indexes and documents are read back         | The keywords of `$jsonSchema`, the options of collections and indexes | partial   |
-| [DynamoDB](../spec/formats/dynamodb.md), CloudFormation        | cfn-lint 1.63, with no finding; tables created and items written in DynamoDB Local, and read back                   | The resource schema of `AWS::DynamoDB::Table` of cfn-lint             | partial   |
-| [Elasticsearch](../spec/formats/elasticsearch.md) 8            | The requests sent to Elasticsearch 8.17; indexes, mappings and documents read back                                  | The members of mappings, field types and bulk actions of 8.17         | partial   |
-| [OpenLineage](../spec/formats/openlineage.md) 2-0-2            | The JSON Schemas of OpenLineage 1.56 for every event and facet, with Ajv 8; the lineage is read back                | The schemas of the events and facets of OpenLineage 1.56              | partial   |
-| [PROV-O](../spec/formats/prov.md) 2013, in Turtle              | N3.js 2.13 parses the Turtle; the terms, domains and ranges of PROV-O and DQV are checked; read back                | The classes and properties of the PROV-O namespace document           | partial   |
-| [Documents](../spec/formats/documents.md)                      | Each content kept exactly; OpenAPI, AsyncAPI, JSON Schema, Avro and GraphQL contents read by their parsers          | The endings of the formats of documents                               | supported |
-| [OECM](../spec/formats/oecm.md), the normalized form           | The file is the normalized form of the model; a query keeps what it selects and nothing else                        | The members of the normalized form                                    | supported |
+| Format and version                                                                    | Official check of the output                                                                                        | Matrix checked against                                                | Status    |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | --------- |
+| [JSON Schema](../packages/specification/spec/formats/json-schema.md) 2020-12          | Meta-schema of 2020-12, Ajv 8.20 (`Ajv2020`, strict); sample values accepted and rejected                           | The 2020-12 meta-schema and its vocabularies                          | supported |
+| [OpenAPI](../packages/specification/spec/formats/openapi.md) 3.1 (`3.1.1`)            | Schema of OpenAPI 3.1 (`@seriousme/openapi-schema-validator` 2.12); Schema Objects with Ajv 8                       | The schema of OpenAPI 3.1                                             | supported |
+| [AsyncAPI](../packages/specification/spec/formats/asyncapi.md) 3.0 (`3.0.0`)          | `@asyncapi/parser` 3.6 with its rules; Schema Objects with Ajv 8; Avro and Protocol Buffers payloads with their own | The schema of AsyncAPI 3.0.0 (`@asyncapi/specs`)                      | supported |
+| [Protocol Buffers](../packages/specification/spec/formats/protobuf.md) proto3         | buf 1.76 and protoc 33.2, which give the same descriptors; read back with `@bufbuild/protobuf` 2.17                 | `google/protobuf/descriptor.proto`                                    | supported |
+| [GraphQL](../packages/specification/spec/formats/graphql.md) September 2025           | graphql-js 17.1: parse, the type system rules, and read back                                                        | The AST kinds and directive locations of graphql-js                   | supported |
+| [Apache Avro](../packages/specification/spec/formats/avro.md) 1.12                    | avro-js 1.12.2 and the Java library of Avro 1.12.2, which find the same definitions; values written and read        | The constructs of the Avro 1.12.0 specification                       | supported |
+| [Backstage catalog](../packages/specification/spec/formats/backstage.md) v1alpha1     | The entity policies and kind validators of `@backstage/catalog-model` 1.10; read back against the model             | The entity schemas of `@backstage/catalog-model`                      | supported |
+| [FINOS CALM](../packages/specification/spec/formats/calm.md) 1.3                      | Schema of `@finos/calm-schema` 1.3.0 and the reference rules of the CALM validator; `calm validate --strict` (1.75) | The CALM 1.3 meta-schemas                                             | partial   |
+| [Structurizr DSL](../packages/specification/spec/formats/structurizr.md) 6.2          | The parser of `structurizr-dsl` 6.2.4, read back against the model                                                  | The tokens of `structurizr-dsl` 6.2.4 and its language reference      | partial   |
+| [DBML](../packages/specification/spec/formats/dbml.md)                                | `@dbml/core` 13.1, read back table by table, and the elements, groups and links of architecture files               | The constructs of the DBML documentation                              | supported |
+| [SKOS](../packages/specification/spec/formats/skos.md) 2009, in Turtle                | N3.js 2.13 parses the Turtle; the triples are read back                                                             | The classes and properties of the SKOS reference, with SKOS-XL        | supported |
+| [ArchiMate](../packages/specification/spec/formats/archimate.md) 3.1 exchange format  | The XML schemas of the exchange format with xmllint, and the relationships that ArchiMate allows; read back         | The XML schema of the exchange format                                 | partial   |
+| [BPMN](../packages/specification/spec/formats/bpmn.md) 2.0.2                          | bpmn-moddle 10.4, the parser of bpmn.io, and the XML schema of BPMN 2.0 with xmllint; read back                     | The metamodel of bpmn-moddle                                          | partial   |
+| [SQL DDL](../packages/specification/spec/formats/sql.md), PostgreSQL 16 and MySQL 8.0 | The scripts run in PostgreSQL 16 and MySQL 8.0; the catalogs are read back                                          | The data definition statements of PostgreSQL and MySQL                | partial   |
+| [MongoDB](../packages/specification/spec/formats/mongodb.md) 8.0                      | The scripts run with mongosh 2 in MongoDB 8.0; collections, validators, indexes and documents are read back         | The keywords of `$jsonSchema`, the options of collections and indexes | partial   |
+| [DynamoDB](../packages/specification/spec/formats/dynamodb.md), CloudFormation        | cfn-lint 1.63, with no finding; tables created and items written in DynamoDB Local, and read back                   | The resource schema of `AWS::DynamoDB::Table` of cfn-lint             | partial   |
+| [Elasticsearch](../packages/specification/spec/formats/elasticsearch.md) 8            | The requests sent to Elasticsearch 8.17; indexes, mappings and documents read back                                  | The members of mappings, field types and bulk actions of 8.17         | partial   |
+| [OpenLineage](../packages/specification/spec/formats/openlineage.md) 2-0-2            | The JSON Schemas of OpenLineage 1.56 for every event and facet, with Ajv 8; the lineage is read back                | The schemas of the events and facets of OpenLineage 1.56              | partial   |
+| [PROV-O](../packages/specification/spec/formats/prov.md) 2013, in Turtle              | N3.js 2.13 parses the Turtle; the terms, domains and ranges of PROV-O and DQV are checked; read back                | The classes and properties of the PROV-O namespace document           | partial   |
+| [Documents](../packages/specification/spec/formats/documents.md)                      | Each content kept exactly; OpenAPI, AsyncAPI, JSON Schema, Avro and GraphQL contents read by their parsers          | The endings of the formats of documents                               | supported |
+| [OECM](../packages/specification/spec/formats/oecm.md), the normalized form           | The file is the normalized form of the model; a query keeps what it selects and nothing else                        | The members of the normalized form                                    | supported |
 
 ## What partial formats lack
 
@@ -58,7 +58,7 @@ reports it in a diagnostic, and `oecm export --strict` fails on it.
 
 ## Where each area is kept whole
 
-No format of another tool holds the whole model, which [OECM](../spec/formats/oecm.md) writes as
+No format of another tool holds the whole model, which [OECM](../packages/specification/spec/formats/oecm.md) writes as
 it is, but each area has a format that holds all of its data. The other formats of an area write
 what their viewers show.
 
@@ -121,7 +121,7 @@ change.
 
 ## Viewers
 
-Each area has a free viewer (the [formats](../spec/formats/README.md) name them). Where the viewer
+Each area has a free viewer (the [formats](../packages/specification/spec/formats/README.md) name them). Where the viewer
 runs in a test, the files are opened in it:
 
 | Format                 | Viewer                                                          | Check                                                                                                   |

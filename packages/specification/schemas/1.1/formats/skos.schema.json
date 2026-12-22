@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/formats/skos.schema.json",
+  "title": "OECM format block: SKOS",
+  "description": "Data that only SKOS needs: the IRIs of the resources it writes, and labels as resources of SKOS-XL.",
+  "type": "object",
+  "properties": {
+    "base": {
+      "description": "The model: the IRI that the IRI of each entity starts with, followed by its qualified identifier.",
+      "type": "string",
+      "format": "uri"
+    },
+    "iri": {
+      "description": "Glossaries, topics, terms and the elements they refer to: the IRI of the entity, instead of the one the exporter derives.",
+      "type": "string",
+      "format": "uri"
+    },
+    "labels": {
+      "description": "Glossaries, topics and terms: labels of the entity as resources of SKOS-XL, each with the IRI and the notes and relations that only such a label has. Each is one of the labels of the entity: its name or title, an alias, a hidden label or a label of a translation.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["kind", "form"],
+        "properties": {
+          "iri": {
+            "description": "The IRI of the label; without it, that of the entity followed by /label/ and the number of the label from 1.",
+            "type": "string",
+            "format": "uri"
+          },
+          "kind": {
+            "description": "Which label it is: pref (skosxl:prefLabel), alt (skosxl:altLabel) or hidden (skosxl:hiddenLabel).",
+            "enum": ["pref", "alt", "hidden"]
+          },
+          "form": {
+            "description": "The text of the label, skosxl:literalForm.",
+            "type": "string",
+            "minLength": 1
+          },
+          "language": {
+            "description": "The language of the text; without it, that of the entity's names.",
+            "$ref": "../core.schema.json#/$defs/language"
+          },
+          "notes": {
+            "description": "Notes about the label, as skos:note.",
+            "type": "array",
+            "items": {
+              "$ref": "../core.schema.json#/$defs/markdown"
+            }
+          },
+          "relations": {
+            "description": "Relations to other labels, skosxl:labelRelation or a property derived from it.",
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["label"],
+              "properties": {
+                "property": {
+                  "description": "The property: an IRI of a property that is a kind of skosxl:labelRelation; without it, skosxl:labelRelation.",
+                  "type": "string",
+                  "format": "uri"
+                },
+                "label": {
+                  "description": "The IRI of the other label.",
+                  "type": "string",
+                  "format": "uri"
+                }
+              },
+              "additionalProperties": false
+            }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

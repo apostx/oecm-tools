@@ -1,0 +1,32 @@
+# Kept next to the code of the ad service, src/adservice; validated on its own with
+# "oecm validate --partial".
+oecm: '1.0'
+namespace: adservice
+name: Ad service
+components:
+  adservice:
+    name: adservice
+    summary: Provides text ads based on given context words.
+    kind: service
+    system: /online-boutique
+    technologies: [Java]
+    source: { repository: /microservices-demo, path: src/adservice }
+interfaces:
+  ad-service:
+    provider: adservice
+    protocol: grpc
+    package: hipstershop
+operations:
+  get-ads:
+    interface: ad-service
+    input: { type: hipstershop/ad-request }
+    output: { type: hipstershop/ad-response }
+    bindings: { grpc: {} }
+deployments:
+  adservice-in-cluster:
+    component: adservice
+    environment: /cluster
+    resources: [/kubernetes]
+    version: 0.10.7
+    instances: 1
+    endpoints: [{ url: 'grpc://adservice:9555', interface: ad-service }]

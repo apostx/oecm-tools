@@ -1,0 +1,497 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/0.1/formats/protobuf.schema.json",
+  "title": "OECM format block: Protocol Buffers",
+  "description": "Data that only Protocol Buffers needs. The model: files. Types: type, import, parent, reserved, reservedNames, options and extend. Messages: reserved, reservedNames and options. Interfaces: service and options. Operations: options. The block of a field or a variant is #/$defs/field; of an inner type expression, #/$defs/expression; of an enum value, #/$defs/enumValue.",
+  "type": "object",
+  "properties": {
+    "files": {
+      "description": "The model: the files of packages, by package. The empty string names the file of the definitions without a package.",
+      "type": "object",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "const": ""
+          },
+          {
+            "$ref": "../modules/contracts.schema.json#/$defs/package"
+          }
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/file"
+      }
+    },
+    "type": {
+      "description": "Types: the protobuf type that references to the type are written as, such as google.type.Money; the type itself is then not written.",
+      "$ref": "#/$defs/typeName"
+    },
+    "import": {
+      "description": "Types: the file that defines the protobuf type of `type`, which the files that refer to the type import.",
+      "$ref": "#/$defs/path"
+    },
+    "parent": {
+      "description": "Types: the type whose message the type is nested in, such as Order of Order.Status.",
+      "$ref": "../core.schema.json#/$defs/reference",
+      "x-oecm-ref": {
+        "types": ["type"]
+      }
+    },
+    "reserved": {
+      "$ref": "#/$defs/reserved"
+    },
+    "reservedNames": {
+      "$ref": "#/$defs/reservedNames"
+    },
+    "options": {
+      "description": "Types and messages: the options of their message or enum. Interfaces: of their service. Operations: of their method.",
+      "$ref": "#/$defs/definitionOptions"
+    },
+    "extend": {
+      "description": "Types: the extensions declared in their message, as custom options are.",
+      "$ref": "#/$defs/extends"
+    },
+    "service": {
+      "description": "Interfaces: the name of their service.",
+      "$ref": "#/$defs/identifier"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "typeName": {
+      "description": "The name of a protobuf type: a scalar type such as sint64, or the full name of a message or an enum, optionally with a leading '.'.",
+      "type": "string",
+      "pattern": "^\\.?[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+    },
+    "path": {
+      "description": "The path of a .proto file, relative to the root of the files, such as google/type/money.proto.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_+-][A-Za-z0-9_.+-]*(/[A-Za-z0-9_+-][A-Za-z0-9_.+-]*)*\\.proto$"
+    },
+    "file": {
+      "description": "A file of the export.",
+      "type": "object",
+      "properties": {
+        "path": {
+          "description": "The path of the file, instead of the one the exporter gives it.",
+          "$ref": "#/$defs/path"
+        },
+        "imports": {
+          "description": "Files to import besides those the definitions refer to, such as the files of custom options.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/import"
+          }
+        },
+        "options": {
+          "$ref": "#/$defs/fileOptions"
+        },
+        "extend": {
+          "description": "The extensions declared in the file, as custom options are.",
+          "$ref": "#/$defs/extends"
+        }
+      },
+      "additionalProperties": false
+    },
+    "import": {
+      "type": "object",
+      "required": ["path"],
+      "properties": {
+        "path": {
+          "$ref": "#/$defs/path"
+        },
+        "modifier": {
+          "description": "public: files that import this one import the imported file too; weak: the import may be missing.",
+          "enum": ["public", "weak"]
+        }
+      },
+      "additionalProperties": false
+    },
+    "extends": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/extend"
+      }
+    },
+    "extend": {
+      "description": "An extend block: extension fields of a message, such as google.protobuf.FieldOptions.",
+      "type": "object",
+      "required": ["extendee", "fields"],
+      "properties": {
+        "extendee": {
+          "description": "The options message that the extensions extend: proto3 has extensions for custom options only.",
+          "type": "string",
+          "pattern": "^\\.?google\\.protobuf\\.(File|Message|Field|Oneof|Enum|EnumValue|Service|Method|ExtensionRange)Options$"
+        },
+        "fields": {
+          "description": "The extension fields. Each needs a number in its block.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "../modules/contracts.schema.json#/$defs/field"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "int32": {
+      "type": "integer",
+      "minimum": -2147483648,
+      "maximum": 2147483647
+    },
+    "reserved": {
+      "description": "Types and messages: the numbers that their fields or enum values must not have, and ranges of them; a range to max goes to the greatest number.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/int32"
+          },
+          {
+            "type": "object",
+            "required": ["from", "to"],
+            "properties": {
+              "from": {
+                "$ref": "#/$defs/int32"
+              },
+              "to": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/int32"
+                  },
+                  {
+                    "const": "max"
+                  }
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "reservedNames": {
+      "description": "Types and messages: the names that their fields or enum values must not have.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/identifier"
+      }
+    },
+    "field": {
+      "description": "The protobuf block of a field or a variant.",
+      "type": "object",
+      "properties": {
+        "number": {
+          "description": "The field number.",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 536870911,
+          "not": {
+            "minimum": 19000,
+            "maximum": 19999
+          }
+        },
+        "jsonName": {
+          "description": "The json_name of the field.",
+          "type": "string"
+        },
+        "type": {
+          "description": "The protobuf type that the value is written as, instead of the one the expression gives, such as sint64 or google.protobuf.StringValue.",
+          "$ref": "#/$defs/typeName"
+        },
+        "import": {
+          "description": "The file that defines the protobuf type of `type`.",
+          "$ref": "#/$defs/path"
+        },
+        "options": {
+          "description": "The options of the field; of a union field written as a oneof, the options of the oneof.",
+          "$ref": "#/$defs/fieldOptions"
+        }
+      },
+      "additionalProperties": false
+    },
+    "expression": {
+      "description": "The protobuf block of an inner type expression, such as the items of a list.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/field/properties/type"
+        },
+        "import": {
+          "$ref": "#/$defs/field/properties/import"
+        }
+      },
+      "additionalProperties": false
+    },
+    "enumValue": {
+      "description": "The protobuf block of an enum value.",
+      "type": "object",
+      "properties": {
+        "number": {
+          "description": "The number of the value.",
+          "$ref": "#/$defs/int32"
+        },
+        "options": {
+          "$ref": "#/$defs/enumValueOptions"
+        }
+      },
+      "additionalProperties": false
+    },
+    "customOptionName": {
+      "description": "The name of a custom option: the full name of its extension in parentheses, then fields of it, such as (buf.validate.field).string.min_len.",
+      "type": "string",
+      "pattern": "^\\(\\.?[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*\\)(\\.([A-Za-z_][A-Za-z0-9_]*|\\(\\.?[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*\\)))*$"
+    },
+    "customValue": {
+      "description": "The value of a custom option, written as it is: a string holds protobuf text, such as \"\\\"text\\\"\", REQUIRED or { get: \"/v1/items\" }. A list sets a repeated option once for each item.",
+      "anyOf": [
+        {
+          "type": ["string", "number", "boolean"]
+        },
+        {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": ["string", "number", "boolean"]
+          }
+        }
+      ]
+    },
+    "fileOptions": {
+      "description": "The options of a file: the standard ones of google.protobuf.FileOptions, and custom ones.",
+      "type": "object",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "enum": [
+              "java_package",
+              "java_outer_classname",
+              "java_multiple_files",
+              "java_generate_equals_and_hash",
+              "java_string_check_utf8",
+              "optimize_for",
+              "go_package",
+              "cc_generic_services",
+              "java_generic_services",
+              "py_generic_services",
+              "deprecated",
+              "cc_enable_arenas",
+              "objc_class_prefix",
+              "csharp_namespace",
+              "swift_prefix",
+              "php_class_prefix",
+              "php_namespace",
+              "php_metadata_namespace",
+              "ruby_package"
+            ]
+          },
+          {
+            "$ref": "#/$defs/customOptionName"
+          }
+        ]
+      },
+      "properties": {
+        "java_package": {
+          "type": "string"
+        },
+        "java_outer_classname": {
+          "type": "string"
+        },
+        "java_multiple_files": {
+          "type": "boolean"
+        },
+        "java_generate_equals_and_hash": {
+          "type": "boolean"
+        },
+        "java_string_check_utf8": {
+          "type": "boolean"
+        },
+        "optimize_for": {
+          "enum": ["SPEED", "CODE_SIZE", "LITE_RUNTIME"]
+        },
+        "go_package": {
+          "type": "string"
+        },
+        "cc_generic_services": {
+          "type": "boolean"
+        },
+        "java_generic_services": {
+          "type": "boolean"
+        },
+        "py_generic_services": {
+          "type": "boolean"
+        },
+        "deprecated": {
+          "type": "boolean"
+        },
+        "cc_enable_arenas": {
+          "type": "boolean"
+        },
+        "objc_class_prefix": {
+          "type": "string"
+        },
+        "csharp_namespace": {
+          "type": "string"
+        },
+        "swift_prefix": {
+          "type": "string"
+        },
+        "php_class_prefix": {
+          "type": "string"
+        },
+        "php_namespace": {
+          "type": "string"
+        },
+        "php_metadata_namespace": {
+          "type": "string"
+        },
+        "ruby_package": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/customValue"
+      }
+    },
+    "definitionOptions": {
+      "description": "The options of a message, an enum, a service or a method: the standard ones that the model has no member for, and custom ones. deprecated comes from the model, and allow_alias from enum values that share a number.",
+      "type": "object",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "enum": [
+              "no_standard_descriptor_accessor",
+              "deprecated_legacy_json_field_conflicts",
+              "idempotency_level"
+            ]
+          },
+          {
+            "$ref": "#/$defs/customOptionName"
+          }
+        ]
+      },
+      "properties": {
+        "no_standard_descriptor_accessor": {
+          "description": "Of a message.",
+          "type": "boolean"
+        },
+        "deprecated_legacy_json_field_conflicts": {
+          "description": "Of a message or an enum.",
+          "type": "boolean"
+        },
+        "idempotency_level": {
+          "description": "Of a method.",
+          "enum": ["IDEMPOTENCY_UNKNOWN", "NO_SIDE_EFFECTS", "IDEMPOTENT"]
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/customValue"
+      }
+    },
+    "fieldOptions": {
+      "description": "The options of a field: the standard ones of google.protobuf.FieldOptions that the model has no member for, and custom ones.",
+      "type": "object",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "enum": [
+              "ctype",
+              "packed",
+              "jstype",
+              "lazy",
+              "unverified_lazy",
+              "weak",
+              "debug_redact",
+              "retention",
+              "targets"
+            ]
+          },
+          {
+            "$ref": "#/$defs/customOptionName"
+          }
+        ]
+      },
+      "properties": {
+        "ctype": {
+          "enum": ["STRING", "CORD", "STRING_PIECE"]
+        },
+        "packed": {
+          "type": "boolean"
+        },
+        "jstype": {
+          "enum": ["JS_NORMAL", "JS_STRING", "JS_NUMBER"]
+        },
+        "lazy": {
+          "type": "boolean"
+        },
+        "unverified_lazy": {
+          "type": "boolean"
+        },
+        "weak": {
+          "type": "boolean"
+        },
+        "debug_redact": {
+          "type": "boolean"
+        },
+        "retention": {
+          "enum": ["RETENTION_UNKNOWN", "RETENTION_RUNTIME", "RETENTION_SOURCE"]
+        },
+        "targets": {
+          "description": "Of an extension: the kinds of definition the option applies to.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "TARGET_TYPE_UNKNOWN",
+              "TARGET_TYPE_FILE",
+              "TARGET_TYPE_EXTENSION_RANGE",
+              "TARGET_TYPE_MESSAGE",
+              "TARGET_TYPE_FIELD",
+              "TARGET_TYPE_ONEOF",
+              "TARGET_TYPE_ENUM",
+              "TARGET_TYPE_ENUM_ENTRY",
+              "TARGET_TYPE_SERVICE",
+              "TARGET_TYPE_METHOD"
+            ]
+          }
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/customValue"
+      }
+    },
+    "enumValueOptions": {
+      "description": "The options of an enum value: debug_redact, and custom ones.",
+      "type": "object",
+      "propertyNames": {
+        "anyOf": [
+          {
+            "const": "debug_redact"
+          },
+          {
+            "$ref": "#/$defs/customOptionName"
+          }
+        ]
+      },
+      "properties": {
+        "debug_redact": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/customValue"
+      }
+    }
+  }
+}

@@ -1,0 +1,194 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/0.1/formats/graphql.schema.json",
+  "title": "OECM format block: GraphQL",
+  "description": "Data that only GraphQL needs. The model: directiveDefinitions and scalars. Types: kind, type, inputName, specifiedBy and directives. Interfaces: query, mutation, subscription and directives. Operations: directives. The block of a field or a variant is #/$defs/field; of an inner type expression, #/$defs/expression; of an enum value, #/$defs/enumValue.",
+  "type": "object",
+  "properties": {
+    "directiveDefinitions": {
+      "description": "The model: the directives that every schema defines, by name.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/directiveName"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/directiveDefinition"
+      }
+    },
+    "scalars": {
+      "description": "The model: the type that each scalar of the model is written as, instead of the GraphQL scalar the exporter gives it, such as a type written as the custom scalar DateTime for date-time.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "../modules/contracts.schema.json#/$defs/scalar"
+      },
+      "additionalProperties": {
+        "$ref": "../core.schema.json#/$defs/reference",
+        "x-oecm-ref": {
+          "types": ["type"]
+        }
+      }
+    },
+    "kind": {
+      "description": "Types: scalar writes the type as a custom scalar; interface writes an object type as an interface, which the types that extend it implement.",
+      "enum": ["scalar", "interface"]
+    },
+    "type": {
+      "description": "Types: the GraphQL scalar that references to the type are written as, such as ID; the type itself is then not written.",
+      "$ref": "#/$defs/name"
+    },
+    "inputName": {
+      "description": "Types: the name of the input object type of the type, instead of the name followed by Input.",
+      "$ref": "#/$defs/name"
+    },
+    "specifiedBy": {
+      "description": "Types written as a custom scalar: the URL of the specification of the scalar.",
+      "type": "string",
+      "format": "uri"
+    },
+    "directives": {
+      "$ref": "#/$defs/directives"
+    },
+    "query": {
+      "description": "Interfaces: the name of the root type of queries, instead of Query.",
+      "$ref": "#/$defs/name"
+    },
+    "mutation": {
+      "description": "Interfaces: the name of the root type of mutations, instead of Mutation.",
+      "$ref": "#/$defs/name"
+    },
+    "subscription": {
+      "description": "Interfaces: the name of the root type of subscriptions, instead of Subscription.",
+      "$ref": "#/$defs/name"
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "name": {
+      "description": "A GraphQL name: letters, digits and _, not starting with a digit or with __.",
+      "type": "string",
+      "pattern": "^[_A-Za-z][_0-9A-Za-z]*$",
+      "not": {
+        "pattern": "^__"
+      }
+    },
+    "directiveName": {
+      "description": "The name of a directive, without @. The directives of GraphQL itself have members of the model instead: deprecated, specifiedBy and oneOf; include and skip are for queries.",
+      "$ref": "#/$defs/name",
+      "not": {
+        "enum": ["deprecated", "specifiedBy", "oneOf", "include", "skip"]
+      }
+    },
+    "directiveDefinition": {
+      "description": "A directive: where it can be used, and its arguments.",
+      "type": "object",
+      "required": ["locations"],
+      "properties": {
+        "description": {
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "arguments": {
+          "description": "The arguments, as fields of the model.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "../modules/contracts.schema.json#/$defs/field"
+          }
+        },
+        "repeatable": {
+          "description": "Whether the directive can be used more than once in a place.",
+          "type": "boolean"
+        },
+        "locations": {
+          "description": "Where the directive can be used.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "QUERY",
+              "MUTATION",
+              "SUBSCRIPTION",
+              "FIELD",
+              "FRAGMENT_DEFINITION",
+              "FRAGMENT_SPREAD",
+              "INLINE_FRAGMENT",
+              "VARIABLE_DEFINITION",
+              "SCHEMA",
+              "SCALAR",
+              "OBJECT",
+              "FIELD_DEFINITION",
+              "ARGUMENT_DEFINITION",
+              "INTERFACE",
+              "UNION",
+              "ENUM",
+              "ENUM_VALUE",
+              "INPUT_OBJECT",
+              "INPUT_FIELD_DEFINITION"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "directives": {
+      "description": "Directives used where the block is, in order: on a schema, a type, a field, an argument, an input field or an enum value, as the locations of each directive allow.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/directive"
+      }
+    },
+    "directive": {
+      "description": "A use of a directive of directiveDefinitions.",
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "$ref": "#/$defs/directiveName"
+        },
+        "arguments": {
+          "description": "The values of the arguments, by name, as JSON values of the arguments.",
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/name"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "field": {
+      "description": "The GraphQL block of a field or a variant.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "The GraphQL scalar that the value is written as, instead of the type the expression gives, such as ID.",
+          "$ref": "#/$defs/name"
+        },
+        "directives": {
+          "$ref": "#/$defs/directives"
+        }
+      },
+      "additionalProperties": false
+    },
+    "expression": {
+      "description": "The GraphQL block of an inner type expression, such as the items of a list.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "$ref": "#/$defs/field/properties/type"
+        }
+      },
+      "additionalProperties": false
+    },
+    "enumValue": {
+      "description": "The GraphQL block of an enum value.",
+      "type": "object",
+      "properties": {
+        "directives": {
+          "$ref": "#/$defs/directives"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

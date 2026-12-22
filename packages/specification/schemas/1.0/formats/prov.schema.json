@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.0/formats/prov.schema.json",
+  "title": "OECM format block: PROV-O",
+  "description": "Data that only PROV-O needs: the IRIs of the resources it writes.",
+  "type": "object",
+  "properties": {
+    "base": {
+      "description": "The model: the IRI that the IRI of each entity starts with, followed by its qualified identifier.",
+      "type": "string",
+      "format": "uri"
+    },
+    "iri": {
+      "description": "Sources and the entities with knowledge about them: the IRI of the entity, instead of the one the exporter derives.",
+      "type": "string",
+      "format": "uri"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,14 @@
+commerce:
+  name: Commerce
+  summary: Selling to customers.
+  owner: platform
+payments:
+  name: Payments
+  summary: { $include: '#/commerce/summary' }
+  owner: ada
+  parent: commerce
+  links:
+    - { $include: ./links.yaml#/handbook }
+  properties:
+    cost-center: 4711
+    regulated: true

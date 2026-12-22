@@ -42,16 +42,21 @@ async function indexed(files: Record<string, string>) {
 
 describe('model index', () => {
   it('reads every entity of the example as the normalized form has it', async () => {
-    const file = join(repository, 'examples/platform/oecm.yaml');
+    const file = join(repository, 'packages/specification/examples/platform/oecm.yaml');
     const result = await loadModel(file);
     expect(result.valid).toBe(true);
-    const indexUri = pathToFileURL(join(repository, 'examples/platform/oecm.index.json')).href;
+    const indexUri = pathToFileURL(
+      join(repository, 'packages/specification/examples/platform/oecm.index.json'),
+    ).href;
     const index = buildIndex(result, indexUri);
     expect(index.model).toBe('oecm.yaml');
     expect(Object.keys(index.documents)).toContain('orders/contracts.yaml');
     expect(Object.keys(index.entities)).toEqual([...result.entities.keys()]);
     const schema = JSON.parse(
-      readFileSync(join(repository, `schemas/${SPEC_VERSION}/index.schema.json`), 'utf8'),
+      readFileSync(
+        join(repository, `packages/specification/schemas/${SPEC_VERSION}/index.schema.json`),
+        'utf8',
+      ),
     ) as object;
     const validate = new Ajv2020({ strict: true }).compile(schema);
     expect(validate(index), JSON.stringify(validate.errors)).toBe(true);

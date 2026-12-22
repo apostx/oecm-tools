@@ -20,9 +20,9 @@ import { FileDescriptorSetSchema } from '@bufbuild/protobuf/wkt';
 import { canonicalize, DefaultLoader, loadModel, type ModelResult } from '@oecm/core';
 import { afterAll, describe, expect, it } from 'vitest';
 import { EXPORTERS, protobuf, type ExportResult } from '../src/index.ts';
-import { repository } from './helpers.ts';
+import { repository, specification } from './helpers.ts';
 
-const EXAMPLE = join(repository, 'examples/online-boutique');
+const EXAMPLE = join(specification, 'examples/online-boutique');
 const ROOT = join(EXAMPLE, 'oecm.yaml');
 const BUF = join(repository, 'node_modules/.bin/buf');
 /** Where the test serves each piece, as if each were in a repository of its own. */

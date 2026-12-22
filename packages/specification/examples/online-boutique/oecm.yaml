@@ -1,0 +1,48 @@
+# Online Boutique, the microservices demo of Google Cloud, with a model next to the code of each
+# service and one for the shared protos. This model aggregates them and defines what they share.
+oecm: '1.0'
+name: Online Boutique
+models:
+  - ./protos/oecm.yaml
+  - ./src/adservice/oecm.yaml
+  - ./src/cartservice/oecm.yaml
+  - ./src/checkoutservice/oecm.yaml
+  - ./src/currencyservice/oecm.yaml
+  - ./src/emailservice/oecm.yaml
+  - ./src/frontend/oecm.yaml
+  - ./src/loadgenerator/oecm.yaml
+  - ./src/paymentservice/oecm.yaml
+  - ./src/productcatalogservice/oecm.yaml
+  - ./src/recommendationservice/oecm.yaml
+  - ./src/shippingservice/oecm.yaml
+formats:
+  backstage: { owner: maintainers }
+groups:
+  maintainers:
+    name: devrel-flagship-app-maintainers
+    summary: The maintainers that CODEOWNERS names for the whole repository.
+    kind: team
+actors:
+  shopper: { name: Shopper, kind: person, external: true }
+systems:
+  online-boutique:
+    name: Online Boutique
+    summary: >-
+      A web-based e-commerce app where users can browse items, add them to the cart, and purchase
+      them.
+    owner: maintainers
+repositories:
+  microservices-demo:
+    name: microservices-demo
+    url: https://github.com/GoogleCloudPlatform/microservices-demo
+    kind: git
+    defaultBranch: main
+    owner: maintainers
+environments:
+  cluster: { name: Kubernetes cluster }
+resources:
+  kubernetes:
+    name: Kubernetes cluster
+    kind: kubernetes-cluster
+    environment: cluster
+    technologies: [Kubernetes]

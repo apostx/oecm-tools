@@ -15,7 +15,7 @@ import { collectionNames, loadModel } from '@oecm/core';
 import { describe, expect, it } from 'vitest';
 import { parseAllDocuments } from 'yaml';
 import { EXPORTERS } from '../src/index.ts';
-import { repository } from './helpers.ts';
+import { repository, specification } from './helpers.ts';
 
 /** The collections whose entities a format writes. */
 const SCOPE: Record<string, readonly string[]> = {
@@ -223,11 +223,11 @@ const fixtures = join(repository, 'packages/export/test/fixtures');
 
 describe.each(Object.keys(EXPORTERS))('%s', (format) => {
   const models: ['platform' | 'own', string][] = [
-    ['platform', join(repository, 'examples/platform/oecm.yaml')],
+    ['platform', join(specification, 'examples/platform/oecm.yaml')],
   ];
   const own = join(fixtures, format, 'oecm.yaml');
   if (existsSync(own)) models.push(['own', own]);
-  const page = readFileSync(join(repository, 'spec/formats', `${format}.md`), 'utf8');
+  const page = readFileSync(join(specification, 'spec/formats', `${format}.md`), 'utf8');
   const unwritten = UNWRITTEN[format] ?? [];
   const used = new Set<Unwritten>();
 

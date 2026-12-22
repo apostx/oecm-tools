@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/0.1/formats/asyncapi.schema.json",
+  "title": "OECM format block: AsyncAPI",
+  "description": "Data that only AsyncAPI needs. Interfaces: id, defaultContentType and add. Channels, operations and messages: bindings.",
+  "type": "object",
+  "properties": {
+    "id": {
+      "description": "Interfaces: the id of the document, the identifier of the application it describes.",
+      "type": "string",
+      "format": "uri"
+    },
+    "defaultContentType": {
+      "description": "Interfaces: the defaultContentType of the document, the media type of messages without contentType.",
+      "type": "string",
+      "minLength": 1
+    },
+    "add": {
+      "description": "Interfaces: members to add to objects of the document, by the JSON Pointer of the object in the document, such as /servers/orders-production for a server. A member that the object has already is left out.",
+      "type": "object",
+      "propertyNames": { "format": "json-pointer" },
+      "additionalProperties": { "type": "object" }
+    },
+    "bindings": {
+      "description": "Channels, operations and messages: their bindings, by protocol, such as kafka or amqp, each as the AsyncAPI binding of that protocol has it.",
+      "type": "object",
+      "propertyNames": { "minLength": 1 },
+      "additionalProperties": { "type": "object" }
+    }
+  },
+  "additionalProperties": false
+}

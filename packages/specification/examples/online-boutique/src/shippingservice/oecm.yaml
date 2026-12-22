@@ -1,0 +1,37 @@
+# Kept next to the code of the shipping service, src/shippingservice; validated on its own with
+# "oecm validate --partial".
+oecm: '1.0'
+namespace: shippingservice
+name: Shipping service
+components:
+  shippingservice:
+    name: shippingservice
+    summary: Gives shipping cost estimates based on the shopping cart. Ships items to the given address (mock)
+    kind: service
+    system: /online-boutique
+    technologies: [Go]
+    source: { repository: /microservices-demo, path: src/shippingservice }
+interfaces:
+  shipping-service:
+    provider: shippingservice
+    protocol: grpc
+    package: hipstershop
+operations:
+  get-quote:
+    interface: shipping-service
+    input: { type: hipstershop/get-quote-request }
+    output: { type: hipstershop/get-quote-response }
+    bindings: { grpc: {} }
+  ship-order:
+    interface: shipping-service
+    input: { type: hipstershop/ship-order-request }
+    output: { type: hipstershop/ship-order-response }
+    bindings: { grpc: {} }
+deployments:
+  shippingservice-in-cluster:
+    component: shippingservice
+    environment: /cluster
+    resources: [/kubernetes]
+    version: 0.10.7
+    instances: 1
+    endpoints: [{ url: 'grpc://shippingservice:50051', interface: shipping-service }]

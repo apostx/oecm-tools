@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/index.schema.json",
+  "title": "OECM model index 1.1",
+  "description": "Where each entity of a model is written, so that tools can read some entities without resolving the whole model.",
+  "type": "object",
+  "properties": {
+    "indexVersion": { "const": 1 },
+    "model": {
+      "description": "The root document of the model, as a URI reference from the index.",
+      "type": "string",
+      "minLength": 1
+    },
+    "documents": {
+      "description": "The SHA-256 integrity of every document of the model, by URI reference from the index.",
+      "type": "object",
+      "additionalProperties": { "type": "string", "pattern": "^sha256-[A-Za-z0-9+/]+={0,2}$" }
+    },
+    "entities": {
+      "description": "The entities of the model, by qualified identifier, in document order.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "type": { "description": "The entity type, such as component.", "type": "string" },
+          "collection": { "description": "The collection, such as components.", "type": "string" },
+          "at": {
+            "description": "The node of the entity: a URI reference from the index, with a JSON Pointer as its fragment.",
+            "type": "string",
+            "minLength": 1
+          },
+          "references": {
+            "description": "The references of the entity in qualified form, by JSON Pointer from the entity.",
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          },
+          "set": {
+            "description": "Members that the normalized form gives otherwise than the document, such as an inherited language, by JSON Pointer of the member.",
+            "type": "object",
+            "propertyNames": { "pattern": "^/[^/]*$" }
+          }
+        },
+        "required": ["type", "collection", "at"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["indexVersion", "model", "documents", "entities"],
+  "additionalProperties": false
+}

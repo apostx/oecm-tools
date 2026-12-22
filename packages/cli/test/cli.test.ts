@@ -7,7 +7,7 @@ import { canonicalize, integrityOf, SPEC_VERSION } from '@oecm/core';
 import { EXIT_INVALID, EXIT_OK, EXIT_USAGE, run, type Io } from '../src/cli.ts';
 
 const repository = fileURLToPath(new URL('../../../', import.meta.url));
-const example = join(repository, 'examples/platform/oecm.yaml');
+const example = join(repository, 'packages/specification/examples/platform/oecm.yaml');
 
 let cwd: string;
 let out: string;
@@ -82,7 +82,7 @@ describe('oecm validate', () => {
   });
 
   it('checks a model alone with --partial', async () => {
-    const orders = join(repository, 'examples/platform/orders/oecm.yaml');
+    const orders = join(repository, 'packages/specification/examples/platform/orders/oecm.yaml');
     expect(await oecm('validate', orders)).toBe(EXIT_INVALID);
     out = '';
     expect(await oecm('validate', '--partial', orders)).toBe(EXIT_INVALID);
@@ -90,7 +90,7 @@ describe('oecm validate', () => {
       /error include-not-allowed: .*tags\.yaml is outside the allowed directories/,
     );
     out = '';
-    const platform = join(repository, 'examples/platform');
+    const platform = join(repository, 'packages/specification/examples/platform');
     expect(await oecm('validate', '--partial', '--root', platform, orders)).toBe(EXIT_OK);
     expect(out).toMatch(/valid, 13 warnings\n$/);
   });

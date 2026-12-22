@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { BpmnModdle } from 'bpmn-moddle';
 import { describe, expect, it } from 'vitest';
 import { parseAllDocuments } from 'yaml';
-import { repository } from './helpers.ts';
+import { repository, specification } from './helpers.ts';
 import { names, rows } from './matrix.ts';
 
 /** A row that the model does not hold, which makes the format partial. */
@@ -374,7 +374,7 @@ function found(name: string, output: Written): boolean {
 describe('coverage matrices', () => {
   for (const format of FORMATS) {
     it(`exercises every row of ${format}`, async () => {
-      const page = readFileSync(join(repository, `spec/formats/${format}.md`), 'utf8');
+      const page = readFileSync(join(specification, `spec/formats/${format}.md`), 'utf8');
       const status = /Status: \*\*(supported|partial)\*\*/.exec(page)?.[1];
       expect(status, 'the status of the page').toBeDefined();
       const output = await written(format);
@@ -413,7 +413,7 @@ describe('coverage matrices', () => {
       ).toEqual([]);
       // Only a partial format has rows that the model does not cover yet, and says which.
       if (gaps.length > 0) expect(status).toBe('partial');
-      const listed = readFileSync(join(repository, 'spec/formats/README.md'), 'utf8');
+      const listed = readFileSync(join(specification, 'spec/formats/README.md'), 'utf8');
       const line = listed.split('\n').find((text) => text.includes(`| \`${format}\``));
       expect(line?.includes(`| ${status}`), 'the status in the list of formats').toBe(true);
     });

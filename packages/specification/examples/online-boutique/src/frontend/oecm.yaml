@@ -1,0 +1,77 @@
+# Kept next to the code of the frontend, src/frontend; validated on its own with
+# "oecm validate --partial".
+oecm: '1.0'
+namespace: frontend
+name: Frontend
+components:
+  frontend:
+    name: frontend
+    summary: Exposes an HTTP server to serve the website. Does not require signup/login and generates session IDs for all users automatically.
+    kind: service
+    system: /online-boutique
+    technologies: [Go]
+    source: { repository: /microservices-demo, path: src/frontend }
+interactions:
+  frontend-calls-adservice:
+    source: frontend
+    target: adservice/ad-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [adservice/get-ads]
+  frontend-calls-cartservice:
+    source: frontend
+    target: cartservice/cart-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [cartservice/add-item, cartservice/get-cart, cartservice/empty-cart]
+  frontend-calls-checkoutservice:
+    source: frontend
+    target: checkoutservice/checkout-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [checkoutservice/place-order]
+  frontend-calls-currencyservice:
+    source: frontend
+    target: currencyservice/currency-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [currencyservice/get-supported-currencies, currencyservice/convert]
+  frontend-calls-productcatalogservice:
+    source: frontend
+    target: productcatalogservice/product-catalog-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [productcatalogservice/list-products, productcatalogservice/get-product]
+  frontend-calls-recommendationservice:
+    source: frontend
+    target: recommendationservice/recommendation-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [recommendationservice/list-recommendations]
+  frontend-calls-shippingservice:
+    source: frontend
+    target: shippingservice/shipping-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [shippingservice/get-quote]
+  shopper-uses-frontend:
+    summary: Browses and buys
+    source: /shopper
+    target: frontend
+    style: synchronous
+    protocol: http
+deployments:
+  frontend-in-cluster:
+    component: frontend
+    environment: /cluster
+    resources: [/kubernetes]
+    version: 0.10.7
+    instances: 1
+    endpoints: [{ url: 'http://frontend:80' }]

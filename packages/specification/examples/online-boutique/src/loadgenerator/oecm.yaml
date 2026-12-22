@@ -1,0 +1,27 @@
+# Kept next to the code of the load generator, src/loadgenerator; validated on its own with
+# "oecm validate --partial".
+oecm: '1.0'
+namespace: loadgenerator
+name: Load generator
+components:
+  loadgenerator:
+    name: loadgenerator
+    summary: Continuously sends requests imitating realistic user shopping flows to the frontend.
+    kind: service
+    system: /online-boutique
+    technologies: [Python, Locust]
+    source: { repository: /microservices-demo, path: src/loadgenerator }
+interactions:
+  loadgenerator-calls-frontend:
+    summary: Imitates shoppers
+    source: loadgenerator
+    target: frontend/frontend
+    style: synchronous
+    protocol: http
+deployments:
+  loadgenerator-in-cluster:
+    component: loadgenerator
+    environment: /cluster
+    resources: [/kubernetes]
+    version: 0.10.7
+    instances: 1

@@ -1,0 +1,42 @@
+# The central model of the Example platform. Teams keep their own models next to their code;
+# this one aggregates them and defines what is shared.
+oecm: '1.0'
+name: { $include: ./meta.yaml#/name }
+description: { $includeText: ./docs/overview.md }
+x-example-review: { $include: ./meta.yaml#/review }
+models:
+  - ./orders/oecm.yaml
+groups: { $include: ./org/groups.yaml }
+people: { $include: ./org/people.yaml }
+domains:
+  commerce: { $include: ./domains.yaml#/commerce }
+  payments: { $include: ./domains.yaml#/payments }
+actors:
+  customer: { name: Customer, kind: person, external: true }
+systems:
+  shop:
+    name: Example shop
+    summary: Where customers buy from Example Corp.
+    domain: commerce
+    owner: platform
+  payment-provider:
+    name: Payment provider
+    summary: Takes card payments for the shop.
+    external: true
+    owner: platform
+environments: { $include: ./deployment.yaml#/environments }
+resources: { $include: ./deployment.yaml#/resources }
+# Optional presentation: without views, exporters generate their own.
+views:
+  shop-inside:
+    kind: container
+    name: Inside the shop
+    description: The parts of the shop and who uses them.
+    scope: shop
+    layout: { direction: left-right }
+  order-placing:
+    kind: dynamic
+    name: Placing an order
+    flow: orders/ordering-flow
+styles:
+  databases: { target: element, tag: database, shape: cylinder, background: '#438dd5' }

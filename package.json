@@ -1,12 +1,11 @@
 {
-  "name": "open-enterprise-context-model",
+  "name": "oecm-tools",
   "version": "1.0.0",
   "private": true,
-  "description": "Open Enterprise Context Model (OECM): an open, tool-independent data model of enterprise IT knowledge, with reference tooling.",
+  "description": "Reference tooling of the Open Enterprise Context Model (OECM): the oecm command, its library and the exporters.",
   "license": "Apache-2.0",
   "type": "module",
   "workspaces": [
-    "schemas",
     "packages/*"
   ],
   "engines": {
@@ -17,7 +16,8 @@
     "typecheck": "tsc -p tsconfig.json",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "oecm": "node packages/cli/src/main.ts"
+    "oecm": "node packages/cli/src/main.ts",
+    "spec:sync": "node packages/specification/src/sync.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.8",

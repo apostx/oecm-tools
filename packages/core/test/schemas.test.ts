@@ -7,7 +7,7 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 
-const root = fileURLToPath(new URL('../../../schemas', import.meta.url));
+const root = fileURLToPath(new URL('../../specification/schemas', import.meta.url));
 const versions = readdirSync(root).filter((name) => /^\d+\.\d+$/.test(name));
 
 function files(directory: string): string[] {

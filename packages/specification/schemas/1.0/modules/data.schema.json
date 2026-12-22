@@ -1,0 +1,816 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.0/modules/data.schema.json",
+  "title": "OECM data module",
+  "description": "Data stores and the structure of their data: tables, columns, keys, indexes, relations between tables, lineage and records.",
+  "$defs": {
+    "dataStore": {
+      "description": "A database or another store of data, such as a PostgreSQL database, a document store or a bucket.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "kind": {
+          "description": "What kind of store it is, such as relational, document, key-value, wide-column, graph, search, time-series, object or file. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "engine": {
+          "description": "The database product, such as PostgreSQL or MySQL.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "engineVersion": {
+          "description": "The version of the engine, such as 16 or 8.4.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "provider": {
+          "description": "The system or component that runs or offers the store.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["system", "component"]
+          }
+        },
+        "enums": {
+          "description": "Types with a fixed list of values that the store defines.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/enum"
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "dataStores": {
+      "type": "object",
+      "x-oecm-collection": "data-store",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/dataStore"
+      }
+    },
+    "enum": {
+      "description": "A type with a fixed list of values, such as an enum type of PostgreSQL.",
+      "type": "object",
+      "required": ["name", "values"],
+      "properties": {
+        "environments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "exceptEnvironments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "title": {
+          "$ref": "../core.schema.json#/$defs/title"
+        },
+        "language": {
+          "$ref": "../core.schema.json#/$defs/language"
+        },
+        "name": {
+          "description": "The name in the database.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "schema": {
+          "description": "The schema of the database that holds the type.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "description": {
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "environments": {
+                "$ref": "../core.schema.json#/$defs/environmentList"
+              },
+              "exceptEnvironments": {
+                "$ref": "../core.schema.json#/$defs/environmentList"
+              },
+              "title": {
+                "$ref": "../core.schema.json#/$defs/title"
+              },
+              "language": {
+                "$ref": "../core.schema.json#/$defs/language"
+              },
+              "name": {
+                "$ref": "../core.schema.json#/$defs/nonEmptyString"
+              },
+              "description": {
+                "$ref": "../core.schema.json#/$defs/markdown"
+              }
+            },
+            "patternProperties": {
+              "^x-": true
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "table": {
+      "description": "A table, view or collection of a data store. Its name is its name in the database.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "required": ["store"],
+      "properties": {
+        "store": {
+          "description": "The data store that holds the table.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["data-store"],
+            "containment": true
+          }
+        },
+        "schema": {
+          "description": "The schema of the database that holds the table, such as public.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "kind": {
+          "description": "What kind of table it is, such as table, view, materialized-view or collection. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "domain": {
+          "description": "The business domain the data belongs to.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["domain"]
+          }
+        },
+        "columns": {
+          "description": "The columns or fields, in their order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/column"
+          }
+        },
+        "primaryKey": {
+          "$ref": "#/$defs/primaryKey"
+        },
+        "uniqueKeys": {
+          "description": "The unique constraints of the table.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uniqueKey"
+          }
+        },
+        "indexes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/index"
+          }
+        },
+        "checks": {
+          "description": "Check constraints on several columns.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        },
+        "relations": {
+          "description": "Relations to other tables, such as foreign keys.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/relation"
+          }
+        },
+        "lineage": {
+          "description": "How the table is computed from other tables.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/derivation"
+          }
+        },
+        "records": {
+          "$ref": "#/$defs/records"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "tables": {
+      "type": "object",
+      "x-oecm-collection": "table",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/table"
+      }
+    },
+    "dataSnapshot": {
+      "description": "The structure of a data store as one source knows it at one time: the state that migrations expect, the state captured from the database of an environment, what documentation says, or what was inferred.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/entity",
+      "required": ["store", "origin"],
+      "properties": {
+        "store": {
+          "description": "The data store described.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["data-store"]
+          }
+        },
+        "origin": {
+          "description": "Where the structure comes from: expected (the state that migrations or schema code expect), captured (read from a running database), documented, or inferred.",
+          "enum": ["expected", "captured", "documented", "inferred"]
+        },
+        "environment": {
+          "description": "The environment whose database the structure was captured from.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["environment"]
+          }
+        },
+        "capturedAt": {
+          "description": "When the structure was captured or read.",
+          "$ref": "../core.schema.json#/$defs/dateTime"
+        },
+        "revision": {
+          "description": "The revision of the structure, such as the last migration applied.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "enums": {
+          "description": "The enums of the store, as the source knows them.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/enum"
+          }
+        },
+        "tables": {
+          "description": "The structure of each table the source describes.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/tableStructure"
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "dataSnapshots": {
+      "type": "object",
+      "x-oecm-collection": "data-snapshot",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/dataSnapshot"
+      }
+    },
+    "tableStructure": {
+      "description": "The structure of one table in a snapshot. Without columns, the source does not list them: they are unknown, not missing.",
+      "type": "object",
+      "anyOf": [
+        {
+          "required": ["table"]
+        },
+        {
+          "required": ["name"]
+        }
+      ],
+      "properties": {
+        "table": {
+          "description": "The table of the model described.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["table"]
+          }
+        },
+        "name": {
+          "description": "The name in the database, for a table the model does not have, or when it differs.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "schema": {
+          "description": "The schema of the database that holds the table.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "kind": {
+          "description": "What kind of table it is, such as table, view or collection.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "columns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/column"
+          }
+        },
+        "primaryKey": {
+          "$ref": "#/$defs/primaryKey"
+        },
+        "uniqueKeys": {
+          "description": "The unique constraints of the table.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/uniqueKey"
+          }
+        },
+        "indexes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/index"
+          }
+        },
+        "checks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/relation"
+          }
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "primaryKey": {
+      "description": "The primary key: the columns that identify a row.",
+      "type": "object",
+      "required": ["columns"],
+      "properties": {
+        "columns": {
+          "description": "The columns of the key, in their order.",
+          "$ref": "#/$defs/columnNames"
+        },
+        "environments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "exceptEnvironments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "title": {
+          "$ref": "../core.schema.json#/$defs/title"
+        },
+        "language": {
+          "$ref": "../core.schema.json#/$defs/language"
+        },
+        "name": {
+          "description": "The name of the constraint in the database, such as orders_pkey.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "type": {
+          "description": "The kind of index behind the key, such as btree or hash.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "description": {
+          "$ref": "../core.schema.json#/$defs/markdown"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "uniqueKey": {
+      "description": "A unique constraint: columns whose values no two rows share.",
+      "type": "object",
+      "required": ["columns"],
+      "properties": {
+        "columns": {
+          "description": "The columns of the constraint, in their order.",
+          "$ref": "#/$defs/columnNames"
+        },
+        "environments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "exceptEnvironments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "title": {
+          "$ref": "../core.schema.json#/$defs/title"
+        },
+        "language": {
+          "$ref": "../core.schema.json#/$defs/language"
+        },
+        "name": {
+          "description": "The name of the constraint in the database, such as orders_number_key.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "description": {
+          "$ref": "../core.schema.json#/$defs/markdown"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "columnNames": {
+      "description": "Names of columns of a table.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "../core.schema.json#/$defs/nonEmptyString"
+      }
+    },
+    "column": {
+      "description": "A column of a table, or a field of a collection.",
+      "type": "object",
+      "required": ["name", "type"],
+      "properties": {
+        "environments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "exceptEnvironments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "title": {
+          "$ref": "../core.schema.json#/$defs/title"
+        },
+        "language": {
+          "$ref": "../core.schema.json#/$defs/language"
+        },
+        "name": {
+          "description": "The name in the database.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "type": {
+          "description": "The type in the database, such as varchar(255), numeric(10,2), uuid, or the name of an enum of the store.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "description": {
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "nullable": {
+          "description": "Whether the column can hold null.",
+          "type": "boolean"
+        },
+        "unique": {
+          "description": "Whether no two rows have the same value.",
+          "type": "boolean"
+        },
+        "autoIncrement": {
+          "description": "Whether the database numbers new rows.",
+          "type": "boolean"
+        },
+        "default": {
+          "description": "The value of the column when a row does not give one.",
+          "type": ["string", "number", "boolean", "null"]
+        },
+        "defaultExpression": {
+          "description": "An expression that computes the value when a row does not give one, such as now().",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "checks": {
+          "description": "Check constraints on the column.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/check"
+          }
+        },
+        "fields": {
+          "description": "The fields of a value that is a document, object or map, in their order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/column"
+          }
+        },
+        "items": {
+          "$ref": "#/$defs/item"
+        },
+        "properties": {
+          "$ref": "../core.schema.json#/$defs/properties"
+        }
+      },
+      "not": {
+        "required": ["default", "defaultExpression"]
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "item": {
+      "description": "Each value of a column or field that is an array or a list.",
+      "type": "object",
+      "required": ["type"],
+      "properties": {
+        "type": {
+          "description": "The type of each value in the database, such as string or object.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "description": {
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "nullable": {
+          "description": "Whether a value can be null.",
+          "type": "boolean"
+        },
+        "fields": {
+          "description": "The fields of each value that is a document, object or map.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/column"
+          }
+        },
+        "items": {
+          "$ref": "#/$defs/item"
+        },
+        "properties": {
+          "$ref": "../core.schema.json#/$defs/properties"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "check": {
+      "description": "A check constraint.",
+      "type": "object",
+      "required": ["expression"],
+      "properties": {
+        "environments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "exceptEnvironments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "title": {
+          "$ref": "../core.schema.json#/$defs/title"
+        },
+        "language": {
+          "$ref": "../core.schema.json#/$defs/language"
+        },
+        "name": {
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "expression": {
+          "description": "The condition, as the database writes it, such as price > 0.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "index": {
+      "description": "An index, or a unique constraint on several columns.",
+      "type": "object",
+      "required": ["columns"],
+      "properties": {
+        "environments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "exceptEnvironments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "title": {
+          "$ref": "../core.schema.json#/$defs/title"
+        },
+        "language": {
+          "$ref": "../core.schema.json#/$defs/language"
+        },
+        "name": {
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "columns": {
+          "description": "The indexed columns and expressions, in their order: a column name, or a column or expression with a sort order.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "../core.schema.json#/$defs/nonEmptyString"
+              },
+              {
+                "$ref": "#/$defs/indexPart"
+              }
+            ]
+          }
+        },
+        "unique": {
+          "type": "boolean"
+        },
+        "type": {
+          "description": "The kind of index, such as btree, hash, gin or gist.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "description": {
+          "$ref": "../core.schema.json#/$defs/markdown"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "indexPart": {
+      "type": "object",
+      "properties": {
+        "column": {
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "expression": {
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "order": {
+          "enum": ["asc", "desc"]
+        }
+      },
+      "oneOf": [
+        {
+          "required": ["column"]
+        },
+        {
+          "required": ["expression"]
+        }
+      ],
+      "additionalProperties": false
+    },
+    "relation": {
+      "description": "A relation from rows of this table to rows of another table, such as a foreign key.",
+      "type": "object",
+      "required": ["columns", "table"],
+      "properties": {
+        "environments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "exceptEnvironments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "title": {
+          "$ref": "../core.schema.json#/$defs/title"
+        },
+        "language": {
+          "$ref": "../core.schema.json#/$defs/language"
+        },
+        "name": {
+          "description": "The name in the database, such as the name of the foreign key constraint.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "description": {
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "columns": {
+          "description": "The columns of this table.",
+          "$ref": "#/$defs/columnNames"
+        },
+        "table": {
+          "description": "The table the relation points to.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["table"]
+          }
+        },
+        "targetColumns": {
+          "description": "The columns of the other table, in the order of columns. Without it, the primary key of the other table.",
+          "$ref": "#/$defs/columnNames"
+        },
+        "cardinality": {
+          "description": "How many rows of each table relate: many-to-one (the default), one-to-many, one-to-one or many-to-many.",
+          "enum": ["many-to-one", "one-to-many", "one-to-one", "many-to-many"]
+        },
+        "optional": {
+          "description": "Which end may have no row: target (a row of this table may have no row of the other table), source (a row of the other table may have no rows of this table), or both.",
+          "enum": ["source", "target", "both"]
+        },
+        "enforced": {
+          "description": "Whether the database enforces the relation, as a foreign key: true, the default, or false for a relation that only the data follows, such as one known from code or inferred from names.",
+          "type": "boolean"
+        },
+        "onDelete": {
+          "$ref": "#/$defs/referentialAction"
+        },
+        "onUpdate": {
+          "$ref": "#/$defs/referentialAction"
+        },
+        "properties": {
+          "$ref": "../core.schema.json#/$defs/properties"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "referentialAction": {
+      "description": "What the database does to the rows of this table when the row they point to is deleted or updated.",
+      "enum": ["cascade", "restrict", "set-null", "set-default", "no-action"]
+    },
+    "derivation": {
+      "description": "One step that computes the table, or some of its columns, from other tables: a view, a dbt model or an ETL job.",
+      "type": "object",
+      "required": ["from"],
+      "properties": {
+        "environments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "exceptEnvironments": {
+          "$ref": "../core.schema.json#/$defs/environmentList"
+        },
+        "title": {
+          "$ref": "../core.schema.json#/$defs/title"
+        },
+        "language": {
+          "$ref": "../core.schema.json#/$defs/language"
+        },
+        "name": {
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "description": {
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "from": {
+          "description": "The tables, or columns, the step reads.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/derivationSource"
+          }
+        },
+        "properties": {
+          "$ref": "../core.schema.json#/$defs/properties"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "derivationSource": {
+      "type": "object",
+      "required": ["table"],
+      "properties": {
+        "table": {
+          "description": "The table the data comes from.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["table"]
+          }
+        },
+        "sourceColumns": {
+          "description": "The columns of that table the data comes from; without it, the whole table.",
+          "$ref": "#/$defs/columnNames"
+        },
+        "columns": {
+          "description": "The columns of this table that are computed; without it, the whole table.",
+          "$ref": "#/$defs/columnNames"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "records": {
+      "description": "Rows of the table: its data, such as the values of a lookup table, or examples.",
+      "type": "object",
+      "required": ["rows"],
+      "properties": {
+        "example": {
+          "description": "Whether the rows are examples rather than the table's data.",
+          "type": "boolean"
+        },
+        "rows": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "description": "A row: values by column name.",
+            "type": "object",
+            "propertyNames": {
+              "minLength": 1
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/recordValue"
+            }
+          }
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "recordValue": {
+      "description": "A value: a string, number, boolean or null, or an expression the database computes.",
+      "oneOf": [
+        {
+          "type": ["string", "number", "boolean", "null"]
+        },
+        {
+          "type": "object",
+          "required": ["expression"],
+          "properties": {
+            "expression": {
+              "$ref": "../core.schema.json#/$defs/nonEmptyString"
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    }
+  }
+}

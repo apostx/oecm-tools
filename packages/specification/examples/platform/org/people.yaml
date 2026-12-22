@@ -1,0 +1,4 @@
+ada:
+  name: Ada Example
+  email: ada@example.com
+  memberOf: [platform, orders/team]

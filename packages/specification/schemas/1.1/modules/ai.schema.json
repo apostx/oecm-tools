@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/modules/ai.schema.json",
+  "title": "OECM AI module",
+  "description": "The context that AI coding tools take in: skills, rules, and the plugins and marketplaces that distribute them.",
+  "$defs": {
+    "aiResource": {
+      "description": "Context that AI coding tools take in, such as a skill, a rule, or a plugin or marketplace that distributes them.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "kind": {
+          "description": "What it is: skill (instructions and files that a tool loads for a task), rule (a constraint that tools follow), plugin (skills distributed together) or marketplace (a registry of plugins). Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "system": {
+          "description": "The system it belongs to.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["system"]
+          }
+        },
+        "version": {
+          "description": "Its version, such as 1.2.0.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "source": {
+          "description": "Where its files live.",
+          "$ref": "source.schema.json#/$defs/codeLocation"
+        },
+        "disciplines": {
+          "description": "The fields of engineering it applies to, such as web or backend.",
+          "$ref": "../core.schema.json#/$defs/stringList"
+        },
+        "categories": {
+          "description": "Skills: what they are about, such as testing.",
+          "$ref": "../core.schema.json#/$defs/stringList"
+        },
+        "category": {
+          "description": "Rules: what the rule is about, such as security, architecture or style.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "rationale": {
+          "description": "Rules: why the rule exists.",
+          "$ref": "../core.schema.json#/$defs/markdown"
+        },
+        "agents": {
+          "description": "The AI coding tools it is made for.",
+          "$ref": "../core.schema.json#/$defs/stringList"
+        },
+        "allowedTools": {
+          "description": "Skills: the tools the skill may use without asking, separated by spaces, as the Agent Skills specification writes them, such as Read Bash(git:*).",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "license": {
+          "description": "The license of its content: an SPDX identifier, such as Apache-2.0, or a text.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "compatibility": {
+          "description": "Skills: what they need, such as a product, system packages or network access.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "dependsOn": {
+          "description": "Other AI resources it needs.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["ai-resource"]
+            }
+          }
+        },
+        "skills": {
+          "description": "Plugins: the skills the plugin holds.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["ai-resource"]
+            }
+          }
+        },
+        "plugins": {
+          "description": "Marketplaces: the plugins the marketplace offers.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["ai-resource"]
+            }
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "aiResources": {
+      "type": "object",
+      "x-oecm-collection": "ai-resource",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/aiResource"
+      }
+    }
+  }
+}

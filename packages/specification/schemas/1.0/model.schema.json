@@ -1,0 +1,178 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.0/model.schema.json",
+  "title": "OECM model 1.0",
+  "description": "A resolved OECM model (all includes replaced). The root model states the version in 'oecm'.",
+  "type": "object",
+  "$ref": "#/$defs/model",
+  "required": ["oecm"],
+  "$defs": {
+    "model": {
+      "type": "object",
+      "properties": {
+        "$schema": {
+          "description": "URI of this schema, for editors. Tools do not fetch it.",
+          "type": "string"
+        },
+        "oecm": {
+          "description": "The version of the specification the model is written for.",
+          "const": "1.0"
+        },
+        "title": { "$ref": "core.schema.json#/$defs/title" },
+        "language": { "$ref": "core.schema.json#/$defs/language" },
+        "id": {
+          "description": "A stable identifier of the model, never changed, which tools keep data by, such as saved views.",
+          "$ref": "core.schema.json#/$defs/localId"
+        },
+        "name": {
+          "$ref": "core.schema.json#/$defs/nonEmptyString"
+        },
+        "description": {
+          "$ref": "core.schema.json#/$defs/markdown"
+        },
+        "links": {
+          "type": "array",
+          "items": {
+            "$ref": "core.schema.json#/$defs/link"
+          },
+          "uniqueItems": true
+        },
+        "formats": {
+          "$ref": "core.schema.json#/$defs/formats"
+        },
+        "revision": {
+          "description": "The revision of the model, such as a version number or a commit, which changes with every change.",
+          "$ref": "core.schema.json#/$defs/nonEmptyString"
+        },
+        "generatedAt": {
+          "description": "When the model was produced.",
+          "$ref": "core.schema.json#/$defs/dateTime"
+        },
+        "generator": {
+          "description": "The tool that produced the model.",
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": {
+              "description": "The name of the tool.",
+              "$ref": "core.schema.json#/$defs/nonEmptyString"
+            },
+            "version": {
+              "description": "The version of the tool.",
+              "$ref": "core.schema.json#/$defs/nonEmptyString"
+            }
+          },
+          "patternProperties": { "^x-": true },
+          "additionalProperties": false
+        },
+        "reliabilityRules": {
+          "$ref": "modules/knowledge.schema.json#/$defs/reliabilityRules"
+        },
+        "namespace": {
+          "$ref": "core.schema.json#/$defs/namespace"
+        },
+        "models": {
+          "description": "Nested models aggregated into this one.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/model"
+          }
+        },
+        "relationships": {
+          "$ref": "core.schema.json#/$defs/relationships"
+        },
+        "domains": {
+          "$ref": "modules/business.schema.json#/$defs/domains"
+        },
+        "groups": {
+          "$ref": "modules/business.schema.json#/$defs/groups"
+        },
+        "people": {
+          "$ref": "modules/business.schema.json#/$defs/people"
+        },
+        "systems": {
+          "$ref": "modules/architecture.schema.json#/$defs/systems"
+        },
+        "components": {
+          "$ref": "modules/architecture.schema.json#/$defs/components"
+        },
+        "actors": {
+          "$ref": "modules/architecture.schema.json#/$defs/actors"
+        },
+        "interfaces": {
+          "$ref": "modules/architecture.schema.json#/$defs/interfaces"
+        },
+        "interactions": {
+          "$ref": "modules/architecture.schema.json#/$defs/interactions"
+        },
+        "environments": {
+          "$ref": "modules/deployment.schema.json#/$defs/environments"
+        },
+        "resources": {
+          "$ref": "modules/deployment.schema.json#/$defs/resources"
+        },
+        "deployments": {
+          "$ref": "modules/deployment.schema.json#/$defs/deployments"
+        },
+        "logSources": {
+          "$ref": "modules/operations.schema.json#/$defs/logSources"
+        },
+        "repositories": {
+          "$ref": "modules/source.schema.json#/$defs/repositories"
+        },
+        "dataStores": {
+          "$ref": "modules/data.schema.json#/$defs/dataStores"
+        },
+        "tables": {
+          "$ref": "modules/data.schema.json#/$defs/tables"
+        },
+        "dataSnapshots": {
+          "$ref": "modules/data.schema.json#/$defs/dataSnapshots"
+        },
+        "types": {
+          "$ref": "modules/contracts.schema.json#/$defs/types"
+        },
+        "operations": {
+          "$ref": "modules/contracts.schema.json#/$defs/operations"
+        },
+        "messages": {
+          "$ref": "modules/contracts.schema.json#/$defs/messages"
+        },
+        "channels": {
+          "$ref": "modules/contracts.schema.json#/$defs/channels"
+        },
+        "securitySchemes": {
+          "$ref": "modules/contracts.schema.json#/$defs/securitySchemes"
+        },
+        "sources": {
+          "$ref": "modules/knowledge.schema.json#/$defs/sources"
+        },
+        "flows": {
+          "$ref": "modules/flows.schema.json#/$defs/flows"
+        },
+        "documents": {
+          "$ref": "modules/documents.schema.json#/$defs/documents"
+        },
+        "views": {
+          "$ref": "modules/views.schema.json#/$defs/views"
+        },
+        "styles": {
+          "$ref": "modules/views.schema.json#/$defs/styles"
+        },
+        "glossaries": {
+          "$ref": "modules/glossary.schema.json#/$defs/glossaries"
+        },
+        "topics": {
+          "$ref": "modules/glossary.schema.json#/$defs/topics"
+        },
+        "terms": {
+          "$ref": "modules/glossary.schema.json#/$defs/terms"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    }
+  }
+}

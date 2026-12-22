@@ -1,0 +1,40 @@
+# Kept next to the code of the recommendation service, src/recommendationservice; validated on its own with
+# "oecm validate --partial".
+oecm: '1.0'
+namespace: recommendationservice
+name: Recommendation service
+components:
+  recommendationservice:
+    name: recommendationservice
+    summary: "Recommends other products based on what's given in the cart."
+    kind: service
+    system: /online-boutique
+    technologies: [Python]
+    source: { repository: /microservices-demo, path: src/recommendationservice }
+interfaces:
+  recommendation-service:
+    provider: recommendationservice
+    protocol: grpc
+    package: hipstershop
+operations:
+  list-recommendations:
+    interface: recommendation-service
+    input: { type: hipstershop/list-recommendations-request }
+    output: { type: hipstershop/list-recommendations-response }
+    bindings: { grpc: {} }
+interactions:
+  recommendationservice-calls-productcatalogservice:
+    source: recommendationservice
+    target: productcatalogservice/product-catalog-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [productcatalogservice/list-products]
+deployments:
+  recommendationservice-in-cluster:
+    component: recommendationservice
+    environment: /cluster
+    resources: [/kubernetes]
+    version: 0.10.7
+    instances: 1
+    endpoints: [{ url: 'grpc://recommendationservice:8080', interface: recommendation-service }]

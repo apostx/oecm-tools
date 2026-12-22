@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to the reference tooling of OECM. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
+[Semantic Versioning](https://semver.org/). Up to version 1.0.0, and for the exports that version 1.1
+of the specification brings, see the
+[changelog of the specification](https://github.com/apostx/open-enterprise-context-model/blob/main/CHANGELOG.md),
+whose repository held the tooling until then.
+
+## [Unreleased]
+
+### Changed
+
+- The tooling has a repository of its own, with its history. The commands, their options and the
+  exports did not change; a checkout of this repository takes the place of one of the
+  specification.
+- `@oecm/specification` takes the place of `@oecm/schemas`: an unmodified copy of the specification,
+  with its schemas in `packages/specification/schemas` instead of `schemas`. `npm run spec:sync`
+  takes over a newer one.
+
+### Fixed
+
+- Without the Structurizr parser at hand, its test is left out instead of failing.

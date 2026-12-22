@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/modules/business.schema.json",
+  "title": "OECM business module",
+  "description": "Business domains and the organisation: groups and people.",
+  "$defs": {
+    "domain": {
+      "description": "A business area, such as payments or customer accounts.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "kind": {
+          "description": "What kind of domain it is, such as business-domain, subdomain, product-area or bounded-context.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "parent": {
+          "description": "The domain this one is part of.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["domain"], "containment": true }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "domains": {
+      "type": "object",
+      "x-oecm-collection": "domain",
+      "propertyNames": { "$ref": "../core.schema.json#/$defs/localId" },
+      "additionalProperties": { "$ref": "#/$defs/domain" }
+    },
+    "group": {
+      "description": "A unit of the organisation: a team, a department, a business unit or the organisation itself.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/entity",
+      "properties": {
+        "kind": {
+          "description": "What kind of group it is. Known values: team, department, business-unit, organization. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "parent": {
+          "description": "The group this one is part of.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["group"], "containment": true }
+        },
+        "email": {
+          "description": "The group's email address.",
+          "type": "string",
+          "format": "email"
+        },
+        "picture": {
+          "description": "URL of an image that represents the group.",
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "groups": {
+      "type": "object",
+      "x-oecm-collection": "group",
+      "propertyNames": { "$ref": "../core.schema.json#/$defs/localId" },
+      "additionalProperties": { "$ref": "#/$defs/group" }
+    },
+    "person": {
+      "description": "A person of the organisation, such as an owner or a team member.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/entity",
+      "properties": {
+        "email": {
+          "description": "The person's email address.",
+          "type": "string",
+          "format": "email"
+        },
+        "picture": {
+          "description": "URL of an image of the person.",
+          "type": "string",
+          "format": "uri"
+        },
+        "memberOf": {
+          "description": "The groups the person belongs to.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": { "types": ["group"] }
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "people": {
+      "type": "object",
+      "x-oecm-collection": "person",
+      "propertyNames": { "$ref": "../core.schema.json#/$defs/localId" },
+      "additionalProperties": { "$ref": "#/$defs/person" }
+    }
+  }
+}

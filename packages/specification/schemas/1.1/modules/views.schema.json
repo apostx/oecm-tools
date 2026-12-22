@@ -1,0 +1,542 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/modules/views.schema.json",
+  "title": "OECM views module",
+  "description": "Optional presentation: views of the architecture and styles of what they show. Exporters generate their own when the model has none.",
+  "$defs": {
+    "view": {
+      "description": "A view of the architecture: what it shows, how it is laid out, and in which order it is revealed.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "description": "What kind of view it is: the architecture kinds of C4, or data, a diagram of a data store.",
+          "enum": [
+            "landscape",
+            "context",
+            "container",
+            "component",
+            "deployment",
+            "dynamic",
+            "filtered",
+            "data"
+          ]
+        },
+        "scope": {
+          "description": "What the view is about: the system of a context or container view, the component (with a system) of a component view, or the system or component a dynamic or deployment view stays in. For a data view: the data store.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["system", "component", "data-store"]
+          }
+        },
+        "environment": {
+          "description": "The environment of a deployment view.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["environment"]
+          }
+        },
+        "flow": {
+          "description": "The flow that a dynamic view tells.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["flow"]
+          }
+        },
+        "base": {
+          "description": "The view that a filtered view filters.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["view"],
+            "containment": true
+          }
+        },
+        "filter": {
+          "description": "What a filtered view keeps of its base view.",
+          "type": "object",
+          "required": ["mode", "tags"],
+          "properties": {
+            "mode": {
+              "description": "Whether the view keeps (include) or drops (exclude) what has the tags.",
+              "enum": ["include", "exclude"]
+            },
+            "tags": {
+              "description": "Tags of elements and relationships.",
+              "type": "array",
+              "minItems": 1,
+              "$ref": "../core.schema.json#/$defs/stringList"
+            }
+          },
+          "patternProperties": {
+            "^x-": true
+          },
+          "additionalProperties": false
+        },
+        "include": {
+          "description": "What the view shows. Without it, a view shows what its kind shows by default.",
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "all": {
+              "description": "Whether the view starts from the elements its kind shows by default: for a landscape, every person and system; for a context, the system and what it interacts with; for a container or component view, the inside of the scope and what it interacts with; for a deployment view, the nodes of the environment.",
+              "type": "boolean"
+            },
+            "elements": {
+              "description": "Elements, by reference.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "../core.schema.json#/$defs/reference",
+                "x-oecm-ref": {
+                  "types": ["actor", "system", "component", "environment", "resource", "deployment"]
+                }
+              }
+            },
+            "relationships": {
+              "description": "Interactions and relationships, by reference.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "../core.schema.json#/$defs/reference",
+                "x-oecm-ref": {
+                  "types": ["interaction", "relationship"]
+                }
+              }
+            },
+            "elementTags": {
+              "description": "Elements with any of these tags, or of these kinds.",
+              "$ref": "../core.schema.json#/$defs/stringList"
+            },
+            "relationshipTags": {
+              "description": "Interactions and relationships with any of these tags.",
+              "$ref": "../core.schema.json#/$defs/stringList"
+            },
+            "around": {
+              "description": "Elements, with the elements they interact with and the interactions between them.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "../core.schema.json#/$defs/reference",
+                "x-oecm-ref": {
+                  "types": ["actor", "system", "component", "environment", "resource", "deployment"]
+                }
+              }
+            },
+            "tables": {
+              "description": "Data views: true for every table of the data store, or the tables, by reference.",
+              "oneOf": [
+                {
+                  "const": true
+                },
+                {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "../core.schema.json#/$defs/reference",
+                    "x-oecm-ref": {
+                      "types": ["table"]
+                    }
+                  }
+                }
+              ]
+            },
+            "domains": {
+              "description": "Data views: true for every domain of the tables of the data store, or the domains, by reference; each groups its tables.",
+              "oneOf": [
+                {
+                  "const": true
+                },
+                {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "../core.schema.json#/$defs/reference",
+                    "x-oecm-ref": {
+                      "types": ["domain"]
+                    }
+                  }
+                }
+              ]
+            },
+            "schemas": {
+              "description": "Data views: true for every schema, or the names of schemas, whose tables the view shows.",
+              "oneOf": [
+                {
+                  "const": true
+                },
+                {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "../core.schema.json#/$defs/nonEmptyString"
+                  }
+                }
+              ]
+            },
+            "notes": {
+              "description": "Data views: true for every note of the data views of the store, or the names of notes.",
+              "oneOf": [
+                {
+                  "const": true
+                },
+                {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "$ref": "../core.schema.json#/$defs/nonEmptyString"
+                  }
+                }
+              ]
+            }
+          },
+          "patternProperties": {
+            "^x-": true
+          },
+          "additionalProperties": false
+        },
+        "exclude": {
+          "description": "What the view leaves out of what it includes.",
+          "type": "object",
+          "minProperties": 1,
+          "properties": {
+            "elements": {
+              "description": "Elements, by reference.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "../core.schema.json#/$defs/reference",
+                "x-oecm-ref": {
+                  "types": ["actor", "system", "component", "environment", "resource", "deployment"]
+                }
+              }
+            },
+            "relationships": {
+              "description": "Interactions and relationships, by reference.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "../core.schema.json#/$defs/reference",
+                "x-oecm-ref": {
+                  "types": ["interaction", "relationship"]
+                }
+              }
+            },
+            "elementTags": {
+              "description": "Elements with any of these tags, or of these kinds.",
+              "$ref": "../core.schema.json#/$defs/stringList"
+            },
+            "relationshipTags": {
+              "description": "Interactions and relationships with any of these tags.",
+              "$ref": "../core.schema.json#/$defs/stringList"
+            },
+            "around": {
+              "description": "Elements, with the elements they interact with and the interactions between them.",
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "../core.schema.json#/$defs/reference",
+                "x-oecm-ref": {
+                  "types": ["actor", "system", "component", "environment", "resource", "deployment"]
+                }
+              }
+            }
+          },
+          "patternProperties": {
+            "^x-": true
+          },
+          "additionalProperties": false
+        },
+        "layout": {
+          "$ref": "#/$defs/layout"
+        },
+        "positions": {
+          "description": "Where elements are drawn, in a manual layout.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["element", "x", "y"],
+            "properties": {
+              "element": {
+                "$ref": "../core.schema.json#/$defs/reference",
+                "x-oecm-ref": {
+                  "types": ["actor", "system", "component", "environment", "resource", "deployment"]
+                }
+              },
+              "x": {
+                "type": "integer"
+              },
+              "y": {
+                "type": "integer"
+              },
+              "width": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "height": {
+                "type": "integer",
+                "minimum": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "vertices": {
+          "description": "The points that lines bend at, in a manual layout.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["relationship", "points"],
+            "properties": {
+              "relationship": {
+                "$ref": "../core.schema.json#/$defs/reference",
+                "x-oecm-ref": {
+                  "types": ["interaction", "relationship"]
+                }
+              },
+              "points": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["x", "y"],
+                  "properties": {
+                    "x": {
+                      "type": "integer"
+                    },
+                    "y": {
+                      "type": "integer"
+                    }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "animation": {
+          "description": "The order in which a static or deployment view reveals its elements: each step adds elements, with the relationships between those shown.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "description": "The elements the step adds.",
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "../core.schema.json#/$defs/reference",
+              "x-oecm-ref": {
+                "types": ["actor", "system", "component", "environment", "resource", "deployment"]
+              }
+            },
+            "minItems": 1
+          }
+        },
+        "notes": {
+          "description": "Data views: notes on the diagram, which are not about one element, such as a reminder.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "text"],
+            "properties": {
+              "name": {
+                "description": "The name of the note, which data views name it by.",
+                "$ref": "../core.schema.json#/$defs/nonEmptyString"
+              },
+              "text": {
+                "description": "The text of the note.",
+                "$ref": "../core.schema.json#/$defs/markdown"
+              },
+              "tags": {
+                "description": "Tags of the note, which styles use.",
+                "$ref": "../core.schema.json#/$defs/stringList"
+              },
+              "properties": {
+                "$ref": "../core.schema.json#/$defs/properties"
+              }
+            },
+            "patternProperties": {
+              "^x-": true
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "views": {
+      "type": "object",
+      "x-oecm-collection": "view",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/view"
+      }
+    },
+    "layout": {
+      "description": "How the view is laid out.",
+      "type": "object",
+      "properties": {
+        "automatic": {
+          "description": "Whether a tool lays the view out (the default), rather than the positions saying where elements go.",
+          "type": "boolean"
+        },
+        "direction": {
+          "description": "Which way an automatic layout ranks elements.",
+          "enum": ["top-bottom", "bottom-top", "left-right", "right-left"]
+        },
+        "rankSeparation": {
+          "description": "The space between ranks.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "nodeSeparation": {
+          "description": "The space between elements of a rank.",
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    },
+    "style": {
+      "description": "How elements or relationships with a tag are drawn.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "required": ["target", "tag"],
+      "properties": {
+        "target": {
+          "description": "Whether the style is for elements or for relationships.",
+          "enum": ["element", "relationship"]
+        },
+        "tag": {
+          "description": "The tag, or kind, of what the style is for. Later styles of the same tag add to earlier ones, in the order of their identifiers.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "shape": {
+          "description": "The shape of elements.",
+          "enum": [
+            "box",
+            "rounded-box",
+            "circle",
+            "ellipse",
+            "hexagon",
+            "diamond",
+            "cylinder",
+            "bucket",
+            "pipe",
+            "person",
+            "robot",
+            "folder",
+            "web-browser",
+            "window",
+            "terminal",
+            "shell",
+            "mobile-device-portrait",
+            "mobile-device-landscape",
+            "component"
+          ]
+        },
+        "icon": {
+          "description": "The URL of an icon for elements.",
+          "type": "string",
+          "format": "uri"
+        },
+        "width": {
+          "description": "The width of elements.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "height": {
+          "description": "The height of elements.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "background": {
+          "description": "The background colour of elements, of groups and notes, and the header colour of tables; none for no background, such as a note that is floating text.",
+          "type": "string",
+          "pattern": "^(#[0-9a-fA-F]{6}|none)$"
+        },
+        "color": {
+          "description": "The colour of text, of icons, and of relationship lines.",
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "stroke": {
+          "description": "The colour of the border of elements.",
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}$"
+        },
+        "strokeWidth": {
+          "description": "The width of the border of elements.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "border": {
+          "description": "The border of elements.",
+          "enum": ["solid", "dashed", "dotted"]
+        },
+        "labelPosition": {
+          "description": "Where the name of a group of elements is: top (the default) or bottom.",
+          "enum": ["top", "bottom"]
+        },
+        "stacked": {
+          "description": "Whether a group is drawn as one card with two behind it, for copies of the same thing, such as servers behind a load balancer.",
+          "type": "boolean"
+        },
+        "line": {
+          "description": "The line of relationships.",
+          "enum": ["solid", "dashed", "dotted"]
+        },
+        "thickness": {
+          "description": "The thickness of relationship lines.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "routing": {
+          "description": "How relationship lines run.",
+          "enum": ["direct", "curved", "orthogonal"]
+        },
+        "position": {
+          "description": "Where along a relationship line its text is, from 0 to 100.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "fontSize": {
+          "description": "The size of text.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "opacity": {
+          "description": "The opacity, from 0 to 100.",
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "showMetadata": {
+          "description": "Whether elements show their type and technology.",
+          "type": "boolean"
+        },
+        "showDescription": {
+          "description": "Whether elements show their description.",
+          "type": "boolean"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "styles": {
+      "type": "object",
+      "x-oecm-collection": "style",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/style"
+      }
+    }
+  }
+}

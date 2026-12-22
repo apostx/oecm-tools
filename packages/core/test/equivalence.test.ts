@@ -9,7 +9,7 @@ import { bundleModel, canonicalize, loadModel, serialize, type ModelResult } fro
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
 const fixture = (name: string): string => join(root, 'packages/core/test/fixtures', name);
-const split = join(root, 'examples/platform/oecm.yaml');
+const split = join(root, 'packages/specification/examples/platform/oecm.yaml');
 
 describe('layouts of one model', () => {
   let splitResult: ModelResult;

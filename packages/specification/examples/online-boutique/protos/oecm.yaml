@@ -1,0 +1,176 @@
+# The messages of protos/demo.proto, which every service shares; kept next to the protos.
+oecm: '1.0'
+namespace: hipstershop
+name: Shared messages
+formats:
+  protobuf:
+    files:
+      hipstershop:
+        path: demo.proto
+        options: { go_package: github.com/GoogleCloudPlatform/microservices-demo/hipstershop }
+types:
+  cart-item:
+    fields:
+      - { name: product_id, scalar: string, required: true }
+      - { name: quantity, scalar: int32, required: true }
+  add-item-request:
+    fields:
+      - { name: user_id, scalar: string, required: true }
+      - { name: item, type: cart-item, required: true }
+  empty-cart-request:
+    fields:
+      - { name: user_id, scalar: string, required: true }
+  get-cart-request:
+    fields:
+      - { name: user_id, scalar: string, required: true }
+  cart:
+    fields:
+      - { name: user_id, scalar: string, required: true }
+      - { name: items, list: { type: cart-item }, required: true }
+  empty:
+    fields: []
+  list-recommendations-request:
+    fields:
+      - { name: user_id, scalar: string, required: true }
+      - { name: product_ids, list: { scalar: string }, required: true }
+  list-recommendations-response:
+    fields:
+      - { name: product_ids, list: { scalar: string }, required: true }
+  product:
+    fields:
+      - { name: id, scalar: string, required: true }
+      - { name: name, scalar: string, required: true }
+      - { name: description, scalar: string, required: true }
+      - { name: picture, scalar: string, required: true }
+      - { name: price_usd, type: money, required: true }
+      - name: categories
+        list: { scalar: string }
+        required: true
+        description: >-
+          Categories such as "clothing" or "kitchen" that can be used to look up other related
+          products.
+  list-products-response:
+    fields:
+      - { name: products, list: { type: product }, required: true }
+  get-product-request:
+    fields:
+      - { name: id, scalar: string, required: true }
+  search-products-request:
+    fields:
+      - { name: query, scalar: string, required: true }
+  search-products-response:
+    fields:
+      - { name: results, list: { type: product }, required: true }
+  get-quote-request:
+    fields:
+      - { name: address, type: address, required: true }
+      - { name: items, list: { type: cart-item }, required: true }
+  get-quote-response:
+    fields:
+      - { name: cost_usd, type: money, required: true }
+  ship-order-request:
+    fields:
+      - { name: address, type: address, required: true }
+      - { name: items, list: { type: cart-item }, required: true }
+  ship-order-response:
+    fields:
+      - { name: tracking_id, scalar: string, required: true }
+  address:
+    fields:
+      - { name: street_address, scalar: string, required: true }
+      - { name: city, scalar: string, required: true }
+      - { name: state, scalar: string, required: true }
+      - { name: country, scalar: string, required: true }
+      - { name: zip_code, scalar: int32, required: true }
+  money:
+    description: Represents an amount of money with its currency type.
+    fields:
+      - name: currency_code
+        scalar: string
+        required: true
+        description: The 3-letter currency code defined in ISO 4217.
+      - name: units
+        scalar: int64
+        required: true
+        description: >-
+          The whole units of the amount. For example if `currencyCode` is `"USD"`, then 1 unit is one
+          US dollar.
+      - name: nanos
+        scalar: int32
+        required: true
+        description: >-
+          Number of nano (10^-9) units of the amount. The value must be between -999,999,999 and
+          +999,999,999 inclusive. If `units` is positive, `nanos` must be positive or zero. If `units`
+          is zero, `nanos` can be positive, zero, or negative. If `units` is negative, `nanos` must be
+          negative or zero. For example $-1.75 is represented as `units`=-1 and
+          `nanos`=-750,000,000.
+  get-supported-currencies-response:
+    fields:
+      - name: currency_codes
+        list: { scalar: string }
+        required: true
+        description: The 3-letter currency code defined in ISO 4217.
+  currency-conversion-request:
+    fields:
+      - { name: from, type: money, required: true }
+      - name: to_code
+        scalar: string
+        required: true
+        description: The 3-letter currency code defined in ISO 4217.
+  credit-card-info:
+    fields:
+      - { name: credit_card_number, scalar: string, required: true }
+      - { name: credit_card_cvv, scalar: int32, required: true }
+      - { name: credit_card_expiration_year, scalar: int32, required: true }
+      - { name: credit_card_expiration_month, scalar: int32, required: true }
+  charge-request:
+    fields:
+      - { name: amount, type: money, required: true }
+      - { name: credit_card, type: credit-card-info, required: true }
+  charge-response:
+    fields:
+      - { name: transaction_id, scalar: string, required: true }
+  order-item:
+    fields:
+      - { name: item, type: cart-item, required: true }
+      - { name: cost, type: money, required: true }
+  order-result:
+    fields:
+      - { name: order_id, scalar: string, required: true }
+      - { name: shipping_tracking_id, scalar: string, required: true }
+      - { name: shipping_cost, type: money, required: true }
+      - { name: shipping_address, type: address, required: true }
+      - { name: items, list: { type: order-item }, required: true }
+  send-order-confirmation-request:
+    fields:
+      - { name: email, scalar: string, required: true }
+      - { name: order, type: order-result, required: true }
+  place-order-request:
+    fields:
+      - { name: user_id, scalar: string, required: true }
+      - { name: user_currency, scalar: string, required: true }
+      - { name: address, type: address, required: true }
+      - { name: email, scalar: string, required: true, formats: { protobuf: { number: 5 } } }
+      - { name: credit_card, type: credit-card-info, required: true }
+  place-order-response:
+    fields:
+      - { name: order, type: order-result, required: true }
+  ad-request:
+    fields:
+      - name: context_keys
+        list: { scalar: string }
+        required: true
+        description: List of important key words from the current page describing the context.
+  ad-response:
+    fields:
+      - { name: ads, list: { type: ad }, required: true }
+  ad:
+    fields:
+      - name: redirect_url
+        scalar: string
+        required: true
+        description: url to redirect to when an ad is clicked.
+      - name: text
+        scalar: string
+        required: true
+        description: short advertisement text to display.

@@ -1,0 +1,66 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/0.1/modules/source.schema.json",
+  "title": "OECM source module",
+  "description": "Source code repositories and where code lives in them.",
+  "$defs": {
+    "repository": {
+      "description": "A source code repository.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "url": {
+          "description": "Where the repository is browsed or cloned, such as https://git.example.com/shop/orders.",
+          "type": "string",
+          "format": "uri"
+        },
+        "kind": {
+          "description": "The version control system, such as git. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "defaultBranch": {
+          "description": "The branch that holds the current state, such as main.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        }
+      },
+      "required": ["url"],
+      "unevaluatedProperties": false
+    },
+    "repositories": {
+      "type": "object",
+      "x-oecm-collection": "repository",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/repository"
+      }
+    },
+    "codeLocation": {
+      "description": "A place in a repository.",
+      "type": "object",
+      "required": ["repository"],
+      "properties": {
+        "repository": {
+          "description": "The repository.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["repository"]
+          }
+        },
+        "path": {
+          "description": "The directory or file within the repository; the whole repository when left out.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "revision": {
+          "description": "A branch, tag or commit; the default branch when left out.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -34,7 +34,7 @@ async function forms(file: string): Promise<{ split: ModelResult; bundled: Model
 }
 
 const MODELS = [
-  'examples/platform/oecm.yaml',
+  'packages/specification/examples/platform/oecm.yaml',
   ...Object.keys(EXPORTERS)
     .map((format) => `packages/export/test/fixtures/${format}/oecm.yaml`)
     .filter((path) => existsSync(join(repository, path))),

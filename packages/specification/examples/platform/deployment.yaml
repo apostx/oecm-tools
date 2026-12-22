@@ -1,0 +1,27 @@
+environments:
+  production: { name: Production, kind: production }
+  staging: { name: Staging, kind: staging }
+resources:
+  prod-cluster:
+    name: Production cluster
+    kind: kubernetes-cluster
+    environment: production
+    technologies: [Kubernetes]
+    owner: platform
+  prod-database:
+    name: Production database server
+    kind: database-server
+    environment: production
+    technologies: [PostgreSQL 16]
+    owner: platform
+  prod-gateway:
+    name: API gateway
+    kind: load-balancer
+    environment: production
+    owner: platform
+  staging-cluster:
+    name: Staging cluster
+    kind: kubernetes-cluster
+    environment: staging
+    technologies: [Kubernetes]
+    owner: platform

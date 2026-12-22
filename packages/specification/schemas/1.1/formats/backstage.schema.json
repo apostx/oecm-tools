@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.1/formats/backstage.schema.json",
+  "title": "OECM format block: Backstage",
+  "description": "Data of the model or of an entity that only the Backstage catalog needs.",
+  "type": "object",
+  "properties": {
+    "owner": {
+      "description": "The model: the owner of the entities that have none of their own and inherit none, as a reference to a Backstage entity, such as group:default/guests.",
+      "type": "string",
+      "pattern": "^([a-zA-Z][a-zA-Z0-9-]*:)?([a-z0-9]+(-[a-z0-9]+)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?$"
+    },
+    "apiType": {
+      "description": "Interfaces: the definition the API entity holds, when the contract exporters write several for the interface.",
+      "enum": ["openapi", "asyncapi", "graphql", "grpc"]
+    },
+    "annotations": {
+      "description": "Annotations of the catalog entity, such as backstage.io/techdocs-ref. They are added to the ones the exporter writes, and win over them.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/key"
+      },
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "labels": {
+      "description": "Labels of the catalog entity.",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/key"
+      },
+      "additionalProperties": {
+        "description": "Letters and digits in groups separated by '-', '_' or '.', at most 63 characters; or empty.",
+        "type": "string",
+        "pattern": "^(([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9])?$",
+        "maxLength": 63
+      }
+    },
+    "locations": {
+      "description": "The model: Location entities, which tell a catalog where to read further catalog files, such as those of other repositories.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "name": {
+            "description": "The name of the Location entity.",
+            "type": "string",
+            "pattern": "^([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]$",
+            "maxLength": 63
+          },
+          "title": {
+            "description": "The title of the entity.",
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "description": "The description of the entity.",
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "description": "The type of the targets, such as url or file; without it, that of the location the file was read from.",
+            "type": "string",
+            "minLength": 1
+          },
+          "target": {
+            "description": "One target: an absolute URL or path, or a path relative to the file, such as ./details/catalog-info.yaml.",
+            "type": "string",
+            "minLength": 1
+          },
+          "targets": {
+            "description": "Several targets, as target.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "presence": {
+            "description": "Whether the catalog reports a target that it cannot find: required (the default) or optional.",
+            "enum": ["required", "optional"]
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "key": {
+      "description": "A label or annotation key: a name of at most 63 letters, digits, '-', '_' and '.', optionally after a DNS subdomain and '/', such as example.com/team-size.",
+      "type": "string",
+      "pattern": "^([a-z0-9]+(-+[a-z0-9]+)*(\\.[a-z0-9]+(-+[a-z0-9]+)*)*/)?([A-Za-z0-9][-A-Za-z0-9_.]*)?[A-Za-z0-9]$"
+    },
+    "link": {
+      "description": "Data of a link that only the Backstage catalog needs.",
+      "type": "object",
+      "properties": {
+        "icon": {
+          "description": "Key of the icon that Backstage shows with the link, such as dashboard.",
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

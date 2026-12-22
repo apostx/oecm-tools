@@ -1,0 +1,309 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.0/modules/architecture.schema.json",
+  "title": "OECM architecture module",
+  "description": "Systems, their components and interfaces, the actors that use them, and the interactions between them.",
+  "$defs": {
+    "system": {
+      "description": "A software system: something that delivers value to its users and is owned, built and run as a whole.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "kind": {
+          "description": "What kind of system it is, such as product, platform or saas. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "domain": {
+          "description": "The business domain the system belongs to.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["domain"]
+          }
+        },
+        "parent": {
+          "description": "The system this one is part of, for a system of systems.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["system"],
+            "containment": true
+          }
+        },
+        "repositories": {
+          "description": "The repositories that hold the code of the system as a whole.",
+          "type": "array",
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": { "types": ["repository"] }
+          },
+          "uniqueItems": true
+        },
+        "external": {
+          "description": "Whether the element lies outside the organisation or scope the model describes.",
+          "type": "boolean"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "systems": {
+      "type": "object",
+      "x-oecm-collection": "system",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/system"
+      }
+    },
+    "component": {
+      "description": "A part of a system: a deployable unit such as a service, application, data store or queue, or an inner module of one.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "kind": {
+          "description": "What kind of component it is, such as service, website, library, database, queue or module. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "system": {
+          "description": "The system the component is part of. Inner modules name their parent instead.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["system"],
+            "containment": true
+          }
+        },
+        "parent": {
+          "description": "The component this inner module is part of.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["component"],
+            "containment": true
+          }
+        },
+        "technologies": { "$ref": "../core.schema.json#/$defs/technologies" },
+        "source": {
+          "description": "Where the component's code lives.",
+          "$ref": "source.schema.json#/$defs/codeLocation"
+        },
+        "responsibilities": {
+          "description": "What the component is responsible for, one short item each.",
+          "$ref": "../core.schema.json#/$defs/stringList"
+        },
+        "infrastructureNames": {
+          "description": "Names that infrastructure uses for the component, such as workload, resource or service account names.",
+          "$ref": "../core.schema.json#/$defs/stringList"
+        },
+        "codenames": {
+          "description": "Internal code names of the component.",
+          "$ref": "../core.schema.json#/$defs/stringList"
+        },
+        "domain": {
+          "description": "The business domain the component serves, when it serves one; else the domain of its system.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["domain"] }
+        },
+        "repositories": {
+          "description": "The repositories that hold the component's code or configuration, besides the one of its source.",
+          "type": "array",
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": { "types": ["repository"] }
+          },
+          "uniqueItems": true
+        },
+        "peripheral": {
+          "description": "Whether the component supports the system without being part of its architecture, such as a web analytics tool.",
+          "type": "boolean"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "components": {
+      "type": "object",
+      "x-oecm-collection": "component",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/component"
+      }
+    },
+    "actor": {
+      "description": "A role or kind of user that interacts with systems, such as a customer or an operator.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/entity",
+      "properties": {
+        "kind": {
+          "description": "What kind of actor it is, such as person, role or organisation. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "external": {
+          "description": "Whether the element lies outside the organisation or scope the model describes.",
+          "type": "boolean"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "actors": {
+      "type": "object",
+      "x-oecm-collection": "actor",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/actor"
+      }
+    },
+    "interface": {
+      "description": "A way to use a system or component from outside: an API, an event stream, a user interface. Contracts describe its operations and messages.",
+      "type": "object",
+      "allOf": [
+        { "$ref": "../core.schema.json#/$defs/ownedEntity" },
+        { "$ref": "contracts.schema.json#/$defs/interfaceMembers" }
+      ],
+      "properties": {
+        "provider": {
+          "description": "The system or component that offers the interface.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["system", "component"],
+            "containment": true
+          }
+        },
+        "protocol": {
+          "description": "The protocol, such as https, grpc, graphql, websocket, amqp, kafka, mqtt, jdbc or ldap. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "version": {
+          "description": "The version of the interface, such as v2.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        }
+      },
+      "required": ["provider"],
+      "unevaluatedProperties": false
+    },
+    "interfaces": {
+      "type": "object",
+      "x-oecm-collection": "interface",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/interface"
+      }
+    },
+    "interaction": {
+      "description": "One element using another: an actor using a system, a component calling an interface, a service publishing events.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/entity",
+      "properties": {
+        "source": {
+          "description": "The element that initiates the interaction.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["actor", "system", "component"]
+          }
+        },
+        "target": {
+          "description": "The element it interacts with.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["actor", "system", "component", "interface"]
+          }
+        },
+        "style": {
+          "description": "Whether the source waits for the target.",
+          "enum": ["synchronous", "asynchronous"]
+        },
+        "protocol": {
+          "description": "The protocol used, such as https or amqp. Other values are allowed.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "technologies": { "$ref": "../core.schema.json#/$defs/technologies" },
+        "pattern": {
+          "description": "How the communication works: request-response, one-way (a message without a response), publish-subscribe, point-to-point (through a queue), streaming, batch, polling or callback.",
+          "enum": [
+            "request-response",
+            "one-way",
+            "publish-subscribe",
+            "point-to-point",
+            "streaming",
+            "batch",
+            "polling",
+            "callback"
+          ]
+        },
+        "dataFlow": {
+          "description": "Which way data flows: to-target, to-source, such as a read, or both; left out when it is not known.",
+          "enum": ["to-target", "to-source", "both"]
+        },
+        "uses": {
+          "description": "The operations, messages or channels of the contracts that the interaction uses.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": {
+              "types": ["operation", "message", "channel"]
+            }
+          }
+        },
+        "correlatesWith": {
+          "description": "The interaction this one answers, such as the request of a callback.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["interaction"]
+          }
+        },
+        "dataAccess": {
+          "description": "The tables that the interaction reads or writes, for an interaction with a data store.",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/dataAccess"
+          }
+        }
+      },
+      "required": ["source", "target"],
+      "unevaluatedProperties": false
+    },
+    "interactions": {
+      "type": "object",
+      "x-oecm-collection": "interaction",
+      "propertyNames": {
+        "$ref": "../core.schema.json#/$defs/localId"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/interaction"
+      }
+    },
+    "dataAccess": {
+      "description": "A table that an interaction reads or writes.",
+      "type": "object",
+      "required": ["table", "mode"],
+      "properties": {
+        "table": {
+          "description": "The table.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": {
+            "types": ["table"]
+          }
+        },
+        "mode": {
+          "description": "Whether the interaction reads, writes, or both.",
+          "enum": ["read", "write", "read-write"]
+        },
+        "columns": {
+          "description": "The columns read or written; without it, the whole table.",
+          "$ref": "data.schema.json#/$defs/columnNames"
+        },
+        "description": {
+          "description": "What is read or written, when the names do not say.",
+          "$ref": "../core.schema.json#/$defs/markdown"
+        }
+      },
+      "patternProperties": {
+        "^x-": true
+      },
+      "additionalProperties": false
+    }
+  }
+}

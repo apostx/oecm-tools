@@ -1,0 +1,1027 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.0/modules/contracts.schema.json",
+  "title": "OECM contracts module",
+  "description": "What interfaces exchange, independent of protocol: data types, operations, messages, channels and security schemes, and the bindings that say how protocols carry operations.",
+  "$defs": {
+    "type": {
+      "description": "A named data type.",
+      "type": "object",
+      "allOf": [
+        { "$ref": "../core.schema.json#/$defs/ownedEntity" },
+        { "$ref": "#/$defs/expressionMembers" }
+      ],
+      "properties": {
+        "domain": {
+          "description": "The business domain the type belongs to.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["domain"] }
+        },
+        "package": { "$ref": "#/$defs/package" }
+      },
+      "unevaluatedProperties": false
+    },
+    "types": {
+      "type": "object",
+      "x-oecm-collection": "type",
+      "propertyNames": { "$ref": "../core.schema.json#/$defs/localId" },
+      "additionalProperties": { "$ref": "#/$defs/type" }
+    },
+    "package": {
+      "description": "The dotted name that qualifies names in formats that have one, such as a protobuf package or an Avro namespace: identifiers separated by '.'.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+    },
+    "deprecated": {
+      "description": "Whether it is being phased out; a string gives the reason or what to use instead.",
+      "type": ["boolean", "string"],
+      "minLength": 1
+    },
+    "scalar": {
+      "description": "A scalar type.",
+      "enum": [
+        "boolean",
+        "string",
+        "bytes",
+        "integer",
+        "int8",
+        "int16",
+        "int32",
+        "int64",
+        "uint8",
+        "uint16",
+        "uint32",
+        "uint64",
+        "number",
+        "float32",
+        "float64",
+        "decimal",
+        "date",
+        "time",
+        "date-time",
+        "duration",
+        "uuid",
+        "null"
+      ]
+    },
+    "expressionMembers": {
+      "description": "Members of every type expression. Expressions reference this schema and close it with unevaluatedProperties. At most one kind member: type, scalar, list, map, fields, union, enum, const or tuple.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "Kind: a value of the named type.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["type"] }
+        },
+        "scalar": { "$ref": "#/$defs/scalar" },
+        "list": {
+          "description": "Kind: a list whose items the expression describes.",
+          "$ref": "#/$defs/expression"
+        },
+        "map": {
+          "description": "Kind: a map whose values the expression describes.",
+          "$ref": "#/$defs/expression"
+        },
+        "fields": {
+          "description": "Kind: an object with these fields, in this order.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/field" }
+        },
+        "union": {
+          "description": "Kind: a value of exactly one of the variants.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/variant" }
+        },
+        "enum": {
+          "description": "Kind: one of the listed values.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/enumValue" }
+        },
+        "const": {
+          "description": "Kind: exactly this JSON value."
+        },
+        "tuple": {
+          "description": "Kind: a list whose first items the expressions describe, in order.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/expression" }
+        },
+        "environments": { "$ref": "../core.schema.json#/$defs/environmentList" },
+        "exceptEnvironments": { "$ref": "../core.schema.json#/$defs/environmentList" },
+        "title": { "$ref": "../core.schema.json#/$defs/title" },
+        "language": { "$ref": "../core.schema.json#/$defs/language" },
+        "description": { "$ref": "../core.schema.json#/$defs/markdown" },
+        "nullable": {
+          "description": "Whether the value may also be null.",
+          "type": "boolean"
+        },
+        "default": {
+          "description": "The value assumed when the value is absent."
+        },
+        "examples": {
+          "description": "Example values.",
+          "type": "array"
+        },
+        "deprecated": { "$ref": "#/$defs/deprecated" },
+        "links": {
+          "type": "array",
+          "items": { "$ref": "../core.schema.json#/$defs/link" },
+          "uniqueItems": true
+        },
+        "minLength": { "$ref": "#/$defs/count" },
+        "maxLength": { "$ref": "#/$defs/count" },
+        "pattern": {
+          "description": "A regular expression (ECMA-262) that the string matches.",
+          "type": "string",
+          "format": "regex"
+        },
+        "format": {
+          "description": "What the string holds, as a JSON Schema format name, such as email.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "minimum": { "type": "number" },
+        "maximum": { "type": "number" },
+        "exclusiveMinimum": { "type": "number" },
+        "exclusiveMaximum": { "type": "number" },
+        "multipleOf": { "type": "number", "exclusiveMinimum": 0 },
+        "precision": {
+          "description": "The number of significant digits.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "scale": {
+          "description": "The number of digits after the decimal point.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "minItems": { "$ref": "#/$defs/count" },
+        "maxItems": { "$ref": "#/$defs/count" },
+        "uniqueItems": { "type": "boolean" },
+        "rest": {
+          "description": "The items after the tuple's: true allows any, an expression describes them.",
+          "type": ["boolean", "object"],
+          "if": { "type": "object" },
+          "then": { "$ref": "#/$defs/expression" }
+        },
+        "keys": {
+          "description": "The keys of a map. Without it, keys are strings.",
+          "$ref": "#/$defs/expression"
+        },
+        "extends": {
+          "description": "Object types whose fields this object has too, before its own.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": { "types": ["type"] }
+          }
+        },
+        "additionalFields": {
+          "description": "Whether the object may have fields it does not list: false forbids them, an expression describes their values.",
+          "type": ["boolean", "object"],
+          "if": { "type": "object" },
+          "then": { "$ref": "#/$defs/expression" }
+        },
+        "discriminator": {
+          "description": "The field whose value tells the variants apart.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        }
+      },
+      "patternProperties": { "^x-": true },
+      "allOf": [
+        { "not": { "required": ["type", "scalar"] } },
+        { "not": { "required": ["type", "list"] } },
+        { "not": { "required": ["type", "map"] } },
+        { "not": { "required": ["type", "fields"] } },
+        { "not": { "required": ["type", "union"] } },
+        { "not": { "required": ["type", "enum"] } },
+        { "not": { "required": ["type", "const"] } },
+        { "not": { "required": ["type", "tuple"] } },
+        { "not": { "required": ["scalar", "list"] } },
+        { "not": { "required": ["scalar", "map"] } },
+        { "not": { "required": ["scalar", "fields"] } },
+        { "not": { "required": ["scalar", "union"] } },
+        { "not": { "required": ["scalar", "enum"] } },
+        { "not": { "required": ["scalar", "const"] } },
+        { "not": { "required": ["scalar", "tuple"] } },
+        { "not": { "required": ["list", "map"] } },
+        { "not": { "required": ["list", "fields"] } },
+        { "not": { "required": ["list", "union"] } },
+        { "not": { "required": ["list", "enum"] } },
+        { "not": { "required": ["list", "const"] } },
+        { "not": { "required": ["list", "tuple"] } },
+        { "not": { "required": ["map", "fields"] } },
+        { "not": { "required": ["map", "union"] } },
+        { "not": { "required": ["map", "enum"] } },
+        { "not": { "required": ["map", "const"] } },
+        { "not": { "required": ["map", "tuple"] } },
+        { "not": { "required": ["fields", "union"] } },
+        { "not": { "required": ["fields", "enum"] } },
+        { "not": { "required": ["fields", "const"] } },
+        { "not": { "required": ["fields", "tuple"] } },
+        { "not": { "required": ["union", "enum"] } },
+        { "not": { "required": ["union", "const"] } },
+        { "not": { "required": ["union", "tuple"] } },
+        { "not": { "required": ["enum", "const"] } },
+        { "not": { "required": ["enum", "tuple"] } },
+        { "not": { "required": ["const", "tuple"] } }
+      ]
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "expression": {
+      "description": "A type expression: describes a value.",
+      "type": "object",
+      "$ref": "#/$defs/expressionMembers",
+      "properties": {
+        "formats": { "$ref": "#/$defs/expressionFormats" }
+      },
+      "unevaluatedProperties": false
+    },
+    "field": {
+      "description": "A field of an object: a type expression with a name.",
+      "type": "object",
+      "$ref": "#/$defs/expressionMembers",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "description": "The field's name.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "required": {
+          "description": "Whether the field is always present.",
+          "type": "boolean"
+        },
+        "readOnly": {
+          "description": "Whether the field is only sent by the provider, never to it.",
+          "type": "boolean"
+        },
+        "writeOnly": {
+          "description": "Whether the field is only sent to the provider, never back.",
+          "type": "boolean"
+        },
+        "formats": { "$ref": "#/$defs/fieldFormats" }
+      },
+      "unevaluatedProperties": false
+    },
+    "variant": {
+      "description": "A variant of a union: a type expression with the name of the alternative.",
+      "type": "object",
+      "$ref": "#/$defs/expressionMembers",
+      "properties": {
+        "name": {
+          "description": "The name of the alternative; with a discriminator, the value that selects it.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "formats": { "$ref": "#/$defs/variantFormats" }
+      },
+      "unevaluatedProperties": false
+    },
+    "enumValue": {
+      "description": "A value of an enum.",
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "environments": { "$ref": "../core.schema.json#/$defs/environmentList" },
+        "exceptEnvironments": { "$ref": "../core.schema.json#/$defs/environmentList" },
+        "title": { "$ref": "../core.schema.json#/$defs/title" },
+        "language": { "$ref": "../core.schema.json#/$defs/language" },
+        "name": {
+          "description": "The symbol, as protobuf, GraphQL and Avro write it.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "value": {
+          "description": "The value in JSON-based formats. Without it, the value is the name."
+        },
+        "description": { "$ref": "../core.schema.json#/$defs/markdown" },
+        "deprecated": { "$ref": "#/$defs/deprecated" },
+        "formats": { "$ref": "#/$defs/enumValueFormats" }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "expressionFormats": {
+      "description": "Format blocks of a type expression, keyed by format identifier.",
+      "type": "object",
+      "properties": {
+        "avro": { "$ref": "../formats/avro.schema.json#/$defs/expression" },
+        "graphql": { "$ref": "../formats/graphql.schema.json#/$defs/expression" },
+        "json-schema": { "$ref": "../formats/json-schema.schema.json#/$defs/expression" },
+        "openapi": { "$ref": "../formats/openapi.schema.json#/$defs/expression" },
+        "protobuf": { "$ref": "../formats/protobuf.schema.json#/$defs/expression" }
+      },
+      "additionalProperties": false
+    },
+    "fieldFormats": {
+      "description": "Format blocks of a field, keyed by format identifier.",
+      "type": "object",
+      "properties": {
+        "avro": { "$ref": "../formats/avro.schema.json#/$defs/field" },
+        "graphql": { "$ref": "../formats/graphql.schema.json#/$defs/field" },
+        "json-schema": { "$ref": "../formats/json-schema.schema.json#/$defs/expression" },
+        "openapi": { "$ref": "../formats/openapi.schema.json#/$defs/expression" },
+        "protobuf": { "$ref": "../formats/protobuf.schema.json#/$defs/field" }
+      },
+      "additionalProperties": false
+    },
+    "variantFormats": {
+      "description": "Format blocks of a variant, keyed by format identifier.",
+      "type": "object",
+      "properties": {
+        "avro": { "$ref": "../formats/avro.schema.json#/$defs/expression" },
+        "graphql": { "$ref": "../formats/graphql.schema.json#/$defs/field" },
+        "json-schema": { "$ref": "../formats/json-schema.schema.json#/$defs/expression" },
+        "openapi": { "$ref": "../formats/openapi.schema.json#/$defs/expression" },
+        "protobuf": { "$ref": "../formats/protobuf.schema.json#/$defs/field" }
+      },
+      "additionalProperties": false
+    },
+    "enumValueFormats": {
+      "description": "Format blocks of an enum value, keyed by format identifier.",
+      "type": "object",
+      "properties": {
+        "graphql": { "$ref": "../formats/graphql.schema.json#/$defs/enumValue" },
+        "protobuf": { "$ref": "../formats/protobuf.schema.json#/$defs/enumValue" }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "description": "A way an operation fails: a type expression of the error's content, with a name.",
+      "type": "object",
+      "$ref": "#/$defs/expressionMembers",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "description": "The name of the error.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "formats": { "$ref": "#/$defs/expressionFormats" }
+      },
+      "unevaluatedProperties": false
+    },
+    "operation": {
+      "description": "Something an interface does: a request it serves, a stream it opens, a callback it makes, a message it sends or receives.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "required": ["interface"],
+      "properties": {
+        "interface": {
+          "description": "The interface the operation belongs to.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["interface"], "containment": true }
+        },
+        "title": {
+          "description": "A short title.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "deprecated": { "$ref": "#/$defs/deprecated" },
+        "action": {
+          "description": "receive (assumed when left out): the interface's provider handles it. send: the provider does it.",
+          "enum": ["receive", "send"]
+        },
+        "input": {
+          "description": "What the operation takes: an object whose fields are its parameters.",
+          "$ref": "#/$defs/expression"
+        },
+        "output": {
+          "description": "What the operation gives back when it succeeds.",
+          "$ref": "#/$defs/expression"
+        },
+        "errors": {
+          "description": "How the operation fails.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/error" }
+        },
+        "streaming": {
+          "description": "Which side is a stream of values rather than one.",
+          "enum": ["input", "output", "both"]
+        },
+        "channel": {
+          "description": "The channel the messages travel on.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["channel"] }
+        },
+        "messages": {
+          "description": "The messages of the channel that the operation sends or receives; without it, all of them.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": { "types": ["message"] }
+          }
+        },
+        "reply": { "$ref": "#/$defs/reply" },
+        "security": { "$ref": "#/$defs/securityRequirements" },
+        "examples": {
+          "description": "Example calls.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/operationExample" }
+        },
+        "bindings": { "$ref": "#/$defs/bindings" }
+      },
+      "dependentRequired": {
+        "messages": ["channel"],
+        "reply": ["channel"]
+      },
+      "allOf": [
+        { "not": { "required": ["input", "channel"] } },
+        { "not": { "required": ["output", "channel"] } },
+        { "not": { "required": ["errors", "channel"] } },
+        { "not": { "required": ["streaming", "channel"] } },
+        { "not": { "required": ["bindings", "channel"] } },
+        {
+          "if": {
+            "required": ["action"],
+            "properties": { "action": { "const": "send" } }
+          },
+          "else": {
+            "properties": {
+              "bindings": {
+                "type": "object",
+                "properties": {
+                  "http": { "type": "object", "required": ["path"] }
+                }
+              }
+            }
+          }
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "operations": {
+      "type": "object",
+      "x-oecm-collection": "operation",
+      "propertyNames": { "$ref": "../core.schema.json#/$defs/localId" },
+      "additionalProperties": { "$ref": "#/$defs/operation" }
+    },
+    "runtimeExpression": {
+      "description": "Where a value is, as a runtime expression such as $message.header#/correlationId.",
+      "type": "object",
+      "required": ["location"],
+      "properties": {
+        "location": { "$ref": "../core.schema.json#/$defs/nonEmptyString" },
+        "description": { "$ref": "../core.schema.json#/$defs/markdown" }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "reply": {
+      "description": "The reply to a message.",
+      "type": "object",
+      "properties": {
+        "channel": {
+          "description": "The channel the reply travels on.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["channel"] }
+        },
+        "address": {
+          "description": "Where the reply goes when the request says so.",
+          "$ref": "#/$defs/runtimeExpression"
+        },
+        "messages": {
+          "description": "The messages of the reply.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": { "types": ["message"] }
+          }
+        }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "operationExample": {
+      "description": "An example call of an operation.",
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "description": "A key for the example.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "summary": { "$ref": "../core.schema.json#/$defs/nonEmptyString" },
+        "description": { "$ref": "../core.schema.json#/$defs/markdown" },
+        "input": { "description": "The input." },
+        "output": { "description": "The output; with error, the content of the error." },
+        "error": {
+          "description": "The name of the error the example fails with.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "bindings": {
+      "description": "How protocols carry a request, by protocol.",
+      "type": "object",
+      "properties": {
+        "http": { "$ref": "#/$defs/httpBinding" },
+        "grpc": { "$ref": "#/$defs/emptyBinding" },
+        "graphql": { "$ref": "#/$defs/graphqlBinding" },
+        "avro": { "$ref": "#/$defs/emptyBinding" }
+      },
+      "additionalProperties": false
+    },
+    "emptyBinding": {
+      "description": "A binding that needs no members: its presence says that the protocol carries the operation.",
+      "type": "object",
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "mediaType": {
+      "description": "A media type or range, such as application/json or image/*, optionally with parameters.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9!#$&^_.+*-]+/[A-Za-z0-9!#$&^_.+*-]+(\\s*;.*)?$"
+    },
+    "mediaTypes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/mediaType" }
+    },
+    "httpBinding": {
+      "description": "How HTTP carries a request.",
+      "type": "object",
+      "required": ["method"],
+      "properties": {
+        "method": {
+          "enum": ["get", "put", "post", "delete", "options", "head", "patch", "trace"]
+        },
+        "path": {
+          "description": "Of a received request: the path template relative to the server, such as /orders/{id}. Of a callback: its URL as a runtime expression.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "callback": {
+          "description": "The request whose callback this sent request is; a sent request without it is a webhook.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["operation"] }
+        },
+        "parameters": {
+          "description": "Input fields carried outside the body, by field name.",
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/httpParameter" }
+        },
+        "body": {
+          "description": "The input field that is the whole body.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "mediaTypes": { "$ref": "#/$defs/mediaTypes" },
+        "encoding": {
+          "description": "How fields of a multipart or form body are encoded, by field name.",
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "#/$defs/httpEncoding" }
+        },
+        "responses": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/httpResponse" }
+        }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "parameterStyle": {
+      "description": "How a value is serialized.",
+      "enum": ["matrix", "label", "simple", "form", "spaceDelimited", "pipeDelimited", "deepObject"]
+    },
+    "httpParameter": {
+      "description": "An input field carried outside the body.",
+      "type": "object",
+      "required": ["in"],
+      "properties": {
+        "in": { "enum": ["path", "query", "header", "cookie"] },
+        "name": {
+          "description": "The name on the wire, when it differs from the field's.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "style": { "$ref": "#/$defs/parameterStyle" },
+        "explode": { "type": "boolean" },
+        "allowReserved": { "type": "boolean" },
+        "allowEmptyValue": { "type": "boolean" },
+        "mediaType": { "$ref": "#/$defs/mediaType" }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "httpEncoding": {
+      "description": "How a field of a multipart or form body is encoded.",
+      "type": "object",
+      "properties": {
+        "contentType": {
+          "description": "The media types of the part, such as image/png, separated by commas.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "style": { "$ref": "#/$defs/parameterStyle" },
+        "explode": { "type": "boolean" },
+        "allowReserved": { "type": "boolean" }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "httpStatus": {
+      "description": "A status code (100 to 599), a range such as 4XX, or default.",
+      "type": ["integer", "string"],
+      "if": { "type": "integer" },
+      "then": { "type": "integer", "minimum": 100, "maximum": 599 },
+      "else": {
+        "description": "A range is written as 1XX to 5XX.",
+        "type": "string",
+        "pattern": "^([1-5]XX|default)$"
+      }
+    },
+    "httpResponse": {
+      "description": "An HTTP response of a request.",
+      "type": "object",
+      "required": ["status"],
+      "properties": {
+        "status": { "$ref": "#/$defs/httpStatus" },
+        "outcomes": {
+          "description": "The errors, and the variants of a union output, that the response carries. Without it, it carries the output.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "../core.schema.json#/$defs/nonEmptyString" }
+        },
+        "description": { "$ref": "../core.schema.json#/$defs/markdown" },
+        "headers": {
+          "description": "Fields of the outcome carried as headers: field name to header name.",
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "$ref": "../core.schema.json#/$defs/nonEmptyString" }
+        },
+        "body": {
+          "description": "The field of the outcome that is the whole body.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "mediaTypes": { "$ref": "#/$defs/mediaTypes" },
+        "links": {
+          "description": "Requests that can follow this response, by name.",
+          "type": "object",
+          "propertyNames": { "pattern": "^[A-Za-z0-9._-]+$" },
+          "additionalProperties": { "$ref": "#/$defs/httpLink" }
+        }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "httpLink": {
+      "description": "A request that can follow a response.",
+      "type": "object",
+      "required": ["operation"],
+      "properties": {
+        "operation": {
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["operation"] }
+        },
+        "parameters": {
+          "description": "Values of its parameters, by name: constants or runtime expressions such as $response.body#/id.",
+          "type": "object",
+          "propertyNames": { "minLength": 1 }
+        },
+        "requestBody": {
+          "description": "Its request body: a constant or a runtime expression."
+        },
+        "description": { "$ref": "../core.schema.json#/$defs/markdown" }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "graphqlBinding": {
+      "description": "How GraphQL carries a request: as a field of a root type or of an object type.",
+      "type": "object",
+      "properties": {
+        "root": {
+          "description": "The root type the field is on; query when neither root nor parent is given.",
+          "enum": ["query", "mutation", "subscription"]
+        },
+        "parent": {
+          "description": "The object type the operation is a field of, instead of a root type.",
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["type"] }
+        }
+      },
+      "not": { "required": ["root", "parent"] },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "message": {
+      "description": "A message that travels on channels, such as an event or a command.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "title": {
+          "description": "A short title.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "deprecated": { "$ref": "#/$defs/deprecated" },
+        "payload": {
+          "description": "The content of the message.",
+          "$ref": "#/$defs/expression"
+        },
+        "headers": {
+          "description": "The headers: an object.",
+          "$ref": "#/$defs/expression"
+        },
+        "key": {
+          "description": "The key of the message, for protocols that key messages, such as Kafka.",
+          "$ref": "#/$defs/expression"
+        },
+        "contentType": { "$ref": "#/$defs/mediaType" },
+        "correlationId": {
+          "description": "Where the identifier that correlates messages is.",
+          "$ref": "#/$defs/runtimeExpression"
+        },
+        "examples": {
+          "description": "Example messages.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/messageExample" }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "messages": {
+      "type": "object",
+      "x-oecm-collection": "message",
+      "propertyNames": { "$ref": "../core.schema.json#/$defs/localId" },
+      "additionalProperties": { "$ref": "#/$defs/message" }
+    },
+    "messageExample": {
+      "description": "An example message.",
+      "type": "object",
+      "properties": {
+        "name": { "$ref": "../core.schema.json#/$defs/nonEmptyString" },
+        "summary": { "$ref": "../core.schema.json#/$defs/nonEmptyString" },
+        "headers": { "type": "object" },
+        "key": {},
+        "payload": {}
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "channel": {
+      "description": "Where messages travel, such as a topic, a queue or a WebSocket path.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/ownedEntity",
+      "properties": {
+        "title": {
+          "description": "A short title.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "address": {
+          "description": "The address, such as a topic name; names in braces are parameters.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "parameters": {
+          "description": "The parameters of the address.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/channelParameter" }
+        },
+        "messages": {
+          "description": "The messages that travel on the channel.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "../core.schema.json#/$defs/reference",
+            "x-oecm-ref": { "types": ["message"] }
+          }
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "channels": {
+      "type": "object",
+      "x-oecm-collection": "channel",
+      "propertyNames": { "$ref": "../core.schema.json#/$defs/localId" },
+      "additionalProperties": { "$ref": "#/$defs/channel" }
+    },
+    "channelParameter": {
+      "description": "A parameter of a channel address.",
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "environments": { "$ref": "../core.schema.json#/$defs/environmentList" },
+        "exceptEnvironments": { "$ref": "../core.schema.json#/$defs/environmentList" },
+        "title": { "$ref": "../core.schema.json#/$defs/title" },
+        "language": { "$ref": "../core.schema.json#/$defs/language" },
+        "name": { "$ref": "../core.schema.json#/$defs/nonEmptyString" },
+        "description": { "$ref": "../core.schema.json#/$defs/markdown" },
+        "enum": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string" }
+        },
+        "default": { "type": "string" },
+        "examples": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "location": {
+          "description": "A runtime expression saying where in a message the value is.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "securityScheme": {
+      "description": "A way for clients to authenticate.",
+      "type": "object",
+      "$ref": "../core.schema.json#/$defs/entity",
+      "required": ["kind"],
+      "properties": {
+        "kind": {
+          "enum": [
+            "api-key",
+            "http",
+            "mutual-tls",
+            "oauth2",
+            "openid-connect",
+            "user-password",
+            "symmetric-encryption",
+            "asymmetric-encryption",
+            "plain",
+            "scram-sha256",
+            "scram-sha512",
+            "gssapi"
+          ]
+        },
+        "in": {
+          "description": "Of an API key: where it is sent.",
+          "enum": ["query", "header", "cookie", "user", "password"]
+        },
+        "parameter": {
+          "description": "Of an API key sent in a query, header or cookie: the name of that parameter.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "scheme": {
+          "description": "Of http: the authentication scheme, such as basic or bearer.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "bearerFormat": {
+          "description": "Of http with bearer: the format of the token, such as JWT.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "flows": { "$ref": "#/$defs/oauthFlows" },
+        "openIdConnectUrl": {
+          "description": "Of openid-connect: the discovery URL.",
+          "type": "string",
+          "format": "uri"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "securitySchemes": {
+      "type": "object",
+      "x-oecm-collection": "security-scheme",
+      "propertyNames": { "$ref": "../core.schema.json#/$defs/localId" },
+      "additionalProperties": { "$ref": "#/$defs/securityScheme" }
+    },
+    "oauthFlows": {
+      "description": "The OAuth 2.0 flows, by name. Each flow has the URLs that it uses.",
+      "type": "object",
+      "properties": {
+        "implicit": {
+          "type": "object",
+          "$ref": "#/$defs/oauthFlow",
+          "required": ["authorizationUrl"],
+          "properties": { "authorizationUrl": { "$ref": "#/$defs/oauthUrl" } },
+          "unevaluatedProperties": false
+        },
+        "password": {
+          "type": "object",
+          "$ref": "#/$defs/oauthFlow",
+          "required": ["tokenUrl"],
+          "properties": { "tokenUrl": { "$ref": "#/$defs/oauthUrl" } },
+          "unevaluatedProperties": false
+        },
+        "clientCredentials": {
+          "type": "object",
+          "$ref": "#/$defs/oauthFlow",
+          "required": ["tokenUrl"],
+          "properties": { "tokenUrl": { "$ref": "#/$defs/oauthUrl" } },
+          "unevaluatedProperties": false
+        },
+        "authorizationCode": {
+          "type": "object",
+          "$ref": "#/$defs/oauthFlow",
+          "required": ["authorizationUrl", "tokenUrl"],
+          "properties": {
+            "authorizationUrl": { "$ref": "#/$defs/oauthUrl" },
+            "tokenUrl": { "$ref": "#/$defs/oauthUrl" }
+          },
+          "unevaluatedProperties": false
+        }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "oauthFlow": {
+      "description": "Members of every OAuth 2.0 flow; each flow adds the URLs it uses and closes the object.",
+      "type": "object",
+      "required": ["scopes"],
+      "properties": {
+        "refreshUrl": { "$ref": "#/$defs/oauthUrl" },
+        "scopes": {
+          "description": "The scopes, by name, with their descriptions.",
+          "type": "object",
+          "propertyNames": { "minLength": 1 },
+          "additionalProperties": { "type": "string" }
+        }
+      },
+      "patternProperties": { "^x-": true }
+    },
+    "oauthUrl": { "type": "string", "format": "uri" },
+    "securityRequirements": {
+      "description": "Alternatives, any of which is enough; each lists the schemes that are all needed. An empty alternative means no authentication.",
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": { "$ref": "#/$defs/securityRequirement" }
+      }
+    },
+    "securityRequirement": {
+      "type": "object",
+      "required": ["scheme"],
+      "properties": {
+        "scheme": {
+          "$ref": "../core.schema.json#/$defs/reference",
+          "x-oecm-ref": { "types": ["security-scheme"] }
+        },
+        "scopes": {
+          "description": "The scopes needed.",
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "../core.schema.json#/$defs/nonEmptyString" }
+        }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    },
+    "interfaceMembers": {
+      "description": "Members that the contracts module adds to interfaces.",
+      "type": "object",
+      "properties": {
+        "package": { "$ref": "#/$defs/package" },
+        "contact": {
+          "description": "Who to contact about the interface.",
+          "type": "object",
+          "properties": {
+            "name": { "$ref": "../core.schema.json#/$defs/nonEmptyString" },
+            "url": { "type": "string", "format": "uri" },
+            "email": { "type": "string", "format": "email" }
+          },
+          "patternProperties": { "^x-": true },
+          "additionalProperties": false
+        },
+        "license": {
+          "description": "The license of the interface.",
+          "type": "object",
+          "required": ["name"],
+          "properties": {
+            "name": { "$ref": "../core.schema.json#/$defs/nonEmptyString" },
+            "identifier": {
+              "description": "An SPDX license expression, such as Apache-2.0.",
+              "$ref": "../core.schema.json#/$defs/nonEmptyString"
+            },
+            "url": { "type": "string", "format": "uri" }
+          },
+          "not": { "required": ["identifier", "url"] },
+          "patternProperties": { "^x-": true },
+          "additionalProperties": false
+        },
+        "termsOfService": {
+          "description": "The terms of using the interface.",
+          "type": "string",
+          "format": "uri"
+        },
+        "security": { "$ref": "#/$defs/securityRequirements" },
+        "tagDefinitions": {
+          "description": "What the tags of the interface and its operations mean.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "properties": {
+              "name": { "$ref": "../core.schema.json#/$defs/nonEmptyString" },
+              "description": { "$ref": "../core.schema.json#/$defs/markdown" },
+              "links": {
+                "type": "array",
+                "items": { "$ref": "../core.schema.json#/$defs/link" },
+                "uniqueItems": true
+              }
+            },
+            "patternProperties": { "^x-": true },
+            "additionalProperties": false
+          }
+        }
+      }
+    }
+  }
+}

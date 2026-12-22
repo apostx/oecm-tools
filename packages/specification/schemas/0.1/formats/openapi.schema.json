@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/0.1/formats/openapi.schema.json",
+  "title": "OECM format block: OpenAPI",
+  "description": "Data that only OpenAPI needs. Interfaces: jsonSchemaDialect and add. Types: xml. The block of an inner type expression is #/$defs/expression.",
+  "type": "object",
+  "properties": {
+    "jsonSchemaDialect": {
+      "description": "Interfaces: the jsonSchemaDialect of the document.",
+      "type": "string",
+      "format": "uri"
+    },
+    "add": {
+      "description": "Interfaces: members to add to objects of the document, by the JSON Pointer of the object in the document, such as /paths/~1orders~1{id} for a path item. A member that the object has already is left out.",
+      "type": "object",
+      "propertyNames": { "format": "json-pointer" },
+      "additionalProperties": { "type": "object" }
+    },
+    "xml": { "$ref": "#/$defs/xml" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "expression": {
+      "description": "The OpenAPI block of a type expression.",
+      "type": "object",
+      "properties": {
+        "xml": { "$ref": "#/$defs/xml" }
+      },
+      "additionalProperties": false
+    },
+    "xml": {
+      "description": "How the value is written in XML: the XML Object of its schema.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1 },
+        "namespace": { "type": "string", "format": "uri" },
+        "prefix": { "type": "string", "minLength": 1 },
+        "attribute": { "type": "boolean" },
+        "wrapped": { "type": "boolean" }
+      },
+      "patternProperties": { "^x-": true },
+      "additionalProperties": false
+    }
+  }
+}

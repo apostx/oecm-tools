@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/1.0/formats/avro.schema.json",
+  "title": "OECM format block: Apache Avro",
+  "description": "Data that only Apache Avro needs. Types: type, logicalType, size, aliases, default and properties. Interfaces: protocol and properties. Operations: oneWay and properties. The block of a field is #/$defs/field; of a variant or an inner type expression, #/$defs/expression.",
+  "type": "object",
+  "$ref": "#/$defs/value",
+  "properties": {
+    "aliases": {
+      "description": "Types written as a record, an enum or a fixed: other names of it, such as names it had before, which readers take for it. A name without a namespace is in the type's.",
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/fullName" }
+    },
+    "default": {
+      "description": "Types written as an enum: the name of the value that readers take for symbols that they do not know.",
+      "$ref": "../core.schema.json#/$defs/nonEmptyString"
+    },
+    "properties": {
+      "description": "Types: the attributes of their record, enum or fixed, or of the primitive type that references to them are written as. Interfaces: of their protocol. Operations: of their message.",
+      "$ref": "#/$defs/properties"
+    },
+    "protocol": {
+      "description": "Interfaces: the name of their protocol, instead of their identifier in PascalCase.",
+      "$ref": "#/$defs/name"
+    },
+    "oneWay": {
+      "description": "Operations without an output and errors: whether their message is one-way, so that the client gets no response.",
+      "type": "boolean"
+    }
+  },
+  "unevaluatedProperties": false,
+  "$defs": {
+    "name": {
+      "description": "An Avro name: letters, digits and _, not starting with a digit.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+    },
+    "fullName": {
+      "description": "A name, optionally qualified by a namespace, such as com.example.Order.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)*$"
+    },
+    "value": {
+      "description": "How a value is written: the members of the blocks of types, fields, variants and inner type expressions.",
+      "type": "object",
+      "properties": {
+        "type": {
+          "description": "The Avro type that the value is written as, instead of the one the exporter gives it: a primitive type, or fixed with size. Of a type: what references to it are written as.",
+          "enum": ["null", "boolean", "int", "long", "float", "double", "bytes", "string", "fixed"]
+        },
+        "logicalType": {
+          "description": "The logical type that annotates the primitive type or the fixed, instead of the one the scalar gives, such as timestamp-millis. decimal takes the precision and the scale of the decimal.",
+          "$ref": "../core.schema.json#/$defs/nonEmptyString"
+        },
+        "size": {
+          "description": "With type fixed: the number of bytes.",
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "if": {
+        "required": ["type"],
+        "properties": { "type": { "const": "fixed" } }
+      },
+      "then": { "required": ["size"] },
+      "else": { "not": { "required": ["size"] } }
+    },
+    "properties": {
+      "description": "Attributes that Avro does not define, by name: their JSON values, written as they are.",
+      "type": "object",
+      "propertyNames": {
+        "minLength": 1,
+        "not": {
+          "enum": [
+            "type",
+            "name",
+            "namespace",
+            "doc",
+            "aliases",
+            "fields",
+            "symbols",
+            "items",
+            "values",
+            "size",
+            "default",
+            "order",
+            "logicalType",
+            "precision",
+            "scale",
+            "protocol",
+            "types",
+            "messages",
+            "request",
+            "response",
+            "errors",
+            "one-way"
+          ]
+        }
+      }
+    },
+    "field": {
+      "description": "The Avro block of a field.",
+      "type": "object",
+      "$ref": "#/$defs/value",
+      "properties": {
+        "aliases": {
+          "description": "Other names of the field, such as names it had before, which readers take for it.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/name" }
+        },
+        "order": {
+          "description": "How the field orders records: ascending (assumed when left out), descending, or ignore.",
+          "enum": ["ascending", "descending", "ignore"]
+        },
+        "properties": {
+          "description": "The attributes of the field.",
+          "$ref": "#/$defs/properties"
+        },
+        "typeProperties": {
+          "description": "The attributes of the schema of the field's value, as properties of an inner type expression.",
+          "$ref": "#/$defs/properties"
+        }
+      },
+      "unevaluatedProperties": false
+    },
+    "expression": {
+      "description": "The Avro block of a variant or an inner type expression, such as the items of a list.",
+      "type": "object",
+      "$ref": "#/$defs/value",
+      "properties": {
+        "properties": {
+          "description": "The attributes of the schema of the value: of its record, enum or fixed when one is defined for it, else of its primitive type, array or map.",
+          "$ref": "#/$defs/properties"
+        }
+      },
+      "unevaluatedProperties": false
+    }
+  }
+}

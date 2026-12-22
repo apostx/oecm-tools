@@ -71,7 +71,7 @@ const require = createRequire(import.meta.url);
 
 /** Path of a schema file of a version, by default this one, such as "core.schema.json". */
 export function schemaPath(file: string, version: string = SPEC_VERSION): string {
-  return require.resolve(`@oecm/schemas/${version}/${file}`);
+  return require.resolve(`@oecm/specification/schemas/${version}/${file}`);
 }
 
 /** The JSON Schemas of a version, keyed by file name relative to the version directory. */

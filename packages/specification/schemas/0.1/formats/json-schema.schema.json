@@ -1,0 +1,127 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://apostx.github.io/open-enterprise-context-model/schemas/0.1/formats/json-schema.schema.json",
+  "title": "OECM format block: JSON Schema",
+  "description": "Data of a type that only JSON Schema needs: the keywords that the shared type system does not cover. OpenAPI and AsyncAPI, which embed JSON Schema, write them too. This schema is the block of a type entity; the block of an inner type expression is #/$defs/expression.",
+  "type": "object",
+  "$ref": "#/$defs/keywords",
+  "properties": {
+    "id": {
+      "description": "The $id of the schema in the type's own file.",
+      "type": "string",
+      "format": "uri"
+    },
+    "vocabulary": {
+      "description": "The $vocabulary of the schema in the type's own file, for a meta-schema: vocabulary URI to whether it is required.",
+      "type": "object",
+      "propertyNames": { "format": "uri" },
+      "additionalProperties": { "type": "boolean" }
+    }
+  },
+  "unevaluatedProperties": false,
+  "$defs": {
+    "expression": {
+      "description": "The JSON Schema block of a type expression.",
+      "type": "object",
+      "$ref": "#/$defs/keywords",
+      "unevaluatedProperties": false
+    },
+    "subschema": {
+      "$ref": "../modules/contracts.schema.json#/$defs/expression"
+    },
+    "subschemas": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/subschema" }
+    },
+    "booleanOrSubschema": {
+      "type": ["boolean", "object"],
+      "if": { "type": "object" },
+      "then": { "$ref": "#/$defs/subschema" }
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "anchor": {
+      "description": "A plain-name fragment: a letter or '_', then letters, digits, '-', '.' and '_'.",
+      "type": "string",
+      "pattern": "^[A-Za-z_][-A-Za-z0-9._]*$"
+    },
+    "keywords": {
+      "description": "JSON Schema keywords outside the shared type system. Subschemas are type expressions of the model.",
+      "type": "object",
+      "properties": {
+        "comment": {
+          "description": "$comment: a note for maintainers of the schema.",
+          "type": "string"
+        },
+        "anchor": {
+          "description": "$anchor: a name for this subschema within its file.",
+          "$ref": "#/$defs/anchor"
+        },
+        "dynamicAnchor": {
+          "description": "$dynamicAnchor.",
+          "$ref": "#/$defs/anchor"
+        },
+        "dynamicRef": {
+          "description": "$dynamicRef: a URI reference, such as #node.",
+          "type": "string",
+          "format": "uri-reference"
+        },
+        "not": { "$ref": "#/$defs/subschema" },
+        "if": { "$ref": "#/$defs/subschema" },
+        "then": { "$ref": "#/$defs/subschema" },
+        "else": { "$ref": "#/$defs/subschema" },
+        "allOf": {
+          "description": "Subschemas that the value matches too, after the types the object extends.",
+          "$ref": "#/$defs/subschemas"
+        },
+        "anyOf": { "$ref": "#/$defs/subschemas" },
+        "union": {
+          "description": "The keyword that a union is written with: oneOf (assumed when left out) or anyOf.",
+          "enum": ["oneOf", "anyOf"]
+        },
+        "contains": { "$ref": "#/$defs/subschema" },
+        "minContains": { "$ref": "#/$defs/count" },
+        "maxContains": { "$ref": "#/$defs/count" },
+        "patternProperties": {
+          "description": "Subschemas of the values of members whose names match a regular expression.",
+          "type": "object",
+          "propertyNames": { "format": "regex" },
+          "additionalProperties": { "$ref": "#/$defs/subschema" }
+        },
+        "propertyNames": { "$ref": "#/$defs/subschema" },
+        "dependentRequired": {
+          "description": "Members that must be present when a member is.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string" }
+          }
+        },
+        "dependentSchemas": {
+          "description": "Subschemas that the object matches when a member is present.",
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/subschema" }
+        },
+        "unevaluatedItems": { "$ref": "#/$defs/booleanOrSubschema" },
+        "unevaluatedProperties": { "$ref": "#/$defs/booleanOrSubschema" },
+        "minProperties": { "$ref": "#/$defs/count" },
+        "maxProperties": { "$ref": "#/$defs/count" },
+        "contentEncoding": {
+          "description": "How a string encodes binary data, such as base64 or base64url.",
+          "type": "string",
+          "minLength": 1
+        },
+        "contentMediaType": {
+          "description": "The media type of the content of a string, such as application/json.",
+          "type": "string",
+          "minLength": 1
+        },
+        "contentSchema": { "$ref": "#/$defs/subschema" }
+      }
+    }
+  }
+}

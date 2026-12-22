@@ -1,0 +1,37 @@
+# Kept next to the code of the currency service, src/currencyservice; validated on its own with
+# "oecm validate --partial".
+oecm: '1.0'
+namespace: currencyservice
+name: Currency service
+components:
+  currencyservice:
+    name: currencyservice
+    summary: "Converts one money amount to another currency. Uses real values fetched from European Central Bank. It's the highest QPS service."
+    kind: service
+    system: /online-boutique
+    technologies: [Node.js]
+    source: { repository: /microservices-demo, path: src/currencyservice }
+interfaces:
+  currency-service:
+    provider: currencyservice
+    protocol: grpc
+    package: hipstershop
+operations:
+  get-supported-currencies:
+    interface: currency-service
+    input: { type: hipstershop/empty }
+    output: { type: hipstershop/get-supported-currencies-response }
+    bindings: { grpc: {} }
+  convert:
+    interface: currency-service
+    input: { type: hipstershop/currency-conversion-request }
+    output: { type: hipstershop/money }
+    bindings: { grpc: {} }
+deployments:
+  currencyservice-in-cluster:
+    component: currencyservice
+    environment: /cluster
+    resources: [/kubernetes]
+    version: 0.10.7
+    instances: 1
+    endpoints: [{ url: 'grpc://currencyservice:7000', interface: currency-service }]

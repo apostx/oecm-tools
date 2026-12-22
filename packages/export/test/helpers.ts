@@ -12,9 +12,11 @@ import {
 import type { ExportResult } from '../src/index.ts';
 
 export const repository = fileURLToPath(new URL('../../../', import.meta.url));
+/** The copy of the specification: its text, schemas and examples. */
+export const specification = join(repository, 'packages/specification');
 
 export function loadExample(): Promise<ModelResult> {
-  return loadModel(join(repository, 'examples/platform/oecm.yaml'));
+  return loadModel(join(specification, 'examples/platform/oecm.yaml'));
 }
 
 /** A valid model from one YAML document. */

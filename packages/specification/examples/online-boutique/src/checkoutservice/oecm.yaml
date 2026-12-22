@@ -1,0 +1,75 @@
+# Kept next to the code of the checkout service, src/checkoutservice; validated on its own with
+# "oecm validate --partial".
+oecm: '1.0'
+namespace: checkoutservice
+name: Checkout service
+components:
+  checkoutservice:
+    name: checkoutservice
+    summary: 'Retrieves user cart, prepares order and orchestrates the payment, shipping and the email notification.'
+    kind: service
+    system: /online-boutique
+    technologies: [Go]
+    source: { repository: /microservices-demo, path: src/checkoutservice }
+interfaces:
+  checkout-service:
+    provider: checkoutservice
+    protocol: grpc
+    package: hipstershop
+operations:
+  place-order:
+    interface: checkout-service
+    input: { type: hipstershop/place-order-request }
+    output: { type: hipstershop/place-order-response }
+    bindings: { grpc: {} }
+interactions:
+  checkoutservice-calls-cartservice:
+    source: checkoutservice
+    target: cartservice/cart-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [cartservice/get-cart, cartservice/empty-cart]
+  checkoutservice-calls-currencyservice:
+    source: checkoutservice
+    target: currencyservice/currency-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [currencyservice/convert]
+  checkoutservice-calls-emailservice:
+    source: checkoutservice
+    target: emailservice/email-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [emailservice/send-order-confirmation]
+  checkoutservice-calls-paymentservice:
+    source: checkoutservice
+    target: paymentservice/payment-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [paymentservice/charge]
+  checkoutservice-calls-productcatalogservice:
+    source: checkoutservice
+    target: productcatalogservice/product-catalog-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [productcatalogservice/get-product]
+  checkoutservice-calls-shippingservice:
+    source: checkoutservice
+    target: shippingservice/shipping-service
+    style: synchronous
+    protocol: grpc
+    pattern: request-response
+    uses: [shippingservice/get-quote, shippingservice/ship-order]
+deployments:
+  checkoutservice-in-cluster:
+    component: checkoutservice
+    environment: /cluster
+    resources: [/kubernetes]
+    version: 0.10.7
+    instances: 1
+    endpoints: [{ url: 'grpc://checkoutservice:5050', interface: checkout-service }]

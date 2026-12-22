@@ -1,0 +1,48 @@
+# The data of the orders service: the orders database and its tables.
+dataStores:
+  orders-data:
+    name: Orders data
+    summary: Orders and the items in them.
+    kind: relational
+    engine: PostgreSQL 16
+    provider: orders-db
+    owner: team
+    enums:
+      - name: order_status
+        values:
+          - { name: pending, description: 'Placed, not paid yet.' }
+          - { name: paid }
+          - { name: shipped }
+tables:
+  orders:
+    name: orders
+    store: orders-data
+    domain: ordering
+    description: One row for each order.
+    columns:
+      - { name: id, type: bigint, autoIncrement: true }
+      - { name: customer_ref, type: uuid, nullable: false, description: The customer in the shop. }
+      - { name: status, type: order_status, nullable: false, default: pending }
+      - {
+          name: total,
+          type: 'numeric(12,2)',
+          nullable: false,
+          checks: [{ expression: total >= 0 }],
+        }
+      - { name: placed_at, type: timestamptz, nullable: false, defaultExpression: now() }
+    primaryKey: { columns: [id] }
+    indexes:
+      - name: orders_customer_idx
+        columns: [customer_ref, { column: placed_at, order: desc }]
+  order-items:
+    name: order_items
+    store: orders-data
+    domain: ordering
+    columns:
+      - { name: order_id, type: bigint }
+      - { name: line, type: integer }
+      - { name: sku, type: text, nullable: false }
+      - { name: quantity, type: integer, nullable: false, checks: [{ expression: quantity > 0 }] }
+    primaryKey: { columns: [order_id, line] }
+    relations:
+      - { name: order_items_order_fk, columns: [order_id], table: orders, onDelete: cascade }
