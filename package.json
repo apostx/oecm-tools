@@ -1,6 +1,6 @@
 {
   "name": "oecm-tools",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Reference tooling of the Open Enterprise Context Model (OECM): the oecm command, its library and the exporters.",
   "license": "Apache-2.0",

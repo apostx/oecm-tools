@@ -9,6 +9,11 @@ whose repository held the tooling until then.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-22
+
+The tooling of version 1.1 of the specification. It reads models of 1.0 and 1.1 and exports a model
+of 1.0 as before.
+
 ### Added
 
 - `oecm migrate` also takes a model of 1.0 to 1.1. Only the version changes: such a model means the

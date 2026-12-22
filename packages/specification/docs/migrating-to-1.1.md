@@ -18,12 +18,11 @@ A plan for a model of 1.0 that is complete and in use. The rules behind it are i
 
 ## When to move
 
-| Situation                                                      | What to do                                                                                                                           |
-| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| The model needs nothing that 1.1 adds                          | Stay on 1.0. Tools for 1.1 read it as it is.                                                                                         |
-| A tool that reads the model implements only 1.0                | Stay on 1.0 until that tool reads 1.1.                                                                                               |
-| 1.1 is not released yet ([changelog](../CHANGELOG.md))         | Try the move on a copy. The schemas of 1.1 can still change until the release; if you move before it, pin the commit of the tooling. |
-| 1.1 is released, every reader takes it, and the model needs it | Move, with the steps below.                                                                                                          |
+| Situation                                       | What to do                                   |
+| ----------------------------------------------- | -------------------------------------------- |
+| The model needs nothing that 1.1 adds           | Stay on 1.0. Tools for 1.1 read it as it is. |
+| A tool that reads the model implements only 1.0 | Stay on 1.0 until that tool reads 1.1.       |
+| Every reader takes 1.1, and the model needs it  | Move, with the steps below.                  |
 
 Teams move together: a nested model that states a version states that of the root model. A nested
 model without a version follows the root.

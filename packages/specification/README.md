@@ -4,8 +4,8 @@ An open, tool-independent data model of enterprise IT knowledge. This repository
 specification: its text, its normative schemas, example models and the reasons behind it. It holds
 no software; the [implementations](#implementations) are projects of their own.
 
-> **Status:** version 1.0.0, the first stable version ([changelog](CHANGELOG.md)). Within 1.x,
-> versions only add: see [Compatibility](spec/compatibility.md).
+> **Status:** stable, version 1.1.0 ([changelog](CHANGELOG.md)). Within 1.x, versions only add: see
+> [Compatibility](spec/compatibility.md).
 
 ## Abstract
 

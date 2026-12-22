@@ -4,7 +4,7 @@ The Open Enterprise Context Model (OECM) is an open, tool-independent data model
 knowledge. A model describes systems once, from business domains to deployments, and every
 supported format and viewer is produced from it.
 
-**Status:** stable, version 1.0.0. Within a major version, versions only add
+**Status:** stable, version 1.1.0. Within a major version, versions only add
 ([Compatibility](compatibility.md)).
 
 ## Documents of the specification
