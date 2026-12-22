@@ -226,6 +226,18 @@ describe('oecm migrate', () => {
     expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_OK);
   });
 
+  it('rewrites the version of a model of 1.0, which is valid before and after', async () => {
+    await write({ 'oecm.yaml': "# Shop\noecm: '1.0'\ncomponents: { api: { name: API } }\n" });
+    expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_OK);
+    out = '';
+    expect(await oecm('migrate', 'oecm.yaml')).toBe(EXIT_OK);
+    expect(out).toBe(`oecm.yaml: migrated to version ${SPEC_VERSION}\n`);
+    expect(await readFile(join(cwd, 'oecm.yaml'), 'utf8')).toBe(
+      `# Shop\noecm: '${SPEC_VERSION}'\ncomponents: { api: { name: API } }\n`,
+    );
+    expect(await oecm('validate', 'oecm.yaml')).toBe(EXIT_OK);
+  });
+
   it('writes nothing when the model is not valid', async () => {
     await write({ 'oecm.yaml': "oecm: '0.1'\ncomponents: { api: { system: missing } }\n" });
     expect(await oecm('migrate', 'oecm.yaml')).toBe(EXIT_INVALID);

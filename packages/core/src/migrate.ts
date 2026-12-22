@@ -7,8 +7,11 @@ import { parsePointer } from './pointer.ts';
 import { SPEC_VERSION } from './schema.ts';
 import { loadModel, toUri, type LoadOptions, type ModelResult } from './validate.ts';
 
-/** The versions that `migrateModel` migrates from. */
-export const MIGRATES_FROM = ['0.1'] as const;
+/**
+ * The versions that `migrateModel` migrates from. A minor version only adds, so that a model of an
+ * earlier one is read as it is; it is migrated to use what the later one adds.
+ */
+export const MIGRATES_FROM = ['0.1', '1.0'] as const;
 
 export interface MigrationResult {
   /** The model as it is after the migration, or as it is when it cannot be migrated. */
@@ -58,7 +61,7 @@ export async function migrateModel(
       return bytes;
     }
     const item: Read = { text, document, json: /^\s*[{[]/.test(text), edits: [] };
-    setVersions(item, document.contents);
+    setVersions(item, document.contents, from);
     read.set(url.href, item);
     return item.edits.length > 0 ? new TextEncoder().encode(serialize(item)) : bytes;
   };
@@ -72,7 +75,7 @@ export async function migrateModel(
   if (!isMigrated(from) || !model.valid) return result;
 
   // In 0.1, an interaction without dataFlow sent its data to the target.
-  for (const entity of model.entities.values()) {
+  for (const entity of from === '0.1' ? model.entities.values() : []) {
     if (entity.type !== 'interaction' || !isPlainObject(entity.value)) continue;
     if (entity.value['dataFlow'] !== undefined) continue;
     const origin = model.sourceMap.container(entity.value);
@@ -99,21 +102,24 @@ export async function migrateModel(
   return result;
 }
 
-function isMigrated(version: string | undefined): boolean {
+function isMigrated(version: string | undefined): version is string {
   return (MIGRATES_FROM as readonly string[]).includes(version ?? '');
 }
 
-/** Replaces the version of a model and of the models it nests in its document. */
-function setVersions(item: Read, model: YAMLMap): void {
+/**
+ * Replaces the version of a model and of the models it nests in its document. A nested model that
+ * states another version than the root keeps it, and is reported as the mistake that it is.
+ */
+function setVersions(item: Read, model: YAMLMap, from: string): void {
   const version = model.get('oecm', true);
-  if (isScalar(version) && version.range && isMigrated(stringValue(version.value))) {
+  if (isScalar(version) && version.range && version.value === from) {
     const [start, end] = version.range;
     const quote = /^['"]/.test(item.text[start] ?? '') ? item.text[start]! : "'";
     item.edits.push({ start, end, text: `${quote}${SPEC_VERSION}${quote}` });
   }
   const models = model.get('models', true);
   if (isSeq(models)) {
-    for (const nested of models.items) if (isMap(nested)) setVersions(item, nested);
+    for (const nested of models.items) if (isMap(nested)) setVersions(item, nested, from);
   }
 }
 
@@ -143,10 +149,6 @@ function addMember(item: Read, map: YAMLMap, key: string, value: string): void {
   const at = lineEnd === -1 ? text.length : lineEnd + 1;
   const prefix = lineEnd === -1 ? '\n' : '';
   item.edits.push({ start: at, end: at, text: `${prefix}${' '.repeat(indent)}${member}\n` });
-}
-
-function stringValue(value: unknown): string | undefined {
-  return typeof value === 'string' ? value : undefined;
 }
 
 /** The text with the edits made. */

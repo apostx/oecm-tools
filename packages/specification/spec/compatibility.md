@@ -81,3 +81,8 @@ From 0.1, the draft, to 1.0 and later:
 | `dataFlow` of an interaction: `to-target` was the default | `dataFlow: to-target` on each interaction without one: in 1.0, none is unknown.                                    |
 
 Everything else that changed from 0.1 to 1.0 only adds; the [changelog](../CHANGELOG.md) lists it.
+
+From 1.0 to 1.1, only the version changes, in the root model and in every nested model that states
+one: `oecm: '1.1'`. The migration is needed only to use what 1.1 adds, since a tool for 1.1 reads a
+model of 1.0 as it is. [Moving a model from 1.0 to 1.1](../docs/migrating-to-1.1.md) is a plan for a
+model in use.

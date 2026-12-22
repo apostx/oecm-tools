@@ -1,6 +1,6 @@
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DefaultLoader, integrityOf, loadModel, migrateModel, SPEC_VERSION } from '../src/index.ts';
@@ -113,6 +113,42 @@ describe('oecm migrate', () => {
     expect([...migration.documents.keys()]).toEqual([
       pathToFileURL(join(directory, 'oecm.yaml')).href,
     ]);
+  });
+
+  it('changes only the version of a model of 1.0', async () => {
+    const root = ROOT.replace("'0.1'", '"1.0" # stable');
+    const directory = await write({
+      'oecm.yaml': root,
+      'team.json': TEAM.replace('0.1', '1.0'),
+      'interaction.yaml': 'source: api\ntarget: db\n',
+    });
+    const before = await loadModel(join(directory, 'oecm.yaml'));
+    expect(before.diagnostics).toEqual([]);
+    const migration = await migrateModel(join(directory, 'oecm.yaml'));
+    expect(migration.from).toBe('1.0');
+    expect(migration.model.diagnostics).toEqual([]);
+    expect(
+      Object.fromEntries(
+        [...migration.documents].map(([uri, content]) => [basename(uri), content]),
+      ),
+    ).toEqual({
+      'oecm.yaml': root.replace('"1.0"', `"${SPEC_VERSION}"`),
+      'team.json': TEAM.replace('0.1', SPEC_VERSION),
+    });
+    // No data flow means unknown in 1.0, and still does.
+    expect(migration.model.normalized?.['interactions']).toEqual(
+      before.normalized?.['interactions'],
+    );
+  });
+
+  it('does not hide a nested model of another version', async () => {
+    const directory = await write({
+      'oecm.yaml': "oecm: '1.0'\nmodels: [./team.json]\ncomponents: { api: { name: API } }\n",
+      'team.json': TEAM,
+    });
+    const migration = await migrateModel(join(directory, 'oecm.yaml'));
+    expect(migration.model.valid).toBe(false);
+    expect(migration.documents.size).toBe(0);
   });
 
   it('migrates only from the versions it knows', async () => {

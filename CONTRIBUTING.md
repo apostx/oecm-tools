@@ -24,7 +24,7 @@ Thank you for helping to build the reference tooling of the
 ```sh
 npm run spec:sync                                             # the published "main"
 npm run spec:sync -- ../open-enterprise-context-model         # what a local checkout has committed
-npm run spec:sync -- https://github.com/apostx/open-enterprise-context-model develop
+npm run spec:sync -- https://github.com/apostx/open-enterprise-context-model some-branch
 npm test
 ```
 

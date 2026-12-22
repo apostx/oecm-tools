@@ -42,7 +42,7 @@ npm run oecm -- reliability path/to/oecm.yaml # how far entities can be relied o
 npm run oecm -- index path/to/oecm.yaml -o path/to/oecm.index.json # where each entity is written
 npm run oecm -- get path/to/oecm.index.json orders/orders-api --depth 1 # read some entities alone
 npm run oecm -- get path/to/oecm.index.json orders/orders-api --select /description # a part of one
-npm run oecm -- migrate path/to/oecm.yaml # rewrite a model of version 0.1 for 1.0, in place
+npm run oecm -- migrate path/to/oecm.yaml # rewrite a model of 0.1 or 1.0 for 1.1, in place
 ```
 
 `oecm validate --partial` checks a team's model on its own, reporting references to entities that

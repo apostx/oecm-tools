@@ -9,6 +9,11 @@ whose repository held the tooling until then.
 
 ## [Unreleased]
 
+### Added
+
+- `oecm migrate` also takes a model of 1.0 to 1.1. Only the version changes: such a model means the
+  same in both, and is read as it is without the migration too.
+
 ### Changed
 
 - The tooling has a repository of its own, with its history. The commands, their options and the

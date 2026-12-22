@@ -73,6 +73,7 @@ with a model next to the code of each service.
 | What can be described                     | [Modules](spec/modules/README.md), one page for each knowledge area           |
 | What a model becomes in each format       | [Formats](spec/formats/README.md), with a coverage matrix for each            |
 | What a conforming model or tool has to do | [Conformance](spec/conformance.md) and [Compatibility](spec/compatibility.md) |
+| How to move a model from 1.0 to 1.1       | [Migration plan](docs/migrating-to-1.1.md)                                    |
 | Why it is the way it is                   | [Architecture decision records](docs/adr/README.md)                           |
 
 The normative parts are [`spec/`](spec/README.md) and [`schemas/`](schemas/1.1/) (JSON Schema draft
