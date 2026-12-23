@@ -44,7 +44,10 @@ export const MEMBERS: Record<string, readonly string[]> = {
   Influence: ['modifier'],
   Association: ['isDirected'],
   OrganizationType: ['item', 'label'],
-  ViewsType: ['diagrams', 'view', 'node', 'connection', 'viewpoint', 'style'],
+  ViewsType: ['diagrams', 'view', 'node', 'connection', 'viewpoint', 'viewpointRef', 'style'],
+  ViewConceptType: ['label', 'viewRef', 'elementRef', 'relationshipRef', 'x', 'y', 'w', 'h'],
+  ConnectionType: ['sourceAttachment', 'bendpoint', 'targetAttachment'],
+  StyleType: ['lineColor', 'fillColor', 'font', 'lineWidth'],
 };
 
 /** The values that the schema enumerates, by the type that has them. */

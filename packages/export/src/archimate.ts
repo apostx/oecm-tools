@@ -1,14 +1,25 @@
-// The Open Group ArchiMate Model Exchange File Format 3.1: one file with the elements and
-// relationships of the model, which Archi and other ArchiMate tools import. spec/formats/archimate.md
-// has the coverage matrix.
+// The Open Group ArchiMate Model Exchange File Format 3.1: one file with the elements, the
+// relationships and the views of the model, which Archi and other ArchiMate tools import.
+// spec/formats/archimate.md has the coverage matrix.
 
 import { MODEL_RECORD_MEMBERS } from '@oecm/core';
+import {
+  DiagramWriter,
+  domainOf,
+  flowSteps,
+  pathOf,
+  type Diagram,
+  type DiagramConnection,
+  type DiagramNode,
+  type Link,
+} from './archimate-views.ts';
 import type { Exporter } from './index.ts';
 import { escapeText as escape, NOT_XML } from './xml.ts';
 import { compare, list, record, technologyNames, text, texts, View, type Json } from './view.ts';
 
 export const ARCHIMATE_NAMESPACE = 'http://www.opengroup.org/xsd/archimate/3.0/';
-const SCHEMA_LOCATION = 'http://www.opengroup.org/xsd/archimate/3.1/archimate3_Model.xsd';
+/** The schema of diagrams includes that of the model. */
+const SCHEMA_LOCATION = 'http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd';
 const XSI = 'http://www.w3.org/2001/XMLSchema-instance';
 
 /** The collections that become elements, in the order of the elements, with their types. */
@@ -17,6 +28,7 @@ export const ELEMENTS: ReadonlyArray<[collection: string, type: string]> = [
   ['groups', 'BusinessActor'],
   ['people', 'BusinessActor'],
   ['actors', 'BusinessActor'],
+  ['flows', 'BusinessProcess'],
   ['systems', 'ApplicationComponent'],
   ['components', 'ApplicationComponent'],
   ['interfaces', 'ApplicationInterface'],
@@ -37,6 +49,8 @@ const STRUCTURE: Record<string, readonly string[]> = {
   domain: ['parent'],
   group: ['parent'],
   person: ['memberOf'],
+  // The steps and phases are in BPMN.
+  flow: ['domain', 'startedBy', 'steps', 'phases'],
   system: ['parent', 'domain', 'repositories'],
   component: ['system', 'parent', 'domain', 'repositories'],
   interface: ['provider'],
@@ -49,6 +63,19 @@ const STRUCTURE: Record<string, readonly string[]> = {
   interaction: ['source', 'target', 'dataAccess'],
   relationship: ['source', 'target', 'type'],
   'ai-resource': ['system', 'dependsOn', 'skills', 'plugins'],
+  view: [
+    ...['kind', 'scope', 'environment', 'flow', 'base', 'filter', 'include', 'exclude'],
+    ...['layout', 'positions', 'vertices', 'animation'],
+  ],
+};
+
+/** The words that tools which colour by lifecycle know; other values are written as they are. */
+const LIFECYCLE_STATUS: Record<string, string> = {
+  planned: 'Planned',
+  experimental: 'Pilot',
+  active: 'Production',
+  deprecated: 'Retiring',
+  retired: 'Decommissioned',
 };
 
 /** The members of the model that are written, besides its extensions. */
@@ -123,6 +150,8 @@ class ArchimateWriter {
   readonly #elements: Element[] = [];
   readonly #relationships: Relationship[] = [];
   readonly #identifiers = new Set<string>();
+  /** The interactions and relationships of the model that are written, by their identifiers. */
+  readonly #entities = new Map<string, string>();
 
   constructor(view: View) {
     this.#view = view;
@@ -147,9 +176,13 @@ class ArchimateWriter {
     );
     const model = this.#concept(undefined, members, new Set(), text(root['name']) ?? 'Model');
     const relationships = this.#relationships.sort((a, b) => compare(a.identifier, b.identifier));
+    const views = new DiagramWriter(view, this.#links())
+      .diagrams()
+      .map((diagram) => ({ diagram, concept: this.#viewConcept(diagram) }));
+    const concepts = [...this.#elements, ...relationships, ...views.map(({ concept }) => concept)];
     const keys = [
       ...new Set(
-        [model, ...this.#elements, ...relationships].flatMap((concept) =>
+        [model, ...concepts].flatMap((concept) =>
           concept.properties.map((property) => property.key),
         ),
       ),
@@ -195,6 +228,13 @@ class ArchimateWriter {
       }
       out.push('  </propertyDefinitions>');
     }
+    if (views.length > 0) {
+      out.push('  <views>', '    <diagrams>');
+      for (const { diagram, concept } of views) {
+        out.push(...indent(this.#viewXml(diagram, body(concept)), 3));
+      }
+      out.push('    </diagrams>', '  </views>');
+    }
     out.push('</model>', '');
     return out.join('\n');
   }
@@ -205,6 +245,7 @@ class ArchimateWriter {
     const entityType = this.#view.type(id) ?? '';
     const used = new Set(STRUCTURE[entityType] ?? []);
     const concept = this.#concept(id, entity, used, this.#view.name(id));
+    this.#toolProperties(id, entityType, entity, concept.properties);
     this.#elements.push({ identifier: archimateId(id), type, ...concept });
     this.#structure(id, entityType, entity);
     this.#common(id, entity);
@@ -264,6 +305,49 @@ class ArchimateWriter {
     };
   }
 
+  /**
+   * What tools that group and colour elements by their properties look for: the format has no
+   * standard names, and these are the ones that ArchiPulse knows. A property of the entity with
+   * the same name stays instead.
+   */
+  #toolProperties(id: string, type: string, entity: Json, properties: Property[]): void {
+    const view = this.#view;
+    const add = (key: string, value: string | undefined): void => {
+      if (value === undefined || properties.some((property) => property.key === key)) return;
+      properties.push({ key, value: this.#clean(value, id, key) });
+    };
+    const nameOf = (other: string | undefined): string | undefined =>
+      other === undefined ? undefined : view.name(other);
+    switch (type) {
+      case 'system':
+      case 'component':
+      case 'interface': {
+        const lifecycle = text(entity['lifecycle']) ?? 'active';
+        const owner = pathOf(view, id)
+          .map((element) => text(view.get(element)?.['owner']))
+          .find((group) => group !== undefined);
+        add('domain', nameOf(domainOf(view, id)));
+        add('business_owner', nameOf(owner));
+        add('lifecycle_status', LIFECYCLE_STATUS[lifecycle] ?? lifecycle);
+        break;
+      }
+      case 'flow':
+        add('domain', nameOf(text(entity['domain'])));
+        add('business_owner', nameOf(text(entity['owner'])));
+        break;
+      case 'resource':
+        add('category', text(entity['kind']) ?? type);
+        add('vendor', text(entity['provider']));
+        break;
+      case 'deployment':
+      case 'repository':
+      case 'document':
+      case 'ai-resource':
+        add('category', type);
+        break;
+    }
+  }
+
   #cleanAll(properties: Property[], id: string | undefined): Property[] {
     return properties.map((property) => ({
       key: property.key,
@@ -311,6 +395,74 @@ class ArchimateWriter {
     return cleaned;
   }
 
+  // Views
+
+  /** The relationships as views read them: between entities. */
+  #links(): Link[] {
+    const entities = new Map([...this.#ids].map(([id, identifier]) => [identifier, id]));
+    return this.#relationships.map(({ identifier, type, source, target }) => ({
+      identifier,
+      type,
+      source: entities.get(source)!,
+      target: entities.get(target)!,
+      ...(this.#entities.has(identifier) ? { entity: this.#entities.get(identifier)! } : {}),
+    }));
+  }
+
+  /** The name, text and properties of a view; a generated one has the text of what it is about. */
+  #viewConcept(diagram: Diagram): Concept {
+    const id = diagram.view;
+    if (id === undefined) {
+      const about = diagram.about === undefined ? undefined : this.#view.get(diagram.about);
+      const documentation = text(about?.['description']) ?? text(about?.['summary']);
+      return {
+        names: [['en', diagram.name.replace(NOT_XML, '')]],
+        documentation: documentation?.replace(NOT_XML, ''),
+        properties: [],
+      };
+    }
+    const entity = this.#view.get(id) ?? {};
+    const concept = this.#concept(id, entity, new Set(STRUCTURE['view']), diagram.name);
+    // A view cannot be associated with its owner.
+    const owner = text(entity['owner']);
+    if (owner !== undefined)
+      concept.properties.push({ key: 'owner', value: this.#view.name(owner) });
+    return concept;
+  }
+
+  #viewXml(diagram: Diagram, body: string[]): string[] {
+    const view =
+      diagram.view === undefined
+        ? diagram.identifier.replace('/', '--')
+        : archimateId(diagram.view);
+    const nodeId = (id: string): string => `${view}..${this.#ids.get(id)!}`;
+    const node = ({ id, place, style, children }: DiagramNode): string[] => [
+      `<node identifier="${nodeId(id)}" elementRef="${this.#ids.get(id)!}" xsi:type="Element" x="${place.x}" y="${place.y}" w="${place.width}" h="${place.height}">`,
+      ...indent([...styleXml(style, 'element'), ...children.flatMap(node)]),
+      '</node>',
+    ];
+    const connection = ({ link, label, style, bends }: DiagramConnection): string[] => [
+      `<connection identifier="${view}..${link.identifier}" relationshipRef="${link.identifier}" xsi:type="Relationship" source="${nodeId(link.source)}" target="${nodeId(link.target)}">`,
+      ...indent([
+        ...(label === undefined
+          ? []
+          : [`<label xml:lang="en">${escape(label.replace(NOT_XML, ''))}</label>`]),
+        ...styleXml(style, 'relationship'),
+        ...bends.map(({ x, y }) => `<bendpoint x="${x}" y="${y}" />`),
+      ]),
+      '</connection>',
+    ];
+    return [
+      `<view identifier="${view}" xsi:type="Diagram">`,
+      ...indent([
+        ...body,
+        ...diagram.nodes.flatMap(node),
+        ...diagram.connections.flatMap(connection),
+      ]),
+      '</view>',
+    ];
+  }
+
   // Relationships
 
   /** Adds a relationship; a derived one gets an identifier from its type and its ends. */
@@ -340,6 +492,21 @@ class ArchimateWriter {
     const b = target === undefined ? undefined : this.#ids.get(target);
     if (a === undefined || b === undefined) return;
     this.#add({ type, source: a, target: b, ...extra });
+  }
+
+  /** A relationship that several members give, once. */
+  #linkOnce(type: string, source: string | undefined, target: string | undefined): void {
+    const [a, b] = [source, target].map((end) => this.#ids.get(end ?? '')?.slice(3));
+    if (!this.#identifiers.has(`rel-${type.toLowerCase()}..${a}..${b}`)) {
+      this.#link(type, source, target);
+    }
+  }
+
+  /** Who takes part in a flow is assigned to it; systems and components serve it. */
+  #takesPart(id: string, flow: string): void {
+    const part = this.#view.type(id) === 'interface' ? this.#view.get(id)?.['provider'] : id;
+    const type = this.#view.type(id) === 'actor' ? 'Assignment' : 'Serving';
+    this.#linkOnce(type, text(part), flow);
   }
 
   /** An association with a name, read from source to target. */
@@ -426,11 +593,28 @@ class ArchimateWriter {
           this.#link('Aggregation', id, part);
         }
         break;
-      case 'deployment':
-        this.#link('Realization', id, text(entity['component']) ?? text(entity['system']));
-        for (const resource of texts(entity['resources'])) this.#link('Assignment', resource, id);
+      case 'deployment': {
+        const deployed = text(entity['component']) ?? text(entity['system']);
+        this.#link('Realization', id, deployed);
+        for (const resource of texts(entity['resources'])) {
+          this.#link('Assignment', resource, id);
+          // ArchiMate derives it from the two: the resource realizes what is deployed on it.
+          this.#linkOnce('Realization', resource, deployed);
+        }
         this.#link('Aggregation', text(entity['environment']), id);
         break;
+      }
+      case 'flow': {
+        this.#link('Aggregation', domain, id);
+        for (const starter of texts(entity['startedBy'])) this.#link('Triggering', starter, id);
+        for (const step of flowSteps(this.#view, id, false)) {
+          const interaction = this.#view.get(text(step['interaction']) ?? '') ?? {};
+          const involved = [interaction['source'], interaction['target'], step['performer']];
+          for (const part of texts(involved)) this.#takesPart(part, id);
+          if (step['kind'] === 'subflow') this.#linkOnce('Aggregation', id, text(step['flow']));
+        }
+        break;
+      }
     }
     for (const repository of texts(entity['repositories'])) {
       this.#associate(id, repository, 'source code');
@@ -477,6 +661,7 @@ class ArchimateWriter {
       },
       archimateId(id),
     );
+    this.#entities.set(archimateId(id), id);
     this.#common(id, entity);
     list(entity['dataAccess']).forEach((access, index) => {
       const description = text(access['description']);
@@ -537,8 +722,42 @@ class ArchimateWriter {
         archimateId(id),
       );
     }
+    this.#entities.set(archimateId(id), id);
     this.#common(id, entity);
   }
+}
+
+/** The style of a node or connection, from the merged styles of its tags. */
+function styleXml(style: Json, target: 'element' | 'relationship'): string[] {
+  const element = target === 'element';
+  const width = style[element ? 'strokeWidth' : 'thickness'];
+  const opacity = typeof style['opacity'] === 'number' ? style['opacity'] : undefined;
+  const color = (tag: string, value: unknown): string[] => {
+    if (value === 'none') return [`<${tag} r="255" g="255" b="255" a="0" />`];
+    const digits = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(text(value) ?? '');
+    if (digits === null) return [];
+    const [r, g, b] = digits.slice(1).map((part) => Number.parseInt(part, 16));
+    const alpha = opacity === undefined ? '' : ` a="${opacity}"`;
+    return [`<${tag} r="${r}" g="${g}" b="${b}"${alpha} />`];
+  };
+  const size = style['fontSize'];
+  const fontColor = color('color', style['color']);
+  const font =
+    typeof size !== 'number' && fontColor.length === 0
+      ? []
+      : [
+          `<font${typeof size === 'number' ? ` size="${size}"` : ''}>`,
+          ...indent(fontColor),
+          '</font>',
+        ];
+  const inside = [
+    ...color('lineColor', element ? style['stroke'] : style['color']),
+    ...(element ? color('fillColor', style['background']) : []),
+    ...font,
+  ];
+  if (inside.length === 0 && typeof width !== 'number') return [];
+  const start = typeof width === 'number' ? `<style lineWidth="${width}">` : '<style>';
+  return [start, ...indent(inside), '</style>'];
 }
 
 /** The names, documentation and properties, in the order of the schema. */

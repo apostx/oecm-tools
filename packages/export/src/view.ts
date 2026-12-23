@@ -247,6 +247,24 @@ function reach(start: unknown, inner: ReadonlyArray<string | number>): string[] 
   return tokens;
 }
 
+/** The tags of an entity and its kind, which element styles name. */
+export function elementTags(entity: Json): string[] {
+  return [...texts(entity['tags']), ...texts([entity['kind']])];
+}
+
+/**
+ * The members of the styles of a target with one of the tags, in the order of their identifiers;
+ * later styles add to earlier ones.
+ */
+export function styleOf(view: View, target: string, tags: readonly string[]): Json {
+  const merged: Json = {};
+  for (const [, style] of view.all('styles')) {
+    if (style['target'] !== target || !tags.includes(String(style['tag']))) continue;
+    Object.assign(merged, style);
+  }
+  return merged;
+}
+
 function article(noun: string): string {
   return /^[aeiou]/.test(noun) ? `an ${noun}` : `a ${noun}`;
 }

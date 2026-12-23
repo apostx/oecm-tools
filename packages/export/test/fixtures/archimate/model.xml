@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Model.xsd" identifier="model">
+<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd" identifier="model">
   <name xml:lang="en">Example shop</name>
   <documentation xml:lang="en">The shop of Example Corp &amp; its data.</documentation>
   <properties>
-    <property propertyDefinitionRef="propid-14">
+    <property propertyDefinitionRef="propid-18">
       <value>https://wiki.example.com/shop</value>
     </property>
-    <property propertyDefinitionRef="propid-33">
+    <property propertyDefinitionRef="propid-42">
       <value>2026-11</value>
     </property>
   </properties>
@@ -16,7 +16,7 @@
       <name xml:lang="en">Checkout</name>
       <documentation xml:lang="en">Paying for the basket, from the cart to the receipt.</documentation>
       <properties>
-        <property propertyDefinitionRef="propid-23">
+        <property propertyDefinitionRef="propid-29">
           <value>Paying for the basket.</value>
         </property>
       </properties>
@@ -24,7 +24,7 @@
     <element identifier="id-sales" xsi:type="Grouping">
       <name xml:lang="en">Sales</name>
       <properties>
-        <property propertyDefinitionRef="propid-12">
+        <property propertyDefinitionRef="propid-15">
           <value>core</value>
         </property>
       </properties>
@@ -32,7 +32,7 @@
     <element identifier="id-company" xsi:type="BusinessActor">
       <name xml:lang="en">Example Corp</name>
       <properties>
-        <property propertyDefinitionRef="propid-12">
+        <property propertyDefinitionRef="propid-15">
           <value>organization</value>
         </property>
       </properties>
@@ -40,7 +40,7 @@
     <element identifier="id-shop-team" xsi:type="BusinessActor">
       <name xml:lang="en">Shop team</name>
       <properties>
-        <property propertyDefinitionRef="propid-5">
+        <property propertyDefinitionRef="propid-8">
           <value>shop@example.com</value>
         </property>
       </properties>
@@ -48,7 +48,7 @@
     <element identifier="id-ada" xsi:type="BusinessActor">
       <name xml:lang="en">Ada Example</name>
       <properties>
-        <property propertyDefinitionRef="propid-18">
+        <property propertyDefinitionRef="propid-23">
           <value>https://example.com/ada.png</value>
         </property>
       </properties>
@@ -56,90 +56,173 @@
     <element identifier="id-customer" xsi:type="BusinessActor">
       <name xml:lang="en">Customer</name>
       <properties>
-        <property propertyDefinitionRef="propid-9">
+        <property propertyDefinitionRef="propid-12">
           <value>true</value>
         </property>
-        <property propertyDefinitionRef="propid-12">
+        <property propertyDefinitionRef="propid-15">
           <value>person</value>
         </property>
       </properties>
     </element>
+    <element identifier="id-checkout-flow" xsi:type="BusinessProcess">
+      <name xml:lang="en">Check out</name>
+      <documentation xml:lang="en">From the basket to the receipt.</documentation>
+      <properties>
+        <property propertyDefinitionRef="propid-35">
+          <value>Check-out</value>
+        </property>
+        <property propertyDefinitionRef="propid-36">
+          <value>A customer goes to the till.</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>Kasse</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value>Shop team</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="id-tell-flow" xsi:type="BusinessProcess">
+      <name xml:lang="en">Tell the customer</name>
+    </element>
     <element identifier="id-shop" xsi:type="ApplicationComponent">
       <name xml:lang="en">Shop</name>
       <properties>
-        <property propertyDefinitionRef="propid-13">
+        <property propertyDefinitionRef="propid-16">
+          <value>production</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>Sales</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value>Shop team</value>
+        </property>
+        <property propertyDefinitionRef="propid-17">
           <value>production</value>
         </property>
       </properties>
     </element>
     <element identifier="id-shop-admin" xsi:type="ApplicationComponent">
       <name xml:lang="en">Shop admin</name>
+      <properties>
+        <property propertyDefinitionRef="propid-7">
+          <value>Sales</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value>Shop team</value>
+        </property>
+        <property propertyDefinitionRef="propid-17">
+          <value>Production</value>
+        </property>
+      </properties>
     </element>
     <element identifier="id-cart" xsi:type="ApplicationComponent">
       <name xml:lang="en">Cart service</name>
       <properties>
-        <property propertyDefinitionRef="propid-12">
+        <property propertyDefinitionRef="propid-15">
           <value>service</value>
         </property>
-        <property propertyDefinitionRef="propid-28">
+        <property propertyDefinitionRef="propid-16">
+          <value>deprecated</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>Baskets</value>
+        </property>
+        <property propertyDefinitionRef="propid-34">
           <value>gold</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value>Shop team</value>
+        </property>
+        <property propertyDefinitionRef="propid-17">
+          <value>Retiring</value>
         </property>
       </properties>
     </element>
     <element identifier="id-cart-rules" xsi:type="ApplicationComponent">
       <name xml:lang="en">Cart rules</name>
       <properties>
-        <property propertyDefinitionRef="propid-12">
+        <property propertyDefinitionRef="propid-15">
           <value>module</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>Sales</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value>Shop team</value>
+        </property>
+        <property propertyDefinitionRef="propid-17">
+          <value>Production</value>
         </property>
       </properties>
     </element>
     <element identifier="id-notifier" xsi:type="ApplicationComponent">
       <name xml:lang="en">Notifier</name>
       <properties>
-        <property propertyDefinitionRef="propid-8">
+        <property propertyDefinitionRef="propid-11">
           <value>production</value>
         </property>
-        <property propertyDefinitionRef="propid-12">
+        <property propertyDefinitionRef="propid-15">
           <value>service</value>
+        </property>
+        <property propertyDefinitionRef="propid-17">
+          <value>Production</value>
         </property>
       </properties>
     </element>
     <element identifier="id-web" xsi:type="ApplicationComponent">
       <name xml:lang="en">Web shop</name>
       <properties>
-        <property propertyDefinitionRef="propid-12">
+        <property propertyDefinitionRef="propid-15">
           <value>website</value>
         </property>
-        <property propertyDefinitionRef="propid-21">
+        <property propertyDefinitionRef="propid-27">
           <value>https://git.example.com/shop/tree/main/web/</value>
         </property>
-        <property propertyDefinitionRef="propid-25">
+        <property propertyDefinitionRef="propid-31">
           <value>frontend, public</value>
         </property>
-        <property propertyDefinitionRef="propid-27">
+        <property propertyDefinitionRef="propid-33">
           <value>TypeScript, React 19</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>Kasse</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value>Shop team</value>
+        </property>
+        <property propertyDefinitionRef="propid-17">
+          <value>Production</value>
         </property>
       </properties>
     </element>
     <element identifier="id-cart-http" xsi:type="ApplicationInterface">
       <name xml:lang="en">Cart HTTP API</name>
       <properties>
-        <property propertyDefinitionRef="propid-20">
+        <property propertyDefinitionRef="propid-25">
           <value>https</value>
         </property>
-        <property propertyDefinitionRef="propid-32">
+        <property propertyDefinitionRef="propid-41">
           <value>v2</value>
+        </property>
+        <property propertyDefinitionRef="propid-7">
+          <value>Sales</value>
+        </property>
+        <property propertyDefinitionRef="propid-1">
+          <value>Shop team</value>
+        </property>
+        <property propertyDefinitionRef="propid-17">
+          <value>Production</value>
         </property>
       </properties>
     </element>
     <element identifier="id-shop-db" xsi:type="DataObject">
       <name xml:lang="en">Shop database</name>
       <properties>
-        <property propertyDefinitionRef="propid-6">
+        <property propertyDefinitionRef="propid-9">
           <value>postgresql</value>
         </property>
-        <property propertyDefinitionRef="propid-7">
+        <property propertyDefinitionRef="propid-10">
           <value>16</value>
         </property>
       </properties>
@@ -147,7 +230,7 @@
     <element identifier="id-cart-items" xsi:type="DataObject">
       <name xml:lang="en">cart_items</name>
       <properties>
-        <property propertyDefinitionRef="propid-1">
+        <property propertyDefinitionRef="propid-3">
           <value>[{"name":"cart_id","type":"uuid"}]</value>
         </property>
       </properties>
@@ -155,10 +238,10 @@
     <element identifier="id-carts" xsi:type="DataObject">
       <name xml:lang="en">carts</name>
       <properties>
-        <property propertyDefinitionRef="propid-1">
+        <property propertyDefinitionRef="propid-3">
           <value>[{"name":"id","nullable":false,"type":"uuid"}]</value>
         </property>
-        <property propertyDefinitionRef="propid-19">
+        <property propertyDefinitionRef="propid-24">
           <value>{"columns":["id"]}</value>
         </property>
       </properties>
@@ -166,10 +249,10 @@
     <element identifier="id-shop-db-production" xsi:type="DataObject">
       <name xml:lang="en">shop-db-production</name>
       <properties>
-        <property propertyDefinitionRef="propid-16">
+        <property propertyDefinitionRef="propid-20">
           <value>captured</value>
         </property>
-        <property propertyDefinitionRef="propid-24">
+        <property propertyDefinitionRef="propid-30">
           <value>[{"columns":[{"name":"id","type":"uuid"}],"table":"carts"}]</value>
         </property>
       </properties>
@@ -177,10 +260,10 @@
     <element identifier="id-shop-logs" xsi:type="DataObject">
       <name xml:lang="en">Shop logs</name>
       <properties>
-        <property propertyDefinitionRef="propid-10">
+        <property propertyDefinitionRef="propid-13">
           <value>service.name</value>
         </property>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-14">
           <value>json</value>
         </property>
       </properties>
@@ -188,7 +271,7 @@
     <element identifier="id-production" xsi:type="Grouping">
       <name xml:lang="en">Production</name>
       <properties>
-        <property propertyDefinitionRef="propid-12">
+        <property propertyDefinitionRef="propid-15">
           <value>production</value>
         </property>
       </properties>
@@ -196,49 +279,75 @@
     <element identifier="id-shop-cluster" xsi:type="Node">
       <name xml:lang="en">Shop cluster</name>
       <properties>
-        <property propertyDefinitionRef="propid-12">
+        <property propertyDefinitionRef="propid-15">
           <value>kubernetes-cluster</value>
+        </property>
+        <property propertyDefinitionRef="propid-26">
+          <value>aws</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
+          <value>kubernetes-cluster</value>
+        </property>
+        <property propertyDefinitionRef="propid-40">
+          <value>aws</value>
         </property>
       </properties>
     </element>
     <element identifier="id-shop-node" xsi:type="Node">
       <name xml:lang="en">Shop node</name>
       <properties>
-        <property propertyDefinitionRef="propid-12">
+        <property propertyDefinitionRef="propid-15">
+          <value>vm</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
           <value>vm</value>
         </property>
       </properties>
     </element>
     <element identifier="id-admin-production" xsi:type="Artifact">
       <name xml:lang="en">admin-production</name>
+      <properties>
+        <property propertyDefinitionRef="propid-2">
+          <value>deployment</value>
+        </property>
+      </properties>
     </element>
     <element identifier="id-cart-production" xsi:type="Artifact">
       <name xml:lang="en">cart-production</name>
       <properties>
-        <property propertyDefinitionRef="propid-32">
+        <property propertyDefinitionRef="propid-41">
           <value>2.4.0</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
+          <value>deployment</value>
         </property>
       </properties>
     </element>
     <element identifier="id-shop-repo" xsi:type="Artifact">
       <name xml:lang="en">shop</name>
       <properties>
-        <property propertyDefinitionRef="propid-2">
+        <property propertyDefinitionRef="propid-4">
           <value>main</value>
         </property>
-        <property propertyDefinitionRef="propid-30">
+        <property propertyDefinitionRef="propid-38">
           <value>https://git.example.com/shop</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
+          <value>repository</value>
         </property>
       </properties>
     </element>
     <element identifier="id-cart-spec" xsi:type="Artifact">
       <name xml:lang="en">Cart API</name>
       <properties>
-        <property propertyDefinitionRef="propid-11">
+        <property propertyDefinitionRef="propid-14">
           <value>openapi</value>
         </property>
-        <property propertyDefinitionRef="propid-30">
+        <property propertyDefinitionRef="propid-38">
           <value>https://docs.example.com/cart.yaml</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
+          <value>document</value>
         </property>
       </properties>
     </element>
@@ -247,7 +356,7 @@
     <relationship identifier="id-admin-replaces-spec" source="id-shop-admin" target="id-cart-spec" xsi:type="Association" isDirected="true">
       <name xml:lang="en">Replaces</name>
       <properties>
-        <property propertyDefinitionRef="propid-29">
+        <property propertyDefinitionRef="propid-37">
           <value>replaces</value>
         </property>
       </properties>
@@ -258,7 +367,7 @@
     <relationship identifier="id-cart-notifies" source="id-cart" target="id-notifier" xsi:type="Flow">
       <documentation xml:lang="en">Tells about checkouts.</documentation>
       <properties>
-        <property propertyDefinitionRef="propid-22">
+        <property propertyDefinitionRef="propid-28">
           <value>asynchronous</value>
         </property>
       </properties>
@@ -266,7 +375,10 @@
     <relationship identifier="id-cart-reads-carts" source="id-cart" target="id-carts" xsi:type="Access" accessType="Read" />
     <relationship identifier="id-cart-stores" source="id-cart" target="id-notifier" xsi:type="Flow">
       <properties>
-        <property propertyDefinitionRef="propid-17">
+        <property propertyDefinitionRef="propid-22">
+          <value>batch</value>
+        </property>
+        <property propertyDefinitionRef="propid-31">
           <value>batch</value>
         </property>
       </properties>
@@ -276,7 +388,7 @@
     </relationship>
     <relationship identifier="id-cart-stores..access..2" source="id-cart" target="id-cart-items" xsi:type="Access" accessType="Read">
       <properties>
-        <property propertyDefinitionRef="propid-1">
+        <property propertyDefinitionRef="propid-3">
           <value>cart_id</value>
         </property>
       </properties>
@@ -285,7 +397,7 @@
     <relationship identifier="id-customer-uses-web" source="id-web" target="id-customer" xsi:type="Serving">
       <name xml:lang="en">Shops</name>
       <properties>
-        <property propertyDefinitionRef="propid-22">
+        <property propertyDefinitionRef="propid-28">
           <value>synchronous</value>
         </property>
       </properties>
@@ -294,13 +406,13 @@
       <name xml:lang="en">Calls</name>
       <documentation xml:lang="en">Reads and changes the cart.</documentation>
       <properties>
-        <property propertyDefinitionRef="propid-4">
+        <property propertyDefinitionRef="propid-6">
           <value>{"document":"cart-spec","operationId":"getCart"}</value>
         </property>
-        <property propertyDefinitionRef="propid-17">
+        <property propertyDefinitionRef="propid-22">
           <value>request-response</value>
         </property>
-        <property propertyDefinitionRef="propid-20">
+        <property propertyDefinitionRef="propid-25">
           <value>https</value>
         </property>
       </properties>
@@ -310,19 +422,21 @@
     </relationship>
     <relationship identifier="rel-access..cart..shop-logs" source="id-cart" target="id-shop-logs" xsi:type="Access" accessType="Write">
       <properties>
-        <property propertyDefinitionRef="propid-31">
+        <property propertyDefinitionRef="propid-39">
           <value>cart</value>
         </property>
       </properties>
     </relationship>
     <relationship identifier="rel-access..shop-cluster..shop-logs" source="id-shop-cluster" target="id-shop-logs" xsi:type="Access" accessType="Write">
       <properties>
-        <property propertyDefinitionRef="propid-31">
+        <property propertyDefinitionRef="propid-39">
           <value>cluster</value>
         </property>
       </properties>
     </relationship>
+    <relationship identifier="rel-aggregation..checkout-flow..tell-flow" source="id-checkout-flow" target="id-tell-flow" xsi:type="Aggregation" />
     <relationship identifier="rel-aggregation..checkout..carts" source="id-checkout" target="id-carts" xsi:type="Aggregation" />
+    <relationship identifier="rel-aggregation..checkout..checkout-flow" source="id-checkout" target="id-checkout-flow" xsi:type="Aggregation" />
     <relationship identifier="rel-aggregation..checkout..web" source="id-checkout" target="id-web" xsi:type="Aggregation" />
     <relationship identifier="rel-aggregation..company..ada" source="id-company" target="id-ada" xsi:type="Aggregation" />
     <relationship identifier="rel-aggregation..production..admin-production" source="id-production" target="id-admin-production" xsi:type="Aggregation" />
@@ -332,14 +446,15 @@
     <relationship identifier="rel-aggregation..sales..shop" source="id-sales" target="id-shop" xsi:type="Aggregation" />
     <relationship identifier="rel-aggregation..shop-team..ada" source="id-shop-team" target="id-ada" xsi:type="Aggregation" />
     <relationship identifier="rel-aggregation..shop..cart-rules" source="id-shop" target="id-cart-rules" xsi:type="Aggregation" />
+    <relationship identifier="rel-assignment..customer..checkout-flow" source="id-customer" target="id-checkout-flow" xsi:type="Assignment" />
     <relationship identifier="rel-assignment..shop-cluster..cart-production" source="id-shop-cluster" target="id-cart-production" xsi:type="Assignment" />
     <relationship identifier="rel-association..cart-items..carts" source="id-cart-items" target="id-carts" xsi:type="Association" isDirected="true">
       <name xml:lang="en">cart_items_cart_fk</name>
       <properties>
-        <property propertyDefinitionRef="propid-1">
+        <property propertyDefinitionRef="propid-3">
           <value>cart_id</value>
         </property>
-        <property propertyDefinitionRef="propid-26">
+        <property propertyDefinitionRef="propid-32">
           <value>id</value>
         </property>
       </properties>
@@ -347,10 +462,10 @@
     <relationship identifier="rel-association..cart-items..carts..2" source="id-cart-items" target="id-carts" xsi:type="Association" isDirected="true">
       <name xml:lang="en">references</name>
       <properties>
-        <property propertyDefinitionRef="propid-1">
+        <property propertyDefinitionRef="propid-3">
           <value>cart_id</value>
         </property>
-        <property propertyDefinitionRef="propid-3">
+        <property propertyDefinitionRef="propid-5">
           <value>The cart of the item again.</value>
         </property>
       </properties>
@@ -358,7 +473,7 @@
     <relationship identifier="rel-association..cart-production..shop-logs" source="id-cart-production" target="id-shop-logs" xsi:type="Association" isDirected="true">
       <name xml:lang="en">writes</name>
       <properties>
-        <property propertyDefinitionRef="propid-31">
+        <property propertyDefinitionRef="propid-39">
           <value>cart-production</value>
         </property>
       </properties>
@@ -366,7 +481,7 @@
     <relationship identifier="rel-association..cart..cart-spec" source="id-cart" target="id-cart-spec" xsi:type="Association" isDirected="true">
       <name xml:lang="en">documented by</name>
       <properties>
-        <property propertyDefinitionRef="propid-15">
+        <property propertyDefinitionRef="propid-19">
           <value>getCart</value>
         </property>
       </properties>
@@ -376,6 +491,9 @@
     </relationship>
     <relationship identifier="rel-association..shop-db-production..shop-db" source="id-shop-db-production" target="id-shop-db" xsi:type="Association" isDirected="true">
       <name xml:lang="en">snapshot of</name>
+    </relationship>
+    <relationship identifier="rel-association..shop-team..checkout-flow" source="id-shop-team" target="id-checkout-flow" xsi:type="Association" isDirected="true">
+      <name xml:lang="en">owns</name>
     </relationship>
     <relationship identifier="rel-association..shop-team..shop" source="id-shop-team" target="id-shop" xsi:type="Association" isDirected="true">
       <name xml:lang="en">owns</name>
@@ -399,106 +517,507 @@
     <relationship identifier="rel-composition..shop..web" source="id-shop" target="id-web" xsi:type="Composition" />
     <relationship identifier="rel-realization..admin-production..shop-admin" source="id-admin-production" target="id-shop-admin" xsi:type="Realization" />
     <relationship identifier="rel-realization..cart-production..cart" source="id-cart-production" target="id-cart" xsi:type="Realization" />
+    <relationship identifier="rel-realization..shop-cluster..cart" source="id-shop-cluster" target="id-cart" xsi:type="Realization" />
+    <relationship identifier="rel-serving..cart..checkout-flow" source="id-cart" target="id-checkout-flow" xsi:type="Serving" />
+    <relationship identifier="rel-serving..cart..tell-flow" source="id-cart" target="id-tell-flow" xsi:type="Serving" />
+    <relationship identifier="rel-serving..notifier..tell-flow" source="id-notifier" target="id-tell-flow" xsi:type="Serving" />
+    <relationship identifier="rel-serving..shop-admin..checkout-flow" source="id-shop-admin" target="id-checkout-flow" xsi:type="Serving" />
+    <relationship identifier="rel-serving..web..checkout-flow" source="id-web" target="id-checkout-flow" xsi:type="Serving" />
+    <relationship identifier="rel-triggering..cart..tell-flow" source="id-cart" target="id-tell-flow" xsi:type="Triggering" />
+    <relationship identifier="rel-triggering..customer..checkout-flow" source="id-customer" target="id-checkout-flow" xsi:type="Triggering" />
   </relationships>
   <propertyDefinitions>
     <propertyDefinition identifier="propid-1" type="string">
-      <name xml:lang="en">columns</name>
+      <name xml:lang="en">business_owner</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-2" type="string">
-      <name xml:lang="en">defaultBranch</name>
+      <name xml:lang="en">category</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-3" type="string">
-      <name xml:lang="en">description</name>
+      <name xml:lang="en">columns</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-4" type="string">
-      <name xml:lang="en">documentation</name>
+      <name xml:lang="en">defaultBranch</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-5" type="string">
-      <name xml:lang="en">email</name>
+      <name xml:lang="en">description</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-6" type="string">
-      <name xml:lang="en">engine</name>
+      <name xml:lang="en">documentation</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-7" type="string">
-      <name xml:lang="en">engineVersion</name>
+      <name xml:lang="en">domain</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-8" type="string">
-      <name xml:lang="en">environments</name>
+      <name xml:lang="en">email</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-9" type="string">
-      <name xml:lang="en">external</name>
+      <name xml:lang="en">engine</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-10" type="string">
-      <name xml:lang="en">field</name>
+      <name xml:lang="en">engineVersion</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-11" type="string">
-      <name xml:lang="en">format</name>
+      <name xml:lang="en">environments</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-12" type="string">
-      <name xml:lang="en">kind</name>
+      <name xml:lang="en">external</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-13" type="string">
-      <name xml:lang="en">lifecycle</name>
+      <name xml:lang="en">field</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-14" type="string">
-      <name xml:lang="en">link</name>
+      <name xml:lang="en">format</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-15" type="string">
-      <name xml:lang="en">operationId</name>
+      <name xml:lang="en">kind</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-16" type="string">
-      <name xml:lang="en">origin</name>
+      <name xml:lang="en">lifecycle</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-17" type="string">
-      <name xml:lang="en">pattern</name>
+      <name xml:lang="en">lifecycle_status</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-18" type="string">
-      <name xml:lang="en">picture</name>
+      <name xml:lang="en">link</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-19" type="string">
-      <name xml:lang="en">primaryKey</name>
+      <name xml:lang="en">operationId</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-20" type="string">
-      <name xml:lang="en">protocol</name>
+      <name xml:lang="en">origin</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-21" type="string">
-      <name xml:lang="en">source</name>
+      <name xml:lang="en">owner</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-22" type="string">
-      <name xml:lang="en">style</name>
+      <name xml:lang="en">pattern</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-23" type="string">
-      <name xml:lang="en">summary</name>
+      <name xml:lang="en">picture</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-24" type="string">
-      <name xml:lang="en">tables</name>
+      <name xml:lang="en">primaryKey</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-25" type="string">
-      <name xml:lang="en">tags</name>
+      <name xml:lang="en">protocol</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-26" type="string">
-      <name xml:lang="en">targetColumns</name>
+      <name xml:lang="en">provider</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-27" type="string">
-      <name xml:lang="en">technologies</name>
+      <name xml:lang="en">source</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-28" type="string">
-      <name xml:lang="en">tier</name>
+      <name xml:lang="en">style</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-29" type="string">
-      <name xml:lang="en">type</name>
+      <name xml:lang="en">summary</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-30" type="string">
-      <name xml:lang="en">url</name>
+      <name xml:lang="en">tables</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-31" type="string">
-      <name xml:lang="en">value</name>
+      <name xml:lang="en">tags</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-32" type="string">
-      <name xml:lang="en">version</name>
+      <name xml:lang="en">targetColumns</name>
     </propertyDefinition>
     <propertyDefinition identifier="propid-33" type="string">
+      <name xml:lang="en">technologies</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-34" type="string">
+      <name xml:lang="en">tier</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-35" type="string">
+      <name xml:lang="en">title</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-36" type="string">
+      <name xml:lang="en">trigger</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-37" type="string">
+      <name xml:lang="en">type</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-38" type="string">
+      <name xml:lang="en">url</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-39" type="string">
+      <name xml:lang="en">value</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-40" type="string">
+      <name xml:lang="en">vendor</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-41" type="string">
+      <name xml:lang="en">version</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-42" type="string">
       <name xml:lang="en">x-example-review</name>
     </propertyDefinition>
   </propertyDefinitions>
+  <views>
+    <diagrams>
+      <view identifier="id-admin-deployment" xsi:type="Diagram">
+        <name xml:lang="en">Production of the admin</name>
+        <node identifier="id-admin-deployment..id-production" elementRef="id-production" xsi:type="Element" x="20" y="20" w="200" h="125">
+          <node identifier="id-admin-deployment..id-admin-production" elementRef="id-admin-production" xsi:type="Element" x="40" y="65" w="160" h="60">
+          </node>
+        </node>
+      </view>
+      <view identifier="id-by-hand" xsi:type="Diagram">
+        <name xml:lang="en">By hand</name>
+        <node identifier="id-by-hand..id-cart" elementRef="id-cart" xsi:type="Element" x="340" y="100" w="260" h="160">
+          <node identifier="id-by-hand..id-cart-http" elementRef="id-cart-http" xsi:type="Element" x="360" y="145" w="160" h="60">
+          </node>
+        </node>
+        <node identifier="id-by-hand..id-customer" elementRef="id-customer" xsi:type="Element" x="0" y="320" w="160" h="60">
+          <style>
+            <fillColor r="255" g="255" b="255" a="0" />
+          </style>
+        </node>
+        <node identifier="id-by-hand..id-notifier" elementRef="id-notifier" xsi:type="Element" x="0" y="775" w="160" h="60">
+        </node>
+        <node identifier="id-by-hand..id-web" elementRef="id-web" xsi:type="Element" x="0" y="100" w="160" h="60">
+          <style lineWidth="2">
+            <lineColor r="26" g="63" b="102" a="80" />
+            <fillColor r="67" g="141" b="213" a="80" />
+            <font size="12">
+              <color r="255" g="255" b="255" a="80" />
+            </font>
+          </style>
+        </node>
+        <connection identifier="id-by-hand..id-cart-notifies" relationshipRef="id-cart-notifies" xsi:type="Relationship" source="id-by-hand..id-cart" target="id-by-hand..id-notifier">
+          <style lineWidth="3">
+            <lineColor r="176" g="81" b="10" />
+            <font>
+              <color r="176" g="81" b="10" />
+            </font>
+          </style>
+        </connection>
+        <connection identifier="id-by-hand..id-cart-stores" relationshipRef="id-cart-stores" xsi:type="Relationship" source="id-by-hand..id-cart" target="id-by-hand..id-notifier">
+        </connection>
+        <connection identifier="id-by-hand..id-customer-uses-web" relationshipRef="id-customer-uses-web" xsi:type="Relationship" source="id-by-hand..id-web" target="id-by-hand..id-customer">
+        </connection>
+        <connection identifier="id-by-hand..id-web-calls-cart" relationshipRef="id-web-calls-cart" xsi:type="Relationship" source="id-by-hand..id-cart-http" target="id-by-hand..id-web">
+          <bendpoint x="240" y="60" />
+          <bendpoint x="300" y="60" />
+        </connection>
+        <connection identifier="id-by-hand..id-web-depends-on-cart" relationshipRef="id-web-depends-on-cart" xsi:type="Relationship" source="id-by-hand..id-web" target="id-by-hand..id-cart">
+        </connection>
+      </view>
+      <view identifier="id-cart-inside" xsi:type="Diagram">
+        <name xml:lang="en">Inside the cart</name>
+        <node identifier="id-cart-inside..id-cart" elementRef="id-cart" xsi:type="Element" x="20" y="150" w="390" h="125">
+          <node identifier="id-cart-inside..id-cart-http" elementRef="id-cart-http" xsi:type="Element" x="40" y="195" w="160" h="60">
+          </node>
+          <node identifier="id-cart-inside..id-cart-rules" elementRef="id-cart-rules" xsi:type="Element" x="230" y="195" w="160" h="60">
+          </node>
+        </node>
+        <node identifier="id-cart-inside..id-notifier" elementRef="id-notifier" xsi:type="Element" x="135" y="345" w="160" h="60">
+        </node>
+        <node identifier="id-cart-inside..id-web" elementRef="id-web" xsi:type="Element" x="135" y="20" w="160" h="60">
+          <style lineWidth="2">
+            <lineColor r="26" g="63" b="102" a="80" />
+            <fillColor r="67" g="141" b="213" a="80" />
+            <font size="12">
+              <color r="255" g="255" b="255" a="80" />
+            </font>
+          </style>
+        </node>
+        <connection identifier="id-cart-inside..id-cart-notifies" relationshipRef="id-cart-notifies" xsi:type="Relationship" source="id-cart-inside..id-cart" target="id-cart-inside..id-notifier">
+          <style lineWidth="3">
+            <lineColor r="176" g="81" b="10" />
+            <font>
+              <color r="176" g="81" b="10" />
+            </font>
+          </style>
+          <bendpoint x="225" y="310" />
+        </connection>
+        <connection identifier="id-cart-inside..id-cart-stores" relationshipRef="id-cart-stores" xsi:type="Relationship" source="id-cart-inside..id-cart" target="id-cart-inside..id-notifier">
+          <bendpoint x="205" y="310" />
+        </connection>
+        <connection identifier="id-cart-inside..id-web-calls-cart" relationshipRef="id-web-calls-cart" xsi:type="Relationship" source="id-cart-inside..id-cart-http" target="id-cart-inside..id-web">
+          <bendpoint x="225" y="115" />
+        </connection>
+        <connection identifier="id-cart-inside..id-web-depends-on-cart" relationshipRef="id-web-depends-on-cart" xsi:type="Relationship" source="id-cart-inside..id-web" target="id-cart-inside..id-cart">
+          <bendpoint x="205" y="115" />
+        </connection>
+      </view>
+      <view identifier="id-checkout-of-cart" xsi:type="Diagram">
+        <name xml:lang="en">Checking out in the cart</name>
+        <node identifier="id-checkout-of-cart..id-cart" elementRef="id-cart" xsi:type="Element" x="200" y="312" w="200" h="125">
+          <node identifier="id-checkout-of-cart..id-cart-http" elementRef="id-cart-http" xsi:type="Element" x="220" y="357" w="160" h="60">
+          </node>
+        </node>
+        <node identifier="id-checkout-of-cart..id-checkout-flow" elementRef="id-checkout-flow" xsi:type="Element" x="20" y="166" w="160" h="60">
+        </node>
+        <node identifier="id-checkout-of-cart..id-customer" elementRef="id-customer" xsi:type="Element" x="98" y="20" w="160" h="60">
+          <style>
+            <fillColor r="255" g="255" b="255" a="0" />
+          </style>
+        </node>
+        <node identifier="id-checkout-of-cart..id-notifier" elementRef="id-notifier" xsi:type="Element" x="220" y="523" w="160" h="60">
+        </node>
+        <node identifier="id-checkout-of-cart..id-web" elementRef="id-web" xsi:type="Element" x="220" y="166" w="160" h="60">
+          <style lineWidth="2">
+            <lineColor r="26" g="63" b="102" a="80" />
+            <fillColor r="67" g="141" b="213" a="80" />
+            <font size="12">
+              <color r="255" g="255" b="255" a="80" />
+            </font>
+          </style>
+        </node>
+        <connection identifier="id-checkout-of-cart..id-cart-notifies" relationshipRef="id-cart-notifies" xsi:type="Relationship" source="id-checkout-of-cart..id-cart" target="id-checkout-of-cart..id-notifier">
+          <label xml:lang="en">3, 4</label>
+          <style lineWidth="3">
+            <lineColor r="176" g="81" b="10" />
+            <font>
+              <color r="176" g="81" b="10" />
+            </font>
+          </style>
+        </connection>
+        <connection identifier="id-checkout-of-cart..id-customer-uses-web" relationshipRef="id-customer-uses-web" xsi:type="Relationship" source="id-checkout-of-cart..id-web" target="id-checkout-of-cart..id-customer">
+          <label xml:lang="en">1: Shops</label>
+          <bendpoint x="300" y="123" />
+        </connection>
+        <connection identifier="id-checkout-of-cart..id-web-calls-cart" relationshipRef="id-web-calls-cart" xsi:type="Relationship" source="id-checkout-of-cart..id-cart-http" target="id-checkout-of-cart..id-web">
+          <label xml:lang="en">2, 5: Calls</label>
+        </connection>
+        <connection identifier="id-checkout-of-cart..rel-assignment..customer..checkout-flow" relationshipRef="rel-assignment..customer..checkout-flow" xsi:type="Relationship" source="id-checkout-of-cart..id-customer" target="id-checkout-of-cart..id-checkout-flow">
+          <bendpoint x="178" y="123" />
+        </connection>
+        <connection identifier="id-checkout-of-cart..rel-triggering..customer..checkout-flow" relationshipRef="rel-triggering..customer..checkout-flow" xsi:type="Relationship" source="id-checkout-of-cart..id-customer" target="id-checkout-of-cart..id-checkout-flow">
+          <bendpoint x="90" y="123" />
+        </connection>
+      </view>
+      <view identifier="id-checkout-steps" xsi:type="Diagram">
+        <name xml:lang="en">Checking out</name>
+        <node identifier="id-checkout-steps..id-cart" elementRef="id-cart" xsi:type="Element" x="200" y="312" w="200" h="125">
+          <node identifier="id-checkout-steps..id-cart-http" elementRef="id-cart-http" xsi:type="Element" x="220" y="357" w="160" h="60">
+          </node>
+        </node>
+        <node identifier="id-checkout-steps..id-checkout-flow" elementRef="id-checkout-flow" xsi:type="Element" x="20" y="166" w="160" h="60">
+        </node>
+        <node identifier="id-checkout-steps..id-customer" elementRef="id-customer" xsi:type="Element" x="98" y="20" w="160" h="60">
+          <style>
+            <fillColor r="255" g="255" b="255" a="0" />
+          </style>
+        </node>
+        <node identifier="id-checkout-steps..id-notifier" elementRef="id-notifier" xsi:type="Element" x="220" y="523" w="160" h="60">
+        </node>
+        <node identifier="id-checkout-steps..id-web" elementRef="id-web" xsi:type="Element" x="220" y="166" w="160" h="60">
+          <style lineWidth="2">
+            <lineColor r="26" g="63" b="102" a="80" />
+            <fillColor r="67" g="141" b="213" a="80" />
+            <font size="12">
+              <color r="255" g="255" b="255" a="80" />
+            </font>
+          </style>
+        </node>
+        <connection identifier="id-checkout-steps..id-cart-notifies" relationshipRef="id-cart-notifies" xsi:type="Relationship" source="id-checkout-steps..id-cart" target="id-checkout-steps..id-notifier">
+          <label xml:lang="en">3, 4</label>
+          <style lineWidth="3">
+            <lineColor r="176" g="81" b="10" />
+            <font>
+              <color r="176" g="81" b="10" />
+            </font>
+          </style>
+        </connection>
+        <connection identifier="id-checkout-steps..id-customer-uses-web" relationshipRef="id-customer-uses-web" xsi:type="Relationship" source="id-checkout-steps..id-web" target="id-checkout-steps..id-customer">
+          <label xml:lang="en">1: Shops</label>
+          <bendpoint x="300" y="123" />
+        </connection>
+        <connection identifier="id-checkout-steps..id-web-calls-cart" relationshipRef="id-web-calls-cart" xsi:type="Relationship" source="id-checkout-steps..id-cart-http" target="id-checkout-steps..id-web">
+          <label xml:lang="en">2, 5: Calls</label>
+        </connection>
+        <connection identifier="id-checkout-steps..rel-assignment..customer..checkout-flow" relationshipRef="rel-assignment..customer..checkout-flow" xsi:type="Relationship" source="id-checkout-steps..id-customer" target="id-checkout-steps..id-checkout-flow">
+          <bendpoint x="178" y="123" />
+        </connection>
+        <connection identifier="id-checkout-steps..rel-triggering..customer..checkout-flow" relationshipRef="rel-triggering..customer..checkout-flow" xsi:type="Relationship" source="id-checkout-steps..id-customer" target="id-checkout-steps..id-checkout-flow">
+          <bendpoint x="90" y="123" />
+        </connection>
+      </view>
+      <view identifier="id-no-frontend" xsi:type="Diagram">
+        <name xml:lang="en">Without the frontend</name>
+        <node identifier="id-no-frontend..id-customer" elementRef="id-customer" xsi:type="Element" x="20" y="330" w="160" h="60">
+          <style>
+            <fillColor r="255" g="255" b="255" a="0" />
+          </style>
+        </node>
+        <node identifier="id-no-frontend..id-notifier" elementRef="id-notifier" xsi:type="Element" x="350" y="130" w="160" h="60">
+        </node>
+        <node identifier="id-no-frontend..id-shop" elementRef="id-shop" xsi:type="Element" x="20" y="20" w="240" h="280">
+          <node identifier="id-no-frontend..id-cart" elementRef="id-cart" xsi:type="Element" x="40" y="65" w="200" h="215">
+            <node identifier="id-no-frontend..id-cart-http" elementRef="id-cart-http" xsi:type="Element" x="60" y="110" w="160" h="60">
+            </node>
+            <node identifier="id-no-frontend..id-cart-rules" elementRef="id-cart-rules" xsi:type="Element" x="60" y="200" w="160" h="60">
+            </node>
+          </node>
+        </node>
+        <connection identifier="id-no-frontend..id-cart-notifies" relationshipRef="id-cart-notifies" xsi:type="Relationship" source="id-no-frontend..id-cart" target="id-no-frontend..id-notifier">
+          <style lineWidth="3">
+            <lineColor r="176" g="81" b="10" />
+            <font>
+              <color r="176" g="81" b="10" />
+            </font>
+          </style>
+        </connection>
+      </view>
+      <view identifier="id-production-deployment" xsi:type="Diagram">
+        <name xml:lang="en">Production</name>
+        <node identifier="id-production-deployment..id-production" elementRef="id-production" xsi:type="Element" x="20" y="20" w="240" h="370">
+          <node identifier="id-production-deployment..id-admin-production" elementRef="id-admin-production" xsi:type="Element" x="40" y="65" w="160" h="60">
+          </node>
+          <node identifier="id-production-deployment..id-shop-cluster" elementRef="id-shop-cluster" xsi:type="Element" x="40" y="155" w="200" h="215">
+            <node identifier="id-production-deployment..id-cart-production" elementRef="id-cart-production" xsi:type="Element" x="60" y="200" w="160" h="60">
+            </node>
+            <node identifier="id-production-deployment..id-shop-node" elementRef="id-shop-node" xsi:type="Element" x="60" y="290" w="160" h="60">
+            </node>
+          </node>
+        </node>
+      </view>
+      <view identifier="id-public-parts" xsi:type="Diagram">
+        <name xml:lang="en">What is public</name>
+        <node identifier="id-public-parts..id-shop" elementRef="id-shop" xsi:type="Element" x="20" y="20" w="200" h="125">
+          <node identifier="id-public-parts..id-web" elementRef="id-web" xsi:type="Element" x="40" y="65" w="160" h="60">
+            <style lineWidth="2">
+              <lineColor r="26" g="63" b="102" a="80" />
+              <fillColor r="67" g="141" b="213" a="80" />
+              <font size="12">
+                <color r="255" g="255" b="255" a="80" />
+              </font>
+            </style>
+          </node>
+        </node>
+      </view>
+      <view identifier="id-shop-context" xsi:type="Diagram">
+        <name xml:lang="en">Around the shop</name>
+        <node identifier="id-shop-context..id-customer" elementRef="id-customer" xsi:type="Element" x="135" y="20" w="160" h="60">
+          <style>
+            <fillColor r="255" g="255" b="255" a="0" />
+          </style>
+        </node>
+        <node identifier="id-shop-context..id-notifier" elementRef="id-notifier" xsi:type="Element" x="135" y="345" w="160" h="60">
+        </node>
+        <node identifier="id-shop-context..id-shop" elementRef="id-shop" xsi:type="Element" x="20" y="150" w="390" h="125">
+          <node identifier="id-shop-context..id-cart" elementRef="id-cart" xsi:type="Element" x="40" y="195" w="160" h="60">
+          </node>
+          <node identifier="id-shop-context..id-web" elementRef="id-web" xsi:type="Element" x="230" y="195" w="160" h="60">
+            <style lineWidth="2">
+              <lineColor r="26" g="63" b="102" a="80" />
+              <fillColor r="67" g="141" b="213" a="80" />
+              <font size="12">
+                <color r="255" g="255" b="255" a="80" />
+              </font>
+            </style>
+          </node>
+        </node>
+        <connection identifier="id-shop-context..id-cart-notifies" relationshipRef="id-cart-notifies" xsi:type="Relationship" source="id-shop-context..id-cart" target="id-shop-context..id-notifier">
+          <style lineWidth="3">
+            <lineColor r="176" g="81" b="10" />
+            <font>
+              <color r="176" g="81" b="10" />
+            </font>
+          </style>
+          <bendpoint x="225" y="310" />
+        </connection>
+        <connection identifier="id-shop-context..id-cart-stores" relationshipRef="id-cart-stores" xsi:type="Relationship" source="id-shop-context..id-cart" target="id-shop-context..id-notifier">
+          <bendpoint x="205" y="310" />
+        </connection>
+        <connection identifier="id-shop-context..id-customer-uses-web" relationshipRef="id-customer-uses-web" xsi:type="Relationship" source="id-shop-context..id-web" target="id-shop-context..id-customer">
+        </connection>
+      </view>
+      <view identifier="id-shop-inside" xsi:type="Diagram">
+        <name xml:lang="en">Inside the shop</name>
+        <node identifier="id-shop-inside..id-customer" elementRef="id-customer" xsi:type="Element" x="20" y="130" w="160" h="60">
+          <style>
+            <fillColor r="255" g="255" b="255" a="0" />
+          </style>
+        </node>
+        <node identifier="id-shop-inside..id-notifier" elementRef="id-notifier" xsi:type="Element" x="850" y="130" w="160" h="60">
+        </node>
+        <node identifier="id-shop-inside..id-shop" elementRef="id-shop" xsi:type="Element" x="270" y="20" w="490" h="280">
+          <node identifier="id-shop-inside..id-cart" elementRef="id-cart" xsi:type="Element" x="540" y="65" w="200" h="215">
+            <node identifier="id-shop-inside..id-cart-http" elementRef="id-cart-http" xsi:type="Element" x="560" y="110" w="160" h="60">
+            </node>
+            <node identifier="id-shop-inside..id-cart-rules" elementRef="id-cart-rules" xsi:type="Element" x="560" y="200" w="160" h="60">
+            </node>
+          </node>
+          <node identifier="id-shop-inside..id-web" elementRef="id-web" xsi:type="Element" x="290" y="143" w="160" h="60">
+            <style lineWidth="2">
+              <lineColor r="26" g="63" b="102" a="80" />
+              <fillColor r="67" g="141" b="213" a="80" />
+              <font size="12">
+                <color r="255" g="255" b="255" a="80" />
+              </font>
+            </style>
+          </node>
+        </node>
+        <connection identifier="id-shop-inside..id-cart-notifies" relationshipRef="id-cart-notifies" xsi:type="Relationship" source="id-shop-inside..id-cart" target="id-shop-inside..id-notifier">
+          <style lineWidth="3">
+            <lineColor r="176" g="81" b="10" />
+            <font>
+              <color r="176" g="81" b="10" />
+            </font>
+          </style>
+        </connection>
+        <connection identifier="id-shop-inside..id-customer-uses-web" relationshipRef="id-customer-uses-web" xsi:type="Relationship" source="id-shop-inside..id-web" target="id-shop-inside..id-customer">
+        </connection>
+        <connection identifier="id-shop-inside..id-web-calls-cart" relationshipRef="id-web-calls-cart" xsi:type="Relationship" source="id-shop-inside..id-cart-http" target="id-shop-inside..id-web">
+        </connection>
+        <connection identifier="id-shop-inside..id-web-depends-on-cart" relationshipRef="id-web-depends-on-cart" xsi:type="Relationship" source="id-shop-inside..id-web" target="id-shop-inside..id-cart">
+        </connection>
+      </view>
+      <view identifier="id-whole" xsi:type="Diagram">
+        <name xml:lang="en">Whole shop</name>
+        <documentation xml:lang="en">Everything, with who uses it.</documentation>
+        <properties>
+          <property propertyDefinitionRef="propid-35">
+            <value>The whole shop</value>
+          </property>
+          <property propertyDefinitionRef="propid-18">
+            <value>https://wiki.example.com/views</value>
+          </property>
+          <property propertyDefinitionRef="propid-21">
+            <value>Shop team</value>
+          </property>
+        </properties>
+        <node identifier="id-whole..id-customer" elementRef="id-customer" xsi:type="Element" x="230" y="20" w="160" h="60">
+          <style>
+            <fillColor r="255" g="255" b="255" a="0" />
+          </style>
+        </node>
+        <node identifier="id-whole..id-notifier" elementRef="id-notifier" xsi:type="Element" x="230" y="345" w="160" h="60">
+        </node>
+        <node identifier="id-whole..id-shop" elementRef="id-shop" xsi:type="Element" x="20" y="150" w="580" h="125">
+          <node identifier="id-whole..id-cart" elementRef="id-cart" xsi:type="Element" x="40" y="195" w="160" h="60">
+          </node>
+          <node identifier="id-whole..id-shop-admin" elementRef="id-shop-admin" xsi:type="Element" x="230" y="195" w="160" h="60">
+          </node>
+          <node identifier="id-whole..id-web" elementRef="id-web" xsi:type="Element" x="420" y="195" w="160" h="60">
+            <style lineWidth="2">
+              <lineColor r="26" g="63" b="102" a="80" />
+              <fillColor r="67" g="141" b="213" a="80" />
+              <font size="12">
+                <color r="255" g="255" b="255" a="80" />
+              </font>
+            </style>
+          </node>
+        </node>
+        <connection identifier="id-whole..id-cart-notifies" relationshipRef="id-cart-notifies" xsi:type="Relationship" source="id-whole..id-cart" target="id-whole..id-notifier">
+          <style lineWidth="3">
+            <lineColor r="176" g="81" b="10" />
+            <font>
+              <color r="176" g="81" b="10" />
+            </font>
+          </style>
+          <bendpoint x="320" y="310" />
+        </connection>
+        <connection identifier="id-whole..id-cart-stores" relationshipRef="id-cart-stores" xsi:type="Relationship" source="id-whole..id-cart" target="id-whole..id-notifier">
+          <bendpoint x="300" y="310" />
+        </connection>
+        <connection identifier="id-whole..id-customer-uses-web" relationshipRef="id-customer-uses-web" xsi:type="Relationship" source="id-whole..id-web" target="id-whole..id-customer">
+        </connection>
+      </view>
+    </diagrams>
+  </views>
 </model>

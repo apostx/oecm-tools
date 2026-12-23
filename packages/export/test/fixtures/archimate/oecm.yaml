@@ -1,5 +1,5 @@
 # Every construct that the ArchiMate exporter writes, as spec/formats/archimate.md maps it.
-oecm: '1.0'
+oecm: '1.1'
 name: Example shop
 description: The shop of Example Corp & its data.
 links: [{ url: 'https://wiki.example.com/shop' }]
@@ -41,7 +41,8 @@ components:
     name: Cart service
     system: shop
     kind: service
-    properties: { tier: gold }
+    lifecycle: deprecated
+    properties: { tier: gold, domain: Baskets }
     documentation: [{ document: cart-spec, operationId: getCart }]
   cart-rules:
     name: Cart rules
@@ -93,6 +94,7 @@ resources:
     name: Shop cluster
     environment: production
     kind: kubernetes-cluster
+    provider: aws
     system: shop
   shop-node: { name: Shop node, parent: shop-cluster, environment: production, kind: vm }
 deployments:
@@ -129,10 +131,101 @@ interactions:
     source: cart
     target: notifier
     pattern: batch
+    tags: [batch]
     dataAccess:
       - { table: carts, mode: read-write, description: Keeps the carts }
       - { table: cart-items, mode: read, columns: [cart_id] }
       - { table: carts, mode: write }
+flows:
+  checkout-flow:
+    name: Check out
+    title: Check-out
+    domain: checkout
+    owner: shop-team
+    trigger: A customer goes to the till.
+    description: From the basket to the receipt.
+    startedBy: [customer]
+    phases: [{ id: basket, name: The basket, start: open }]
+    steps:
+      - { kind: interaction, id: open, interaction: customer-uses-web }
+      - { kind: interaction, interaction: web-calls-cart }
+      - kind: choice
+        branches:
+          - condition: The basket is empty.
+            steps: [{ kind: end, outcome: cancelled }]
+          - condition: Else.
+            default: true
+            steps:
+              - { kind: action, performer: shop-admin, description: Someone packs. }
+              - { kind: subflow, flow: tell-flow }
+              - { kind: subflow, flow: tell-flow }
+      - kind: interaction
+        interaction: web-calls-cart
+        leg: response
+        onFailure:
+          description: The cart does not answer.
+          steps: [{ kind: action, performer: customer, description: Tries again. }]
+  tell-flow:
+    name: Tell the customer
+    startedBy: [cart]
+    steps: [{ kind: interaction, interaction: cart-notifies }]
+views:
+  whole:
+    name: Whole shop
+    title: The whole shop
+    description: Everything, with who uses it.
+    owner: shop-team
+    links: [{ url: 'https://wiki.example.com/views' }]
+    kind: landscape
+    animation: [[customer], [shop]]
+  shop-context: { name: Around the shop, kind: context, scope: shop }
+  shop-inside:
+    name: Inside the shop
+    kind: container
+    scope: shop
+    include: { all: true, elements: [cart-rules] }
+    exclude: { elements: [shop-admin], relationshipTags: [batch] }
+    layout: { direction: left-right, rankSeparation: 90, nodeSeparation: 30 }
+  cart-inside: { name: Inside the cart, kind: component, scope: cart }
+  public-parts:
+    name: What is public
+    kind: filtered
+    base: shop-inside
+    filter: { mode: include, tags: [public] }
+  no-frontend:
+    name: Without the frontend
+    kind: filtered
+    base: shop-inside
+    filter: { mode: exclude, tags: [frontend] }
+  production-deployment: { name: Production, kind: deployment, environment: production }
+  admin-deployment:
+    { name: Production of the admin, kind: deployment, environment: production, scope: shop-admin }
+  checkout-steps: { name: Checking out, kind: dynamic, flow: checkout-flow }
+  checkout-of-cart: { name: Checking out in the cart, kind: dynamic, flow: checkout-flow, scope: cart }
+  by-hand:
+    name: By hand
+    kind: landscape
+    include: { around: [notifier], relationships: [web-calls-cart], elementTags: [person] }
+    layout: { automatic: false }
+    positions:
+      - { element: web, x: -40, y: 100 }
+      - { element: cart, x: 300, y: 100, width: 260, height: 160 }
+    vertices: [{ relationship: web-calls-cart, points: [{ x: 200, y: 60 }, { x: 260, y: 60 }] }]
+  nothing: { name: Nothing, kind: landscape, include: { elementTags: [missing] } }
+  cart-tables: { name: Tables, kind: data, scope: shop-db }
+styles:
+  frontends:
+    target: element
+    tag: frontend
+    shape: web-browser
+    background: '#438dd5'
+    stroke: '#1a3f66'
+    color: '#ffffff'
+    fontSize: 12
+    strokeWidth: 2
+    opacity: 80
+  outsiders: { target: element, tag: External, background: none }
+  events: { target: relationship, tag: asynchronous, color: '#b0510a', thickness: 3, line: dashed }
 relationships:
   web-depends-on-cart: { type: depends-on, source: web, target: cart }
   cart-reads-carts: { type: reads, source: cart, target: carts }

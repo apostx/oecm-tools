@@ -11,7 +11,7 @@ tests that the pages name are the tests of that tooling.
 | [Backstage Catalog](backstage.md) | `backstage`     | Domains, systems, components, APIs, resources, groups, users | supported                                                                  |
 | [FINOS CALM](calm.md)             | `calm`          | Architecture, deployment, flows                              | partial: no decorators, timelines, evidence, patterns                      |
 | [Structurizr](structurizr.md)     | `structurizr`   | Architecture (C4), deployment, flows                         | partial: no custom elements, deployment groups, image views, tool settings |
-| [ArchiMate](archimate.md)         | `archimate`     | Domains, teams, architecture, data, deployment               | partial: no behaviour, motivation, strategy elements, diagrams             |
+| [ArchiMate](archimate.md)         | `archimate`     | Domains, teams, architecture, data, deployment, flows, views | partial: no motivation, strategy, application behaviour elements           |
 | [BPMN](bpmn.md)                   | `bpmn`          | Business flows                                               | partial: no collaborations, choreographies, process data, loops            |
 | [SQL DDL](sql.md)                 | `sql`           | Database structure and rows, for PostgreSQL and MySQL        | partial: no views, generated columns, partitions, routines                 |
 | [MongoDB](mongodb.md)             | `mongodb`       | Document collections, their schemas, indexes and documents   | partial: no views, capped collections, limits of values, partial indexes   |

@@ -23,6 +23,7 @@ const SCOPE: Record<string, readonly string[]> = {
     ...['domains', 'groups', 'people', 'actors', 'systems', 'components', 'interfaces'],
     ...['dataStores', 'tables', 'dataSnapshots', 'logSources', 'environments', 'resources'],
     ...['deployments', 'repositories', 'documents', 'interactions', 'relationships'],
+    ...['flows', 'views', 'styles'],
   ],
   asyncapi: ['interfaces', 'operations', 'messages', 'channels', 'types', 'securitySchemes'],
   avro: ['interfaces', 'operations', 'messages', 'types'],
@@ -66,6 +67,12 @@ const ELSEWHERE = 'Requests and types that no message refers to are written by o
 const NO_DOCUMENT = 'An interface without operations of the format has no document';
 
 const UNWRITTEN: Record<string, readonly Unwritten[]> = {
+  archimate: [
+    ['platform', '/models/0/flows/ordering-flow/steps', 'Not in the file', 'Steps are in BPMN'],
+    ['own', '/flows/checkout-flow/steps', 'Not in the file', 'Steps are in BPMN'],
+    ['own', '/flows/checkout-flow/phases', 'Not in the file', 'Phases are in BPMN'],
+    ['own', '/views/cart-tables', 'Views', 'Data views are in DBML'],
+  ],
   documents: [
     ['own', '/documents/orders-openapi/name', 'Coverage matrix', 'Names are in ArchiMate'],
     ['own', '/documents/published', 'Coverage matrix', 'A document without content'],

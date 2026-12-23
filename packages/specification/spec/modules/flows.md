@@ -135,8 +135,9 @@ flows:
 
 ## Export
 
-| Format                                         | What it writes                                                           |
-| ---------------------------------------------- | ------------------------------------------------------------------------ |
-| [BPMN](../formats/bpmn.md)                     | A process with a diagram for each flow, holding the flows that it calls  |
-| [CALM](../formats/calm.md#flows)               | A flow with a transition for each interaction step                       |
-| [Structurizr](../formats/structurizr.md#flows) | A dynamic view for each flow, with parallel sequences for parallel steps |
+| Format                                         | What it writes                                                                                        |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [BPMN](../formats/bpmn.md)                     | A process with a diagram for each flow, holding the flows that it calls                               |
+| [CALM](../formats/calm.md#flows)               | A flow with a transition for each interaction step                                                    |
+| [Structurizr](../formats/structurizr.md#flows) | A dynamic view for each flow, with parallel sequences for parallel steps                              |
+| [ArchiMate](../formats/archimate.md#views)     | A business process for each flow, what takes part in it, and a diagram with its numbered interactions |

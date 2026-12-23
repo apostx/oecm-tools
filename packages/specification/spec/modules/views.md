@@ -155,4 +155,5 @@ those, and their own for the tags that no style names.
 | Format                                         | What it writes                                                                                                                              |
 | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Structurizr](../formats/structurizr.md#views) | Every kind of view but data views, and the styles                                                                                           |
+| [ArchiMate](../formats/archimate.md#views)     | Every kind of view but data views as diagrams, with the colours and widths of the styles                                                    |
 | [DBML](../formats/dbml.md)                     | Data views as diagram views, their notes as sticky notes, and the colours of tables, groups, references, lineage, notes, elements and links |

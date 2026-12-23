@@ -6,7 +6,18 @@
 
 import { MODEL_RECORD_MEMBERS } from '@oecm/core';
 import type { Exporter } from './index.ts';
-import { compare, list, record, splitId, text, texts, View, type Json } from './view.ts';
+import {
+  compare,
+  elementTags,
+  list,
+  record,
+  splitId,
+  styleOf,
+  text,
+  texts,
+  View,
+  type Json,
+} from './view.ts';
 
 const INDENT = '  ';
 
@@ -1256,24 +1267,6 @@ const CATEGORY_WORDS: Record<string, string> = {
   notes: 'sticky note',
   domains: 'table group for domain',
 };
-
-/** The tags of an entity and its kind, which element styles name. */
-function elementTags(entity: Json): string[] {
-  return [...texts(entity['tags']), ...texts([entity['kind']])];
-}
-
-/**
- * The members of the styles of a target with one of the tags, in the order of their identifiers;
- * later styles add to earlier ones.
- */
-function styleOf(view: View, target: string, tags: readonly string[]): Json {
-  const merged: Json = {};
-  for (const [, style] of view.all('styles')) {
-    if (style['target'] !== target || !tags.includes(String(style['tag']))) continue;
-    Object.assign(merged, style);
-  }
-  return merged;
-}
 
 /** The line colour of the relationship styles of the tags of a relation or derivation. */
 function lineColor(view: View, entity: Json): string[] {

@@ -9,6 +9,14 @@ whose repository held the tooling until then.
 
 ## [Unreleased]
 
+### Added
+
+- The ArchiMate export writes flows as business processes, with what starts them and takes part in
+  them; the views of the model as diagrams, or generated ones: the landscape, and one for each
+  domain, system, component with parts, environment and flow, with a layout; the relationship
+  between a resource and what runs on it; and the properties that ArchiPulse groups and colours
+  elements by. Archi and ArchiPulse show them as they are.
+
 ## [1.1.0] - 2026-12-22
 
 The tooling of version 1.1 of the specification. It reads models of 1.0 and 1.1 and exports a model

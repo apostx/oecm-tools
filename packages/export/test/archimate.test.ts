@@ -7,11 +7,21 @@ import { describe, expect, it } from 'vitest';
 import { archimate } from '../src/index.ts';
 import { archimateId, ELEMENTS } from '../src/archimate.ts';
 import { ELEMENT_TYPES, MEMBERS, RELATIONSHIP_TYPES, VALUES } from './archimate-definition.ts';
-import { expectGolden, loadExample, messages, modelOf, repository } from './helpers.ts';
+import {
+  expectGolden,
+  loadExample,
+  messages,
+  modelOf,
+  repository,
+  specification,
+} from './helpers.ts';
 
 type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-const ARRAYS = new Set(['element', 'relationship', 'property', 'propertyDefinition', 'name']);
+const ARRAYS = new Set([
+  ...['element', 'relationship', 'property', 'propertyDefinition', 'name'],
+  ...['view', 'node', 'connection', 'bendpoint', 'label'],
+]);
 const parser = new XMLParser({
   ignoreAttributes: false,
   attributeNamePrefix: '',
@@ -130,6 +140,11 @@ function expectReadBack(result: ModelResult, content: string): void {
 
   // Relationships derived from members, as the rows of Relationships give them.
   const derived: string[] = [];
+  /** Adds a relationship that several members give, once. */
+  const once = (type: string, source: unknown, target: unknown): void => {
+    if (!derived.includes(`${type} ${id(String(source))} ${id(String(target))}`))
+      add(type, source, target);
+  };
   const add = (type: string, source: unknown, target: unknown): void => {
     if (typeof source === 'string' && typeof target === 'string') {
       derived.push(`${type} ${id(source)} ${id(target)}`);
@@ -174,10 +189,34 @@ function expectReadBack(result: ModelResult, content: string): void {
   }
   for (const [key, deployment] of all('deployments')) {
     add('Realization', key, deployment['component'] ?? deployment['system']);
-    for (const resource of deployment['resources'] ?? []) add('Assignment', resource, key);
+    for (const resource of deployment['resources'] ?? []) {
+      add('Assignment', resource, key);
+      once('Realization', resource, deployment['component'] ?? deployment['system']);
+    }
     add('Aggregation', deployment['environment'], key);
   }
-  for (const [, entities] of Object.entries(normalized)) {
+  for (const [key, flow] of all('flows')) {
+    add('Aggregation', flow['domain'], key);
+    for (const starter of flow['startedBy'] ?? []) add('Triggering', starter, key);
+    const steps = (list: Json[] = []): void => {
+      for (const step of list) {
+        const { source, target } = normalized['interactions']?.[step['interaction']] ?? {};
+        for (const end of [source, target, step['performer']]) {
+          if (end === undefined) continue;
+          if (normalized['actors']?.[end] !== undefined) once('Assignment', end, key);
+          else once('Serving', normalized['interfaces']?.[end]?.['provider'] ?? end, key);
+        }
+        if (step['kind'] === 'subflow') once('Aggregation', key, step['flow']);
+        for (const branch of step['branches'] ?? []) steps(branch['steps']);
+        steps(step['onFailure']?.['steps']);
+        steps(step['onTimeout']?.['steps']);
+      }
+    };
+    steps(flow['steps']);
+  }
+  for (const [collection, entities] of Object.entries(normalized)) {
+    // The owner of a view is a property of it.
+    if (collection === 'views') continue;
     if (entities === null || typeof entities !== 'object' || Array.isArray(entities)) continue;
     for (const [key, entity] of Object.entries(entities as Json)) {
       if (entity === null || typeof entity !== 'object') continue;
@@ -230,6 +269,85 @@ function expectReadBack(result: ModelResult, content: string): void {
   expect(edges(file, (r) => !String(r['identifier']).startsWith('rel-'))).toEqual(own.sort());
 }
 
+interface Rectangle {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+const rectangle = (node: Json): Rectangle => ({
+  x: Number(node['x']),
+  y: Number(node['y']),
+  w: Number(node['w']),
+  h: Number(node['h']),
+});
+
+/** The diagrams of a file by identifier: the elements with the one each is in, and what connects. */
+function diagrams(file: Read): Map<string, { nodes: string[]; connections: string[] }> {
+  const views = (file.model['views']?.['diagrams']?.['view'] ?? []) as Json[];
+  return new Map(
+    views.map((view) => {
+      const nodes: string[] = [];
+      const walk = (node: Json, above: string): void => {
+        nodes.push(`${above}${node['elementRef']}`);
+        for (const child of node['node'] ?? []) walk(child, `${node['elementRef']} > `);
+      };
+      for (const node of view['node'] ?? []) walk(node, '');
+      const connections = (view['connection'] ?? []).map((c: Json) => c['relationshipRef']);
+      return [view['identifier'], { nodes, connections }];
+    }),
+  );
+}
+
+/**
+ * Checks that each diagram can be drawn: a node for each element once, inside the one that holds
+ * it and beside its neighbours, and connections between the nodes of the ends of a relationship.
+ */
+function expectDrawn(content: string): void {
+  const file = read(content);
+  const identifiers = new Set<string>([...file.elements.keys(), ...file.relationships.keys()]);
+  const unique = (identifier: string): void => {
+    expect(identifiers.has(identifier), identifier).toBe(false);
+    identifiers.add(identifier);
+  };
+  for (const view of (file.model['views']?.['diagrams']?.['view'] ?? []) as Json[]) {
+    unique(view['identifier']);
+    const elements = new Map<string, string>();
+    const walk = (nodes: Json[], outside: Rectangle): void => {
+      nodes.forEach((node, index) => {
+        unique(node['identifier']);
+        expect(file.elements.has(node['elementRef']), node['identifier']).toBe(true);
+        expect([...elements.values()]).not.toContain(node['elementRef']);
+        elements.set(node['identifier'], node['elementRef']);
+        const { x, y, w, h } = rectangle(node);
+        const fits =
+          x >= outside.x &&
+          y >= outside.y &&
+          x + w <= outside.x + outside.w &&
+          y + h <= outside.y + outside.h;
+        expect(fits, `${node['identifier']} is inside what holds it`).toBe(true);
+        for (const other of nodes.slice(index + 1).map(rectangle)) {
+          const apart =
+            x + w <= other.x ||
+            other.x + other.w <= x ||
+            y + h <= other.y ||
+            other.y + other.h <= y;
+          expect(apart, `${node['identifier']} covers no other`).toBe(true);
+        }
+        walk(node['node'] ?? [], { x, y, w, h });
+      });
+    };
+    walk(view['node'] ?? [], { x: 0, y: 0, w: Infinity, h: Infinity });
+    expect(elements.size, view['identifier']).toBeGreaterThan(0);
+    for (const connection of view['connection'] ?? []) {
+      unique(connection['identifier']);
+      const relationship = file.relationships.get(connection['relationshipRef'])!;
+      expect(elements.get(connection['source'])).toBe(relationship['source']);
+      expect(elements.get(connection['target'])).toBe(relationship['target']);
+    }
+  }
+}
+
 describe('ArchiMate export', () => {
   it('exports the example as expected', async () => {
     const result = archimate.export(await loadExample());
@@ -243,10 +361,14 @@ describe('ArchiMate export', () => {
     expect(messages(result)).toEqual([
       'export-changed: XML 1.0 cannot hold the control characters of "description"; they are left out',
       'export-left-out: ArchiMate has no element for the target of the relationship; it is left out',
+      'export-left-out: the view shows no element of ArchiMate, so it is left out',
+      'export-ignored-member: ArchiMate has no place for "animation" of views; it is left out',
     ]);
     expect(result.diagnostics.map((diagnostic) => diagnostic.path)).toEqual([
       '/interactions/web-calls-cart/description',
       '/relationships/shop-about-basket/target',
+      '/views/nothing',
+      '/views/whole/animation',
     ]);
     await expectGolden('archimate', result);
   });
@@ -279,10 +401,30 @@ describe('ArchiMate export', () => {
       ['source', 'https://git.example.com/shop/tree/main/web/'],
       ['tags', 'frontend, public'],
       ['technologies', 'TypeScript, React 19'],
+      ['domain', 'Kasse'],
+      ['business_owner', 'Shop team'],
+      ['lifecycle_status', 'Production'],
     ]);
+    // A property of the entity stays; the owner is that of the system.
     expect(properties(file.elements.get('id-cart')!, file.keys)).toEqual([
       ['kind', 'service'],
+      ['lifecycle', 'deprecated'],
+      ['domain', 'Baskets'],
       ['tier', 'gold'],
+      ['business_owner', 'Shop team'],
+      ['lifecycle_status', 'Retiring'],
+    ]);
+    expect(properties(file.elements.get('id-shop-cluster')!, file.keys)).toEqual([
+      ['kind', 'kubernetes-cluster'],
+      ['provider', 'aws'],
+      ['category', 'kubernetes-cluster'],
+      ['vendor', 'aws'],
+    ]);
+    expect(properties(file.elements.get('id-checkout-flow')!, file.keys)).toEqual([
+      ['title', 'Check-out'],
+      ['trigger', 'A customer goes to the till.'],
+      ['domain', 'Kasse'],
+      ['business_owner', 'Shop team'],
     ]);
     expect(properties(file.elements.get('id-carts')!, file.keys)).toContainEqual([
       'columns',
@@ -298,6 +440,360 @@ describe('ArchiMate export', () => {
     expect(textOf(access['documentation'])).toBe('Keeps the carts');
   });
 
+  it('writes diagrams that can be drawn', async () => {
+    const boutique = await loadModel(join(specification, 'examples/online-boutique/oecm.yaml'));
+    for (const result of [await loadExample(), await loadConstructs(), boutique]) {
+      expectDrawn(archimate.export(result).files[0]!.content);
+    }
+  });
+
+  it('shows in each view of the model what its kind and selections say', async () => {
+    const file = read(archimate.export(await loadConstructs()).files[0]!.content);
+    const views = diagrams(file);
+    expect(Object.fromEntries(views)).toMatchInlineSnapshot(`
+      {
+        "id-admin-deployment": {
+          "connections": [],
+          "nodes": [
+            "id-production",
+            "id-production > id-admin-production",
+          ],
+        },
+        "id-by-hand": {
+          "connections": [
+            "id-cart-notifies",
+            "id-cart-stores",
+            "id-customer-uses-web",
+            "id-web-calls-cart",
+            "id-web-depends-on-cart",
+          ],
+          "nodes": [
+            "id-cart",
+            "id-cart > id-cart-http",
+            "id-customer",
+            "id-notifier",
+            "id-web",
+          ],
+        },
+        "id-cart-inside": {
+          "connections": [
+            "id-cart-notifies",
+            "id-cart-stores",
+            "id-web-calls-cart",
+            "id-web-depends-on-cart",
+          ],
+          "nodes": [
+            "id-cart",
+            "id-cart > id-cart-http",
+            "id-cart > id-cart-rules",
+            "id-notifier",
+            "id-web",
+          ],
+        },
+        "id-checkout-of-cart": {
+          "connections": [
+            "id-cart-notifies",
+            "id-customer-uses-web",
+            "id-web-calls-cart",
+            "rel-assignment..customer..checkout-flow",
+            "rel-triggering..customer..checkout-flow",
+          ],
+          "nodes": [
+            "id-cart",
+            "id-cart > id-cart-http",
+            "id-checkout-flow",
+            "id-customer",
+            "id-notifier",
+            "id-web",
+          ],
+        },
+        "id-checkout-steps": {
+          "connections": [
+            "id-cart-notifies",
+            "id-customer-uses-web",
+            "id-web-calls-cart",
+            "rel-assignment..customer..checkout-flow",
+            "rel-triggering..customer..checkout-flow",
+          ],
+          "nodes": [
+            "id-cart",
+            "id-cart > id-cart-http",
+            "id-checkout-flow",
+            "id-customer",
+            "id-notifier",
+            "id-web",
+          ],
+        },
+        "id-no-frontend": {
+          "connections": [
+            "id-cart-notifies",
+          ],
+          "nodes": [
+            "id-customer",
+            "id-notifier",
+            "id-shop",
+            "id-shop > id-cart",
+            "id-cart > id-cart-http",
+            "id-cart > id-cart-rules",
+          ],
+        },
+        "id-production-deployment": {
+          "connections": [],
+          "nodes": [
+            "id-production",
+            "id-production > id-admin-production",
+            "id-production > id-shop-cluster",
+            "id-shop-cluster > id-cart-production",
+            "id-shop-cluster > id-shop-node",
+          ],
+        },
+        "id-public-parts": {
+          "connections": [],
+          "nodes": [
+            "id-shop",
+            "id-shop > id-web",
+          ],
+        },
+        "id-shop-context": {
+          "connections": [
+            "id-cart-notifies",
+            "id-cart-stores",
+            "id-customer-uses-web",
+          ],
+          "nodes": [
+            "id-customer",
+            "id-notifier",
+            "id-shop",
+            "id-shop > id-cart",
+            "id-shop > id-web",
+          ],
+        },
+        "id-shop-inside": {
+          "connections": [
+            "id-cart-notifies",
+            "id-customer-uses-web",
+            "id-web-calls-cart",
+            "id-web-depends-on-cart",
+          ],
+          "nodes": [
+            "id-customer",
+            "id-notifier",
+            "id-shop",
+            "id-shop > id-cart",
+            "id-cart > id-cart-http",
+            "id-cart > id-cart-rules",
+            "id-shop > id-web",
+          ],
+        },
+        "id-whole": {
+          "connections": [
+            "id-cart-notifies",
+            "id-cart-stores",
+            "id-customer-uses-web",
+          ],
+          "nodes": [
+            "id-customer",
+            "id-notifier",
+            "id-shop",
+            "id-shop > id-cart",
+            "id-shop > id-shop-admin",
+            "id-shop > id-web",
+          ],
+        },
+      }
+    `);
+    const view = (id: string): Json =>
+      file.model['views']['diagrams']['view'].find((v: Json) => v['identifier'] === id);
+    // The numbers of the steps, in the order that the flow tells them.
+    expect(
+      view('id-checkout-steps')['connection'].map((c: Json) => c['label']?.map(textOf)),
+    ).toEqual([['3, 4'], ['1: Shops'], ['2, 5: Calls'], undefined, undefined]);
+    // A manual layout, moved so that no coordinate is negative.
+    const placed = view('id-by-hand')['node'].map((node: Json) => [
+      node['elementRef'],
+      ...Object.values(rectangle(node)),
+    ]);
+    expect(placed).toMatchInlineSnapshot(`
+      [
+        [
+          "id-cart",
+          340,
+          100,
+          260,
+          160,
+        ],
+        [
+          "id-customer",
+          0,
+          320,
+          160,
+          60,
+        ],
+        [
+          "id-notifier",
+          0,
+          775,
+          160,
+          60,
+        ],
+        [
+          "id-web",
+          0,
+          100,
+          160,
+          60,
+        ],
+      ]
+    `);
+    expect(
+      view('id-by-hand')['connection'].find(
+        (c: Json) => c['relationshipRef'] === 'id-web-calls-cart',
+      )['bendpoint'],
+    ).toEqual([
+      { x: '240', y: '60' },
+      { x: '300', y: '60' },
+    ]);
+    // The name, text and properties of a view, and the styles of the tags.
+    const whole = view('id-whole');
+    expect(whole['name'].map(textOf)).toEqual(['Whole shop']);
+    expect(textOf(whole['documentation'])).toBe('Everything, with who uses it.');
+    expect(properties(whole, file.keys)).toEqual([
+      ['title', 'The whole shop'],
+      ['link', 'https://wiki.example.com/views'],
+      ['owner', 'Shop team'],
+    ]);
+  });
+
+  it('generates views for a model without any', async () => {
+    const file = read(
+      archimate.export(
+        await modelOf(`
+name: Shop
+domains: { sales: { name: Sales, summary: What brings money. }, web: { parent: sales } }
+actors: { customer: {} }
+systems: { shop: { domain: web }, bank: { external: true } }
+components:
+  site: { system: shop }
+  api: { system: shop }
+  mails: { domain: sales }
+interactions:
+  opens: { source: customer, target: site }
+  calls: { source: site, target: api }
+  pays: { source: api, target: bank }
+  mails-sent: { source: api, target: mails, style: asynchronous }
+flows:
+  buy: { name: Buy, startedBy: [customer], steps: [{ kind: interaction, interaction: opens }, { kind: interaction, interaction: pays }] }
+environments: { live: {}, empty: {} }
+resources:
+  account: {}
+  cluster: { parent: account, environment: live }
+  node: { parent: cluster }
+deployments: { api-live: { component: api, resources: [node, cluster] } }
+`),
+      ).files[0]!.content,
+    );
+    expect(Object.fromEntries(diagrams(file))).toMatchInlineSnapshot(`
+      {
+        "view-domain..sales": {
+          "connections": [
+            "id-mails-sent",
+            "id-opens",
+            "id-pays",
+          ],
+          "nodes": [
+            "id-bank",
+            "id-customer",
+            "id-sales",
+            "id-sales > id-mails",
+            "id-sales > id-web",
+            "id-web > id-shop",
+            "id-shop > id-api",
+            "id-shop > id-site",
+          ],
+        },
+        "view-domain..web": {
+          "connections": [
+            "id-mails-sent",
+            "id-opens",
+            "id-pays",
+          ],
+          "nodes": [
+            "id-bank",
+            "id-customer",
+            "id-mails",
+            "id-web",
+            "id-web > id-shop",
+            "id-shop > id-api",
+            "id-shop > id-site",
+          ],
+        },
+        "view-environment..live": {
+          "connections": [],
+          "nodes": [
+            "id-live",
+            "id-live > id-account",
+            "id-account > id-cluster",
+            "id-cluster > id-node",
+            "id-node > id-api-live",
+          ],
+        },
+        "view-flow..buy": {
+          "connections": [
+            "id-opens",
+            "id-pays",
+            "rel-assignment..customer..buy",
+            "rel-triggering..customer..buy",
+          ],
+          "nodes": [
+            "id-api",
+            "id-bank",
+            "id-buy",
+            "id-customer",
+            "id-site",
+          ],
+        },
+        "view-landscape": {
+          "connections": [
+            "id-mails-sent",
+            "id-opens",
+            "id-pays",
+          ],
+          "nodes": [
+            "id-bank",
+            "id-customer",
+            "id-sales",
+            "id-sales > id-mails",
+            "id-sales > id-web",
+            "id-web > id-shop",
+            "id-shop > id-api",
+            "id-shop > id-site",
+          ],
+        },
+        "view-system..shop": {
+          "connections": [
+            "id-calls",
+            "id-mails-sent",
+            "id-opens",
+            "id-pays",
+          ],
+          "nodes": [
+            "id-bank",
+            "id-customer",
+            "id-mails",
+            "id-shop",
+            "id-shop > id-api",
+            "id-shop > id-site",
+          ],
+        },
+      }
+    `);
+    const sales = file.model['views']['diagrams']['view'][1];
+    expect([textOf(sales['name'][0]), textOf(sales['documentation'])]).toEqual([
+      'Domain: Sales',
+      'What brings money.',
+    ]);
+  });
+
   it('writes the same bytes for the same model', async () => {
     const first = archimate.export(await loadConstructs()).files[0]!.content;
     expect(archimate.export(await loadConstructs()).files[0]!.content).toBe(first);
@@ -308,7 +804,7 @@ describe('ArchiMate export', () => {
     expect(result.files[0]!.content).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        '<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Model.xsd" identifier="model">',
+        '<model xmlns="http://www.opengroup.org/xsd/archimate/3.0/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.opengroup.org/xsd/archimate/3.0/ http://www.opengroup.org/xsd/archimate/3.1/archimate3_Diagram.xsd" identifier="model">',
         '  <name xml:lang="en">Empty</name>',
         '</model>',
         '',
@@ -329,7 +825,7 @@ describe.skipIf(schemas === undefined)('ArchiMate export, checked with the schem
       const content = archimate.export(result).files[0]!.content;
       const out = execFileSync(
         'xmllint',
-        ['--nonet', '--noout', '--schema', join(directory, 'archimate3_Model.xsd'), '-'],
+        ['--nonet', '--noout', '--schema', join(directory, 'archimate3_Diagram.xsd'), '-'],
         { input: content, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] },
       );
       expect(out).toBe('');
