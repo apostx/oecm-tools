@@ -55,6 +55,8 @@ what the format can hold, and warns about what it writes another way or leaves o
 [`examples/online-boutique`](packages/specification/examples/online-boutique/README.md) models a real microservices demo,
 with a model next to the code of each service.
 The [formats](packages/specification/spec/formats/README.md) page lists the export formats.
+[OECM Prism](https://github.com/oecm-org/oecm-prism) runs the viewers of these formats in Docker, and
+exports the model for them again whenever it changes.
 
 To use `oecm` in any directory, run `npm link --workspace @oecm/cli` once.
 

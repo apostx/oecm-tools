@@ -26,6 +26,11 @@ The repository is at [oecm-org/oecm-tools](https://github.com/oecm-org/oecm-tool
   the element that holds one that they cannot show, and leave out, with a report, what has no place
   in them at all, such as resources outside a deployment view. Before, Structurizr refused the whole
   file for one such view.
+- The ArchiMate export lays out views with hundreds of connected elements so that programs can draw
+  them ([#4](https://github.com/oecm-org/oecm-tools/issues/4)). What does not fit side by side is in
+  several rows, and so are the names of the lines. A landscape of 483 elements and 833 lines has 4 %
+  of the area that it had. Before, Archi refused such a view, and its report with it. Smaller views
+  are as they were.
 - The Structurizr export writes a resource inside another one once when it also names its
   environment. Before, it came twice under the same identifier, and Structurizr refused the file.
 
