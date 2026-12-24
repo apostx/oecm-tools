@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { arrange, type Box, type Line } from '../src/layout.ts';
+import { arrange, type Box, type Layout, type Line, type Rectangle } from '../src/layout.ts';
 
 const box = (id: string, ...children: Box[]): Box => ({ id, children });
 const line = (from: string, to: string, label?: string): Line => ({
@@ -124,5 +124,103 @@ describe('layout of nested boxes', () => {
   it('ignores a line to a box that is not there, or between a box and one inside it', () => {
     const { bends } = arrange([box('a', box('b'))], [line('a', 'missing'), line('a', 'b')]);
     expect(bends.size).toBe(0);
+  });
+});
+
+describe('layout of many connected boxes', () => {
+  const DIRECTIONS = ['TB', 'BT', 'LR', 'RL'] as const;
+  const ids = (count: number): string[] => Array.from({ length: count }, (_, n) => `box-${n}`);
+
+  /** The size of the diagram, after checking that no box or text is on another one. */
+  function sizeOf({ boxes, bends }: Layout, lines: readonly Line[]): [number, number] {
+    const texts = lines
+      .filter(({ label }) => label !== undefined)
+      .map(({ id, label }): Rectangle => {
+        const points = bends.get(id)!;
+        expect(points.length % 2, id).toBe(0);
+        const [a, b] = points.slice(points.length / 2 - 1, points.length / 2 + 1);
+        const [width, height] = [label!.length * 7, 16];
+        const [x, y] = [(a!.x + b!.x - width) / 2, (a!.y + b!.y - height) / 2];
+        return { x, y, width, height };
+      });
+    const all = [...boxes.values(), ...texts];
+    const over = all.flatMap((a, n) =>
+      all
+        .slice(n + 1)
+        .filter(
+          (b) =>
+            a.x + a.width > b.x + 1 &&
+            b.x + b.width > a.x + 1 &&
+            a.y + a.height > b.y + 1 &&
+            b.y + b.height > a.y + 1,
+        )
+        .map((b) => [a, b]),
+    );
+    expect(over).toEqual([]);
+    const points = [...bends.values()].flat();
+    const inside = points.filter(({ x, y }) =>
+      [...boxes.values()].some(
+        (place) =>
+          x > place.x && x < place.x + place.width && y > place.y && y < place.y + place.height,
+      ),
+    );
+    expect(inside).toEqual([]);
+    expect(Math.min(...[...all, ...points].flatMap(({ x, y }) => [x, y]))).toBeGreaterThanOrEqual(
+      0,
+    );
+    return [
+      Math.max(...all.map(({ x, width }) => x + width), ...points.map(({ x }) => x)),
+      Math.max(...all.map(({ y, height }) => y + height), ...points.map(({ y }) => y)),
+    ];
+  }
+
+  it('keeps the diagram small enough to be drawn, in each direction', () => {
+    // Lines in circles, over long ways and with long names, as between the parts of a large system.
+    const nodes = ids(60);
+    const lines = Array.from({ length: 240 }, (_, n): Line => {
+      const from = (n * 37) % 60;
+      const to = (from + 1 + ((n * n) % 53)) % 60;
+      return { ...line(nodes[from]!, nodes[to]!, `Sends the orders of number ${n}`), id: `${n}` };
+    });
+    for (const direction of DIRECTIONS) {
+      const arranged = arrange(
+        nodes.map((id) => box(id)),
+        lines,
+        { direction },
+      );
+      expect(arranged.boxes.size).toBe(60);
+      const [width, height] = sizeOf(arranged, lines);
+      expect(width * height, direction).toBeLessThan(15e6);
+      expect(Math.max(width, height), direction).toBeLessThan(12_000);
+    }
+  });
+
+  it('breaks a layer that is too wide into rows', () => {
+    const clients = ids(200);
+    const lines = clients.map((id) => line(id, 'hub'));
+    const arranged = arrange(
+      [...clients, 'hub'].map((id) => box(id)),
+      lines,
+    );
+    const [width, height] = sizeOf(arranged, lines);
+    expect(Math.max(width, height)).toBeLessThan(6000);
+    const { y } = arranged.boxes.get('hub')!;
+    expect(clients.every((id) => arranged.boxes.get(id)!.y < y)).toBe(true);
+  });
+
+  it('leads each line from its start to its end', () => {
+    const chain = ids(130);
+    const lines = chain.slice(1).map((id, n) => line(chain[n]!, id, 'Next'));
+    const long = line(chain[0]!, chain.at(-1)!, 'All the way');
+    const { boxes, bends } = arrange(
+      chain.map((id) => box(id)),
+      [...lines, long],
+    );
+    for (const { id, from, to } of [...lines, long]) {
+      const down = bends.get(id)!.map(({ y }) => y);
+      expect(down).toEqual([...down].sort((a, b) => a - b));
+      expect(down[0]).toBeGreaterThan(boxes.get(from)!.y);
+      expect(down.at(-1)).toBeLessThan(boxes.get(to)!.y + 60);
+    }
   });
 });

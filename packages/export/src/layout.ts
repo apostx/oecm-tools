@@ -3,6 +3,7 @@
 // with dagre, and the rest in rows.
 
 import { Graph, layout } from '@dagrejs/dagre';
+import { compact } from './layout-compact.ts';
 
 /** A box of a diagram, with the boxes inside it. */
 export interface Box {
@@ -63,6 +64,11 @@ const TEXT = { height: 16, character: 7 };
  * passes few others.
  */
 const ASPECT = { rows: 1.6, across: 8, along: 0.4 };
+/**
+ * From how many connections, and from which area, connected boxes are put close together. Archi can
+ * draw some hundred million pixels, and nobody finds their way in as many.
+ */
+const LARGE = { lines: 100, area: 20e6 };
 
 /** A part of a level: what is connected, or one box, with places from its own corner. */
 interface Part {
@@ -114,9 +120,12 @@ export function arrange(
     );
     const placed = parts.map((ids) => {
       const own = connected.filter((line) => ids.has(line.from));
-      return own.length === 0
-        ? single([...ids][0]!, sizes)
-        : layered(ids, own, sizes, options, bends);
+      if (own.length === 0) return single([...ids][0]!, sizes);
+      if (own.length > LARGE.lines) return compacted(ids, own, sizes, options, bends);
+      const part = layered(ids, own, sizes, options, bends);
+      return part.width * part.height > LARGE.area
+        ? compacted(ids, own, sizes, options, bends)
+        : part;
     });
     const across = options.direction === 'LR' || options.direction === 'RL' ? 'along' : 'across';
     const kind = level === undefined || lines.length === 0 ? 'rows' : across;
@@ -228,7 +237,7 @@ function layered(
       return { id: line.id, points: inner(points), extent: inner(points) };
     const { width, height } = textSize(line.label);
     const upright = options.direction !== 'LR' && options.direction !== 'RL';
-    const bends = around(points, upright);
+    const bends = around(points, (points.length - 1) / 2, upright);
     const corners = [-1, 1].map((side) => ({
       x: room.x + (side * width) / 2,
       y: room.y + (side * height) / 2,
@@ -261,6 +270,53 @@ function layered(
   };
 }
 
+/** The same for many boxes or lines, which take as little space as they can. */
+function compacted(
+  ids: ReadonlySet<string>,
+  lines: readonly Line[],
+  sizes: ReadonlyMap<string, { width: number; height: number }>,
+  options: LayoutOptions,
+  bends: Map<string, Point[]>,
+): Part {
+  const { direction = 'TB' } = options;
+  const upright = direction === 'TB' || direction === 'BT';
+  const back = direction === 'BT' || direction === 'RL';
+  const turned = ({ width, height }: { width: number; height: number }) =>
+    upright ? { width, height } : { width: height, height: width };
+  const result = compact(
+    new Map([...ids].map((id) => [id, turned(sizes.get(id)!)])),
+    lines.map(({ id, from, to, label }) => ({
+      id,
+      from,
+      to,
+      ...(label === undefined ? {} : { text: turned(textSize(label)) }),
+    })),
+    { layers: options.rankSeparation ?? 70, boxes: options.nodeSeparation ?? 40 },
+  );
+  const place = ({ x, y }: Point): Point => {
+    const along = back ? result.height - y : y;
+    return upright ? { x, y: along } : { x: along, y: x };
+  };
+  const boxes = new Map<string, Point>();
+  for (const [id, centre] of result.boxes) {
+    const { width, height } = sizes.get(id)!;
+    boxes.set(id, shift(place(centre), { x: -width / 2, y: -height / 2 }));
+  }
+  for (const { id } of lines) {
+    const stops = result.routes.get(id)!;
+    const text = stops.findIndex((stop) => stop.text);
+    const route = stops.map(place);
+    const points = text < 0 ? inner(route) : around(route, text, upright);
+    if (points.length > 0)
+      bends.set(
+        id,
+        points.map((point) => shift(point, { x: 0, y: 0 })),
+      );
+  }
+  const { width, height } = turned(result);
+  return { width: Math.ceil(width), height: Math.ceil(height), boxes };
+}
+
 /** The points of a route between its ends that it needs: those where it changes its direction. */
 function inner(points: readonly Point[]): Point[] {
   const kept: Point[] = [];
@@ -276,11 +332,10 @@ function inner(points: readonly Point[]): Point[] {
 }
 
 /**
- * The points of a route with text, whose room is at the middle one: the line goes straight through the
+ * The points of a route with text, whose room is at one of them: the line goes straight through the
  * room, and has as many points before it as after it.
  */
-function around(points: readonly Point[], upright: boolean): Point[] {
-  const middle = (points.length - 1) / 2;
+function around(points: readonly Point[], middle: number, upright: boolean): Point[] {
   const [first, room, last] = [points[0]!, points[middle]!, points.at(-1)!];
   const ahead = (Math.sign(upright ? last.y - first.y : last.x - first.x) * TEXT.height) / 2;
   const by = upright ? { x: 0, y: ahead } : { x: ahead, y: 0 };
