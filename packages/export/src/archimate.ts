@@ -40,7 +40,7 @@ export const ELEMENTS: ReadonlyArray<[collection: string, type: string]> = [
   ['resources', 'Node'],
   ['deployments', 'Artifact'],
   ['repositories', 'Artifact'],
-  ['documents', 'Artifact'],
+  ['documents', 'Representation'],
   ['aiResources', 'Artifact'],
 ];
 
@@ -68,6 +68,12 @@ const STRUCTURE: Record<string, readonly string[]> = {
     ...['layout', 'positions', 'vertices', 'animation'],
   ],
 };
+
+/**
+ * What entities of these collections are built with or run on. An interaction is a relationship,
+ * which nothing can serve: its technologies are only a property.
+ */
+const BUILT_WITH = ['systems', 'components', 'resources'];
 
 /** The words that tools which colour by lifecycle know; other values are written as they are. */
 const LIFECYCLE_STATUS: Record<string, string> = {
@@ -150,6 +156,8 @@ class ArchimateWriter {
   readonly #elements: Element[] = [];
   readonly #relationships: Relationship[] = [];
   readonly #identifiers = new Set<string>();
+  /** The elements of technologies, by name and version, in the order of the names. */
+  readonly #technologies = new Map<string, Element>();
   /** The interactions and relationships of the model that are written, by their identifiers. */
   readonly #entities = new Map<string, string>();
 
@@ -161,6 +169,7 @@ class ArchimateWriter {
         this.#types.set(id, type);
       }
     }
+    this.#collectTechnologies();
   }
 
   write(): string {
@@ -170,6 +179,7 @@ class ArchimateWriter {
     }
     for (const [id, entity] of view.all('interactions')) this.#interaction(id, entity);
     for (const [id, entity] of view.all('relationships')) this.#relationship(id, entity);
+    this.#elements.push(...this.#technologies.values());
     const root = view.normalized;
     const members = Object.fromEntries(
       Object.entries(root).filter(([key]) => MODEL_MEMBERS.includes(key) || key.startsWith('x-')),
@@ -249,6 +259,41 @@ class ArchimateWriter {
     this.#elements.push({ identifier: archimateId(id), type, ...concept });
     this.#structure(id, entityType, entity);
     this.#common(id, entity);
+  }
+
+  /**
+   * One element for each technology that the model names, with its version: what several entities
+   * are built with is the same. Of its other members, it has the first that one of them gives.
+   */
+  #collectTechnologies(): void {
+    const found = new Map<string, Json>();
+    for (const collection of BUILT_WITH) {
+      for (const [, entity] of this.#view.all(collection)) {
+        for (const technology of technologiesOf(entity)) {
+          const name = technologyNames([technology])[0]!;
+          found.set(name, { ...technology, ...found.get(name) });
+        }
+      }
+    }
+    for (const [name, technology] of [...found].sort(([a], [b]) => compare(a, b))) {
+      const base = `tech-${slug(name)}`;
+      let identifier = base;
+      for (let n = 2; this.#identifiers.has(identifier); n++) identifier = `${base}..${n}`;
+      this.#identifiers.add(identifier);
+      const properties = this.#propertiesOf(technology, ['name']);
+      if (properties.every(({ key }) => key !== 'category')) {
+        properties.push({ key: 'category', value: text(technology['kind']) ?? 'technology' });
+      }
+      this.#technologies.set(name, {
+        identifier,
+        type: 'SystemSoftware',
+        names: [['en', name.replace(NOT_XML, '')]],
+        properties: properties.map(({ key, value }) => ({
+          key,
+          value: value.replace(NOT_XML, ''),
+        })),
+      });
+    }
   }
 
   /**
@@ -360,16 +405,8 @@ class ArchimateWriter {
     if (key === 'source' && record(value) !== undefined) {
       return this.#view.sourceUrl(value) ?? JSON.stringify(value);
     }
-    // Technologies of a name and a version read as "Go 1.22".
-    if (key === 'technologies' && Array.isArray(value)) {
-      const plain = value.every((item) => {
-        const technology = record(item);
-        return technology === undefined
-          ? typeof item === 'string'
-          : Object.keys(technology).every((member) => member === 'name' || member === 'version');
-      });
-      if (plain) return technologyNames(value).join(', ');
-    }
+    // Their kinds are with the elements of the technologies.
+    if (key === 'technologies') return technologyNames(value).join(', ');
     if (typeof value === 'string') return value;
     if (typeof value === 'number' || typeof value === 'boolean') return String(value);
     if (Array.isArray(value) && value.every((item) => typeof item === 'string')) {
@@ -400,14 +437,16 @@ class ArchimateWriter {
   /** The relationships as views read them: between entities. */
   #links(): Link[] {
     const entities = new Map([...this.#ids].map(([id, identifier]) => [identifier, id]));
-    return this.#relationships.map(({ identifier, names, type, source, target }) => ({
-      identifier,
-      type,
-      source: entities.get(source)!,
-      target: entities.get(target)!,
-      ...(this.#entities.has(identifier) ? { entity: this.#entities.get(identifier)! } : {}),
-      ...(names[0] === undefined ? {} : { name: names[0][1] }),
-    }));
+    return this.#relationships
+      .filter(({ source }) => entities.has(source)) // else a technology, which no view shows
+      .map(({ identifier, names, type, source, target }) => ({
+        identifier,
+        type,
+        source: entities.get(source)!,
+        target: entities.get(target)!,
+        ...(this.#entities.has(identifier) ? { entity: this.#entities.get(identifier)! } : {}),
+        ...(names[0] === undefined ? {} : { name: names[0][1] }),
+      }));
   }
 
   /** The name, text and properties of a view; a generated one has the text of what it is about. */
@@ -473,7 +512,7 @@ class ArchimateWriter {
   ): void {
     let key = identifier;
     if (key === undefined) {
-      const ends = [relationship.source, relationship.target].map((end) => end.slice(3));
+      const ends = [relationship.source, relationship.target].map((end) => end.replace(/^id-/, ''));
       const base = `rel-${relationship.type.toLowerCase()}..${ends.join('..')}`;
       key = base;
       for (let n = 2; this.#identifiers.has(key); n++) key = `${base}..${n}`;
@@ -623,12 +662,19 @@ class ArchimateWriter {
   }
 
   /**
-   * The owner and the documents of an entity. A relationship cannot be the source of an
-   * association, so the documents of interactions and relationships are properties of their own.
+   * The owner, the technologies and the documents of an entity. A relationship cannot be the
+   * source of an association, so the documents of interactions and relationships are properties of
+   * their own; and so are their technologies.
    */
   #common(id: string, entity: Json): void {
     this.#associate(text(entity['owner']), id, 'owns');
-    if (!this.#ids.has(id)) return;
+    const element = this.#ids.get(id);
+    if (element === undefined) return;
+    for (const name of new Set(technologyNames(technologiesOf(entity)))) {
+      const technology = this.#technologies.get(name);
+      if (technology === undefined) continue;
+      this.#add({ type: 'Serving', source: technology.identifier, target: element });
+    }
     for (const locator of list(entity['documentation'])) {
       const properties = this.#propertiesOf(locator, ['document']);
       this.#associate(id, text(locator['document']), 'documented by', id, properties);
@@ -726,6 +772,21 @@ class ArchimateWriter {
     this.#entities.set(archimateId(id), id);
     this.#common(id, entity);
   }
+}
+
+/** The technologies of an entity as objects. */
+function technologiesOf(entity: Json): Json[] {
+  const technologies = Array.isArray(entity['technologies']) ? entity['technologies'] : [];
+  return list(technologies.map((item) => (typeof item === 'string' ? { name: item } : item)));
+}
+
+/** A name as a part of an identifier: "Node.js 22" is "node.js-22". */
+function slug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/[^a-z0-9.]+/g, '-')
+    .replace(/\.{2,}/g, '.')
+    .replace(/^[-.]+|[-.]+$/g, '');
 }
 
 /** The style of a node or connection, from the merged styles of its tags. */

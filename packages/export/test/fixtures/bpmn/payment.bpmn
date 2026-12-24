@@ -26,33 +26,48 @@
         <dc:Bounds x="100" y="107" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-payment__at-1_di" bpmnElement="flow-payment__at-1">
-        <dc:Bounds x="186" y="107" width="36" height="36" />
+        <dc:Bounds x="213" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="186" y="147" width="90" height="27" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-payment__at-2-split_di" bpmnElement="flow-payment__at-2-split" isMarkerVisible="true">
-        <dc:Bounds x="272" y="100" width="50" height="50" />
+        <dc:Bounds x="326" y="100" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-payment__at-2-b1-1_di" bpmnElement="flow-payment__at-2-b1-1">
-        <dc:Bounds x="372" y="107" width="36" height="36" />
+        <dc:Bounds x="528" y="107" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="501" y="147" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-payment__at-2-b2-1_di" bpmnElement="flow-payment__at-2-b2-1">
-        <dc:Bounds x="372" y="183" width="36" height="36" />
+        <dc:Bounds x="528" y="225" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="501" y="265" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow-payment__flow-1_di" bpmnElement="flow-payment__flow-1">
-        <di:waypoint x="322" y="125" />
-        <di:waypoint x="372" y="125" />
+        <di:waypoint x="376" y="125" />
+        <di:waypoint x="528" y="125" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="401" y="107" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-payment__flow-2_di" bpmnElement="flow-payment__flow-2">
-        <di:waypoint x="297" y="150" />
-        <di:waypoint x="297" y="201" />
-        <di:waypoint x="372" y="201" />
+        <di:waypoint x="351" y="150" />
+        <di:waypoint x="351" y="243" />
+        <di:waypoint x="528" y="243" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="355" y="225" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-payment__flow-3_di" bpmnElement="flow-payment__flow-3">
-        <di:waypoint x="222" y="125" />
-        <di:waypoint x="272" y="125" />
+        <di:waypoint x="249" y="125" />
+        <di:waypoint x="326" y="125" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-payment__flow-4_di" bpmnElement="flow-payment__flow-4">
         <di:waypoint x="136" y="125" />
-        <di:waypoint x="186" y="125" />
+        <di:waypoint x="213" y="125" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

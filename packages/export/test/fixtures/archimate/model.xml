@@ -285,6 +285,9 @@
         <property propertyDefinitionRef="propid-26">
           <value>aws</value>
         </property>
+        <property propertyDefinitionRef="propid-33">
+          <value>Kubernetes</value>
+        </property>
         <property propertyDefinitionRef="propid-2">
           <value>kubernetes-cluster</value>
         </property>
@@ -298,6 +301,9 @@
       <properties>
         <property propertyDefinitionRef="propid-15">
           <value>vm</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value>C++, C#, TypeScript</value>
         </property>
         <property propertyDefinitionRef="propid-2">
           <value>vm</value>
@@ -337,7 +343,7 @@
         </property>
       </properties>
     </element>
-    <element identifier="id-cart-spec" xsi:type="Artifact">
+    <element identifier="id-cart-spec" xsi:type="Representation">
       <name xml:lang="en">Cart API</name>
       <properties>
         <property propertyDefinitionRef="propid-14">
@@ -348,6 +354,58 @@
         </property>
         <property propertyDefinitionRef="propid-2">
           <value>document</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="tech-c" xsi:type="SystemSoftware">
+      <name xml:lang="en">C#</name>
+      <properties>
+        <property propertyDefinitionRef="propid-2">
+          <value>technology</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="tech-c..2" xsi:type="SystemSoftware">
+      <name xml:lang="en">C++</name>
+      <properties>
+        <property propertyDefinitionRef="propid-2">
+          <value>technology</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="tech-kubernetes" xsi:type="SystemSoftware">
+      <name xml:lang="en">Kubernetes</name>
+      <properties>
+        <property propertyDefinitionRef="propid-15">
+          <value>platform</value>
+        </property>
+        <property propertyDefinitionRef="propid-43">
+          <value>2027</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
+          <value>platform</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="tech-react-19" xsi:type="SystemSoftware">
+      <name xml:lang="en">React 19</name>
+      <properties>
+        <property propertyDefinitionRef="propid-41">
+          <value>19</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
+          <value>technology</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="tech-typescript" xsi:type="SystemSoftware">
+      <name xml:lang="en">TypeScript</name>
+      <properties>
+        <property propertyDefinitionRef="propid-15">
+          <value>language</value>
+        </property>
+        <property propertyDefinitionRef="propid-2">
+          <value>language</value>
         </property>
       </properties>
     </element>
@@ -414,6 +472,9 @@
         </property>
         <property propertyDefinitionRef="propid-25">
           <value>https</value>
+        </property>
+        <property propertyDefinitionRef="propid-33">
+          <value>Axios</value>
         </property>
       </properties>
     </relationship>
@@ -522,6 +583,12 @@
     <relationship identifier="rel-serving..cart..tell-flow" source="id-cart" target="id-tell-flow" xsi:type="Serving" />
     <relationship identifier="rel-serving..notifier..tell-flow" source="id-notifier" target="id-tell-flow" xsi:type="Serving" />
     <relationship identifier="rel-serving..shop-admin..checkout-flow" source="id-shop-admin" target="id-checkout-flow" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-c..2..shop-node" source="tech-c..2" target="id-shop-node" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-c..shop-node" source="tech-c" target="id-shop-node" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-kubernetes..shop-cluster" source="tech-kubernetes" target="id-shop-cluster" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-react-19..web" source="tech-react-19" target="id-web" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-typescript..shop-node" source="tech-typescript" target="id-shop-node" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-typescript..web" source="tech-typescript" target="id-web" xsi:type="Serving" />
     <relationship identifier="rel-serving..web..checkout-flow" source="id-web" target="id-checkout-flow" xsi:type="Serving" />
     <relationship identifier="rel-triggering..cart..tell-flow" source="id-cart" target="id-tell-flow" xsi:type="Triggering" />
     <relationship identifier="rel-triggering..customer..checkout-flow" source="id-customer" target="id-checkout-flow" xsi:type="Triggering" />
@@ -652,6 +719,9 @@
     </propertyDefinition>
     <propertyDefinition identifier="propid-42" type="string">
       <name xml:lang="en">x-example-review</name>
+    </propertyDefinition>
+    <propertyDefinition identifier="propid-43" type="string">
+      <name xml:lang="en">x-example-support</name>
     </propertyDefinition>
   </propertyDefinitions>
   <views>

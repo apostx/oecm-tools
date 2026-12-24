@@ -413,6 +413,46 @@ It covers payments and ordering.
         </property>
       </properties>
     </element>
+    <element identifier="tech-kubernetes" xsi:type="SystemSoftware">
+      <name xml:lang="en">Kubernetes</name>
+      <properties>
+        <property propertyDefinitionRef="propid-2">
+          <value>technology</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="tech-node.js" xsi:type="SystemSoftware">
+      <name xml:lang="en">Node.js</name>
+      <properties>
+        <property propertyDefinitionRef="propid-2">
+          <value>technology</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="tech-postgresql" xsi:type="SystemSoftware">
+      <name xml:lang="en">PostgreSQL</name>
+      <properties>
+        <property propertyDefinitionRef="propid-2">
+          <value>technology</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="tech-postgresql-16" xsi:type="SystemSoftware">
+      <name xml:lang="en">PostgreSQL 16</name>
+      <properties>
+        <property propertyDefinitionRef="propid-2">
+          <value>technology</value>
+        </property>
+      </properties>
+    </element>
+    <element identifier="tech-typescript" xsi:type="SystemSoftware">
+      <name xml:lang="en">TypeScript</name>
+      <properties>
+        <property propertyDefinitionRef="propid-2">
+          <value>technology</value>
+        </property>
+      </properties>
+    </element>
   </elements>
   <relationships>
     <relationship identifier="id-orders--customer-places-orders" source="id-orders--orders-http" target="id-customer" xsi:type="Serving">
@@ -556,6 +596,12 @@ It covers payments and ordering.
     <relationship identifier="rel-serving..orders--orders-api..orders--ordering-flow" source="id-orders--orders-api" target="id-orders--ordering-flow" xsi:type="Serving" />
     <relationship identifier="rel-serving..orders--orders-db..orders--ordering-flow" source="id-orders--orders-db" target="id-orders--ordering-flow" xsi:type="Serving" />
     <relationship identifier="rel-serving..payment-provider..orders--ordering-flow" source="id-payment-provider" target="id-orders--ordering-flow" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-kubernetes..prod-cluster" source="tech-kubernetes" target="id-prod-cluster" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-kubernetes..staging-cluster" source="tech-kubernetes" target="id-staging-cluster" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-node.js..orders--orders-api" source="tech-node.js" target="id-orders--orders-api" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-postgresql-16..prod-database" source="tech-postgresql-16" target="id-prod-database" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-postgresql..orders--orders-db" source="tech-postgresql" target="id-orders--orders-db" xsi:type="Serving" />
+    <relationship identifier="rel-serving..tech-typescript..orders--orders-api" source="tech-typescript" target="id-orders--orders-api" xsi:type="Serving" />
     <relationship identifier="rel-triggering..customer..orders--ordering-flow" source="id-customer" target="id-orders--ordering-flow" xsi:type="Triggering" />
   </relationships>
   <propertyDefinitions>

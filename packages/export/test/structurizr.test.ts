@@ -142,6 +142,33 @@ views:
   empty-view: { kind: deployment, environment: empty }
 `;
 
+/** Environments that share resources, which only the deployments on them name. */
+const shared = `systems: { shop: {} }
+components: { web: { system: shop }, db: { system: shop } }
+environments: { live: {}, test: {} }
+resources:
+  account: {}
+  vpn: { parent: account }
+  live-cluster: { parent: account }
+  shared-host: { parent: account }
+  test-cluster: { parent: account, environment: test }
+  unused: {}
+deployments:
+  web-live: { component: web, environment: live, resources: [live-cluster] }
+  web-test: { component: web, resources: [test-cluster] }
+  db-live: { component: db, environment: live, resources: [shared-host] }
+  db-test: { component: db, environment: test, resources: [shared-host] }
+relationships:
+  connects: { source: vpn, target: shared-host, type: connects, name: Connects }
+  reaches: { source: vpn, target: live-cluster, type: connects, name: Reaches }
+views:
+  live-view:
+    kind: deployment
+    environment: live
+    include: { elements: [shared-host, live-cluster], relationships: [connects] }
+    exclude: { elements: [vpn] }
+`;
+
 function dsl(result: ExportResult): string {
   expect(result.files.map((file) => file.path)).toEqual(['workspace.dsl']);
   return result.files[0]!.content;
@@ -377,6 +404,74 @@ systems:
 
 `,
     );
+  });
+
+  it('writes each deployment in its environment, with what its resources are in', async () => {
+    const result = structurizr.export(await modelOf(shared));
+    expect(messages(result)).toEqual([
+      'export-left-out: Structurizr places deployment nodes in deployment environments: set "environment"',
+    ]);
+    expect(result.diagnostics[0]!.path).toBe('/resources/unused');
+    const content = dsl(result);
+    expect(content.slice(content.indexOf('        live ='), content.indexOf('    views {'))).toBe(
+      `        live = deploymentEnvironment "live" {
+            account--live = deploymentNode "account" {
+                live-cluster = deploymentNode "live-cluster" {
+                    containerInstance web {
+                        properties {
+                            "environment" "live"
+                        }
+                    }
+                }
+                shared-host--live = deploymentNode "shared-host" {
+                    containerInstance db {
+                        properties {
+                            "environment" "live"
+                        }
+                    }
+                }
+                vpn--live = deploymentNode "vpn"
+            }
+        }
+
+        test = deploymentEnvironment "test" {
+            account--test = deploymentNode "account" {
+                shared-host--test = deploymentNode "shared-host" {
+                    containerInstance db {
+                        properties {
+                            "environment" "test"
+                        }
+                    }
+                }
+                test-cluster = deploymentNode "test-cluster" {
+                    properties {
+                        "environment" "test"
+                    }
+                    containerInstance web
+                }
+                vpn--test = deploymentNode "vpn"
+            }
+        }
+
+        connects--live = vpn--live -> shared-host--live "Connects" {
+            tags "connects"
+        }
+        connects--test = vpn--test -> shared-host--test "Connects" {
+            tags "connects"
+        }
+        reaches = vpn--live -> live-cluster "Reaches" {
+            tags "connects"
+        }
+    }
+
+`,
+    );
+    const view = content.slice(content.indexOf('deployment * live "live-view"'));
+    expect(view.slice(0, view.indexOf('}')).split('\n').slice(0, 3)).toEqual([
+      'deployment * live "live-view" {',
+      '            include shared-host--live live-cluster connects--live',
+      '            exclude vpn--live',
+    ]);
   });
 
   it('shows in each view only the elements that Structurizr takes in it', async () => {
@@ -728,6 +823,26 @@ describe.skipIf(classpath === undefined)('Structurizr export, read by the offici
     ).toEqual([
       ['bank-live', 2],
       ['live-view', 4],
+    ]);
+  });
+
+  it('writes resources that environments share so that the parser reads them in each', async () => {
+    const workspace = parse(dsl(structurizr.export(await modelOf(shared))));
+    const found = (workspace['model']['deploymentNodes'] as Json[]).map((account) => [
+      account['environment'],
+      account['name'],
+      ...(account['children'] as Json[]).map((node) => [
+        node['name'],
+        (node['containerInstances'] ?? []).length,
+      ]),
+    ]);
+    const nodes = (environment: string): unknown[] =>
+      found.filter(([name]) => name === environment).map((account) => account.slice(1));
+    expect(nodes('live')).toEqual([
+      ['account', ['live-cluster', 1], ['shared-host', 1], ['vpn', 0]],
+    ]);
+    expect(nodes('test')).toEqual([
+      ['account', ['shared-host', 1], ['test-cluster', 1], ['vpn', 0]],
     ]);
   });
 });

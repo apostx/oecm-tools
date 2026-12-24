@@ -18,6 +18,20 @@ The repository is at [oecm-org/oecm-tools](https://github.com/oecm-org/oecm-tool
   domain, system, component with parts, environment and flow, with a layout that has room for the
   names of the lines; the relationship between a resource and what runs on it; and the properties
   that ArchiPulse groups and colours elements by. Archi and ArchiPulse show them as they are.
+- The ArchiMate export writes the technologies as elements: `SystemSoftware` for each language,
+  framework and product with its version, which serves what is built with it or runs on it. Archi and
+  ArchiPulse then show which application uses what.
+- The Backstage export writes the contracts that a model keeps as documents as APIs, with the
+  components that provide and consume them, and the technologies as tags. Before, a model without
+  interfaces had no API in Backstage.
+- The BPMN export names whom a step is performed with.
+
+### Changed
+
+- The ArchiMate export writes documents as `Representation` instead of `Artifact`, so that viewers do
+  not list the contracts of APIs among the technologies.
+- The diagrams of the BPMN export have room for their texts: tasks are wider and as high as their text
+  needs, and the names of events, gateways and branches are beside them, not on top of each other.
 
 ### Fixed
 
@@ -33,6 +47,10 @@ The repository is at [oecm-org/oecm-tools](https://github.com/oecm-org/oecm-tool
   are as they were.
 - The Structurizr export writes a resource inside another one once when it also names its
   environment. Before, it came twice under the same identifier, and Structurizr refused the file.
+- The Structurizr export writes every deployment that has resources, in the environment that it names.
+  Before, it was left out without a report when its resources named no environment. The resources that
+  several environments share, such as a cloud account, are in each of them.
+- The Backstage export names the system of an API that a system provides itself.
 
 ## [1.1.0] - 2026-12-22
 

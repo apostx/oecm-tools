@@ -96,7 +96,13 @@ resources:
     kind: kubernetes-cluster
     provider: aws
     system: shop
-  shop-node: { name: Shop node, parent: shop-cluster, environment: production, kind: vm }
+    technologies: [{ name: Kubernetes, kind: platform, x-example-support: '2027' }]
+  shop-node:
+    name: Shop node
+    parent: shop-cluster
+    environment: production
+    kind: vm
+    technologies: [C++, C#, { name: TypeScript, kind: language }]
 deployments:
   cart-production:
     component: cart
@@ -120,6 +126,7 @@ interactions:
     target: cart-http
     pattern: request-response
     protocol: https
+    technologies: [{ name: Axios, kind: library }]
     documentation: [{ document: cart-spec, operationId: getCart }]
     description: "Reads and changes the cart.\u0007"
   cart-notifies:

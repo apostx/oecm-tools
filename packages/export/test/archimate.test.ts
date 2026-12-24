@@ -136,7 +136,40 @@ function expectReadBack(result: ModelResult, content: string): void {
         expect(keys.filter((key) => key === 'link')).toHaveLength(entity['links'].length);
     }
   }
-  expect(file.elements.size).toBe(count);
+
+  // Technologies: one element for each name and version, which serves what is built with it.
+  const technologies = new Map<string, Json>();
+  const served = new Set<string>();
+  for (const collection of ['systems', 'components', 'resources']) {
+    for (const [entityId, entity] of all(collection)) {
+      for (const item of entity['technologies'] ?? []) {
+        const { name, version, kind } = typeof item === 'string' ? { name: item } : (item as Json);
+        const full = version === undefined ? name : `${name} ${version}`;
+        technologies.set(full, { kind: technologies.get(full)?.['kind'] ?? kind, version });
+        served.add(`${full} -> ${id(entityId)}`);
+      }
+    }
+  }
+  const software = [...file.elements].filter(([, one]) => one['xsi:type'] === 'SystemSoftware');
+  const nameOf = new Map(software.map(([key, one]) => [key, textOf(one['name'][0])]));
+  expect([...nameOf.values()].sort()).toEqual([...technologies.keys()].sort());
+  for (const [key, element] of software) {
+    const { kind, version } = technologies.get(nameOf.get(key)!)!;
+    const written = new Map(properties(element, file.keys));
+    expect(written.get('category')).toBe(kind ?? 'technology');
+    expect(written.get('version')).toBe(version);
+  }
+  const serves = (r: Json): boolean => nameOf.has(r['source']);
+  expect(
+    [...file.relationships.values()]
+      .filter(serves)
+      .map((r) => {
+        expect(r['xsi:type']).toBe('Serving');
+        return `${nameOf.get(r['source'])} -> ${r['target']}`;
+      })
+      .sort(),
+  ).toEqual([...served].sort());
+  expect(file.elements.size).toBe(count + technologies.size);
 
   // Relationships derived from members, as the rows of Relationships give them.
   const derived: string[] = [];
@@ -237,7 +270,9 @@ function expectReadBack(result: ModelResult, content: string): void {
       }
     }
   }
-  expect(edges(file, (r) => String(r['identifier']).startsWith('rel-'))).toEqual(derived.sort());
+  expect(edges(file, (r) => String(r['identifier']).startsWith('rel-') && !serves(r))).toEqual(
+    derived.sort(),
+  );
 
   // Interactions and relationships of the model.
   const own: string[] = [];
@@ -410,6 +445,49 @@ describe('ArchiMate export', () => {
     }
   });
 
+  it('writes each technology once, with its version, as what serves the elements', async () => {
+    const file = read(archimate.export(await loadConstructs()).files[0]!.content);
+    const software = [...file.elements].filter(([, one]) => one['xsi:type'] === 'SystemSoftware');
+    expect(
+      software.map(([key, one]) => [key, textOf(one['name'][0]), properties(one, file.keys)]),
+    ).toEqual([
+      ['tech-c', 'C#', [['category', 'technology']]],
+      ['tech-c..2', 'C++', [['category', 'technology']]],
+      [
+        'tech-kubernetes',
+        'Kubernetes',
+        [
+          ['kind', 'platform'],
+          ['x-example-support', '2027'],
+          ['category', 'platform'],
+        ],
+      ],
+      [
+        'tech-react-19',
+        'React 19',
+        [
+          ['version', '19'],
+          ['category', 'technology'],
+        ],
+      ],
+      [
+        'tech-typescript',
+        'TypeScript',
+        [
+          ['kind', 'language'],
+          ['category', 'language'],
+        ],
+      ],
+    ]);
+    expect(edges(file, (r) => r['source'] === 'tech-typescript')).toEqual([
+      'Serving tech-typescript id-shop-node',
+      'Serving tech-typescript id-web',
+    ]);
+    // An interaction is a relationship, which nothing serves.
+    const calls = file.relationships.get('id-web-calls-cart')!;
+    expect(properties(calls, file.keys)).toContainEqual(['technologies', 'Axios']);
+  });
+
   it('writes names, documentation and properties as the page maps them', async () => {
     const file = read(archimate.export(await loadConstructs()).files[0]!.content);
     expect(file.model['name'].map(textOf)).toEqual(['Example shop']);
@@ -448,6 +526,7 @@ describe('ArchiMate export', () => {
     expect(properties(file.elements.get('id-shop-cluster')!, file.keys)).toEqual([
       ['kind', 'kubernetes-cluster'],
       ['provider', 'aws'],
+      ['technologies', 'Kubernetes'],
       ['category', 'kubernetes-cluster'],
       ['vendor', 'aws'],
     ]);

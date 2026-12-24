@@ -127,6 +127,8 @@ interface Frame {
    * them, each with the nodes that hold it.
    */
   places?: ReadonlyMap<string, ReadonlySet<string>>;
+  /** Of a deployment view: its environment. */
+  environment?: string;
 }
 
 /** What a view includes or excludes, in terms of what Structurizr can show in it. */
@@ -147,6 +149,10 @@ class StructurizrWriter {
   readonly #elements = new Map<string, Element>();
   /** Resources in a deployment environment, which become nodes, with the node they are in. */
   readonly #nodes = new Map<string, string | undefined>();
+  /** The nodes of each environment. */
+  readonly #inside = new Map<string, ReadonlySet<string>>();
+  /** The identifiers, by environment, of nodes and of their relationships that several have. */
+  readonly #copies = new Map<string, Map<string, string>>();
   /** The nodes that are infrastructure nodes. */
   readonly #infrastructure = new Set<string>();
   /** Whether groups nest, which makes "/" in their names separate them. */
@@ -198,7 +204,7 @@ class StructurizrWriter {
     out.gap();
     this.#environments();
     out.gap();
-    this.#relationships((id) => this.#nodes.has(id));
+    this.#relationships((id) => this.#nodes.has(id), true);
     out.close();
     out.gap();
     this.#views();
@@ -240,33 +246,85 @@ class StructurizrWriter {
         this.#elements.set(id, { id, keyword: 'container', parent: root });
       else this.#elements.set(id, { id, keyword: 'component', parent: chain[chain.length - 2]! });
     }
-    for (const [id, resource] of view.all('resources')) {
-      if (text(resource['environment']) === undefined && text(resource['parent']) === undefined) {
+    const resources = view.all('resources');
+    for (const [environment] of view.all('environments')) {
+      const inside = this.#nodesOf(environment);
+      if (inside.size === 0) continue;
+      // In the order of the model.
+      this.#inside.set(
+        environment,
+        new Set(resources.map(([id]) => id).filter((id) => inside.has(id))),
+      );
+    }
+    for (const [id, resource] of resources) {
+      const parent = text(resource['parent']);
+      if ([...this.#inside.values()].some((inside) => inside.has(id))) {
+        this.#nodes.set(id, parent);
+      } else if (parent === undefined) {
         const message =
           'Structurizr places deployment nodes in deployment environments: set "environment"';
         view.report('export-left-out', message, id, 'environment');
       }
     }
-    for (const [id, resource] of view.all('resources')) {
-      if (!this.#inEnvironment(id)) continue;
-      const parent = text(resource['parent']);
-      this.#nodes.set(id, parent !== undefined && this.#inEnvironment(parent) ? parent : undefined);
-    }
   }
 
-  /** Whether the resource, or the resource it is in, names an environment. */
-  #inEnvironment(id: string): boolean {
-    const seen = new Set<string>();
-    for (let current: string | undefined = id; current !== undefined && !seen.has(current);) {
-      seen.add(current);
-      const resource = this.#view.get(current);
-      if (text(resource?.['environment']) !== undefined) return true;
-      current = text(resource?.['parent']);
+  /**
+   * The resources of an environment: those that name it or are in one that does, and those that
+   * something is deployed on in it. With them, the resources that they are in, such as the account
+   * and the network of a cluster, and what is in these without belonging to any environment, such
+   * as a VPN that all of them share.
+   */
+  #nodesOf(environment: string): Set<string> {
+    const resources = this.#view.all('resources');
+    const inside = new Set<string>();
+    const add = (id: string): void => {
+      for (const one of [id, ...this.#parents(id)]) inside.add(one);
+    };
+    for (const [id] of resources) {
+      if (this.#environmentOf(id) === environment) add(id);
+      if (this.#deployedOn(id, environment).length > 0) add(id);
     }
-    return false;
+    const shared = resources.filter(([id]) => this.#isShared(id)).map(([id]) => id);
+    for (const id of shared) {
+      if (this.#parents(id).some((holder) => inside.has(holder))) inside.add(id);
+    }
+    return inside;
   }
 
-  /** The components that a component is inside, from its parent outwards. */
+  /** The environment that a resource names, else that of the resource it is in. */
+  #environmentOf(id: string): string | undefined {
+    return [id, ...this.#parents(id)]
+      .map((one) => text(this.#view.get(one)?.['environment']))
+      .find((environment) => environment !== undefined);
+  }
+
+  /** Whether neither a resource nor anything in it belongs to an environment. */
+  #isShared(id: string): boolean {
+    const view = this.#view;
+    if (this.#environmentOf(id) !== undefined) return false;
+    return view
+      .all('resources')
+      .filter(([other]) => other === id || this.#parents(other).includes(id))
+      .every(
+        ([other, resource]) =>
+          text(resource['environment']) === undefined &&
+          view
+            .all('deployments')
+            .every(([, deployment]) => !texts(deployment['resources']).includes(other)),
+      );
+  }
+
+  /** What is deployed on a resource in an environment: its own, else that of the resource. */
+  #deployedOn(id: string, environment: string): Array<[string, Json]> {
+    return this.#view
+      .all('deployments')
+      .filter(([, deployment]) => texts(deployment['resources']).includes(id))
+      .filter(([, deployment]) => {
+        return (text(deployment['environment']) ?? this.#environmentOf(id)) === environment;
+      });
+  }
+
+  /** The components or resources that one is inside, from its parent outwards. */
   #parents(id: string): string[] {
     const chain: string[] = [];
     for (let current = text(this.#view.get(id)?.['parent']); current !== undefined;) {
@@ -319,21 +377,48 @@ class StructurizrWriter {
       add(scope, element.id);
     }
     for (const [id] of view.all('environments')) add('environment', id);
-    for (const [id, resource] of view.all('resources')) {
-      add(`node:${text(resource['parent']) ?? text(resource['environment']) ?? ''}`, id);
+    for (const [id, parent] of this.#nodes) if (parent !== undefined) add(`node:${parent}`, id);
+    // The outermost nodes: one that is in several environments has the same name in each.
+    for (const [environment] of this.#inside) {
+      for (const id of this.#topNodes(environment)) add(`nodes:${environment}`, id);
     }
     for (const ids of scopes.values()) {
       const counts = new Map<string, number>();
       for (const id of ids) counts.set(view.name(id), (counts.get(view.name(id)) ?? 0) + 1);
       for (const id of ids) {
         const name = view.name(id);
-        this.#names.set(id, (counts.get(name) ?? 0) > 1 ? `${name} (${id})` : name);
+        if ((counts.get(name) ?? 0) > 1) this.#names.set(id, `${name} (${id})`);
+        else if (!this.#names.has(id)) this.#names.set(id, name);
       }
+    }
+    for (const [id] of this.#nodes) {
+      const environments = this.#environmentsWith(id);
+      if (environments.length > 1) this.#copy(id, environments);
     }
   }
 
-  #identifier(id: string): string {
-    return this.#identifiers.get(id) ?? id;
+  /** The environments that have a node. */
+  #environmentsWith(id: string): string[] {
+    return [...this.#inside]
+      .filter(([, nodes]) => nodes.has(id))
+      .map(([environment]) => environment);
+  }
+
+  /** Identifiers for what several environments have; those of the model have no "--". */
+  #copy(id: string, environments: readonly string[]): void {
+    const identifier = this.#identifiers.get(id) ?? id;
+    this.#copies.set(
+      id,
+      new Map(
+        environments.map((one) => [one, `${identifier}--${this.#identifiers.get(one) ?? one}`]),
+      ),
+    );
+  }
+
+  /** The identifier in the DSL, in an environment for what several of them have. */
+  #identifier(id: string, environment?: string): string {
+    const copy = environment === undefined ? undefined : this.#copies.get(id)?.get(environment);
+    return copy ?? this.#identifiers.get(id) ?? id;
   }
 
   /**
@@ -574,9 +659,9 @@ class StructurizrWriter {
    * The interactions and relationships whose ends `written` accepts: elements of the static model,
    * or deployment and infrastructure nodes. Structurizr derives relationships between the elements
    * that contain their ends; writing higher levels first keeps those from clashing with written
-   * ones.
+   * ones. Between nodes, each environment that has both ends has the relationship.
    */
-  #relationships(written: (id: string) => boolean): void {
+  #relationships(written: (id: string) => boolean, nodes = false): void {
     const view = this.#view;
     const candidates: Array<{ id: string; source: string; target: string; depth: number }> = [];
     for (const [id, entity] of [...view.all('interactions'), ...view.all('relationships')]) {
@@ -608,7 +693,15 @@ class StructurizrWriter {
       this.#connected.add(id);
       this.#related.add(id);
       this.#connect(source, target);
-      this.#relationship(id, source, target, entity);
+      if (!nodes) {
+        this.#relationship(id, source, target, entity);
+        continue;
+      }
+      const [from, to] = [this.#environmentsWith(source), this.#environmentsWith(target)];
+      const both = from.filter((environment) => to.includes(environment));
+      if (both.length === 0) this.#relationship(id, source, target, entity, from[0], to[0]);
+      if (both.length > 1) this.#copy(id, both);
+      for (const one of both) this.#relationship(id, source, target, entity, one, one);
     }
   }
 
@@ -640,7 +733,14 @@ class StructurizrWriter {
     );
   }
 
-  #relationship(id: string, source: string, target: string, entity: Json): void {
+  #relationship(
+    id: string,
+    source: string,
+    target: string,
+    entity: Json,
+    from?: string,
+    to?: string,
+  ): void {
     const view = this.#view;
     const used = new Set(['name', 'formats', ...(MAPPED[view.type(id) ?? ''] ?? [])]);
     // The relationship connects the provider of an interface; the interface stays a property.
@@ -665,11 +765,11 @@ class StructurizrWriter {
     ];
     const out = this.#out;
     out.open(
-      this.#identifier(id),
+      this.#identifier(id, from),
       '=',
-      this.#identifier(source),
+      this.#identifier(source, from),
       '->',
-      this.#identifier(target),
+      this.#identifier(target, to),
       quote(this.#relationshipDescription(entity)),
       ...(technology === '' ? [] : [quote(technology)]),
     );
@@ -681,11 +781,8 @@ class StructurizrWriter {
 
   /** The nodes of an environment that are not inside another one. */
   #topNodes(environment: string): string[] {
-    return [...this.#nodes]
-      .filter(([id, parent]) => {
-        return parent === undefined && this.#view.get(id)?.['environment'] === environment;
-      })
-      .map(([id]) => id);
+    const inside = [...(this.#inside.get(environment) ?? [])];
+    return inside.filter((id) => this.#nodes.get(id) === undefined);
   }
 
   /** The element that a deployment places: a container or a software system, else none. */
@@ -717,33 +814,34 @@ class StructurizrWriter {
         continue;
       }
       out.open(this.#identifier(id), '=', 'deploymentEnvironment', name);
-      for (const resource of top) this.#node(resource);
+      for (const resource of top) this.#node(resource, id);
       out.close();
       out.gap();
     }
   }
 
-  /** A resource: a deployment node, or an infrastructure node if its block says so. */
-  #node(id: string): void {
+  /**
+   * A resource in an environment: a deployment node, or an infrastructure node if its block says
+   * so.
+   */
+  #node(id: string, environment: string): void {
     const view = this.#view;
     const resource = view.get(id) ?? {};
     const children = view.all('resources').filter(([, other]) => other['parent'] === id);
-    const deployments = view
-      .all('deployments')
-      .filter(([, deployment]) => texts(deployment['resources']).includes(id));
     let keyword = 'deploymentNode';
     if (view.block(id, 'structurizr')['infrastructureNode'] === true) {
-      if (
-        text(resource['parent']) !== undefined &&
-        children.length === 0 &&
-        deployments.length === 0
-      ) {
+      const holds = view
+        .all('deployments')
+        .some(([, deployment]) => texts(deployment['resources']).includes(id));
+      if (text(resource['parent']) !== undefined && children.length === 0 && !holds) {
         keyword = 'infrastructureNode';
         this.#infrastructure.add(id);
       } else {
         const message =
           'Structurizr has no place for "infrastructureNode" of a resource that is not inside another one, or that holds resources or deployments; it is left out';
-        view.report('export-ignored-member', message, id, 'formats');
+        if (this.#environmentsWith(id)[0] === environment) {
+          view.report('export-ignored-member', message, id, 'formats');
+        }
       }
     }
     const used = new Set(['name', 'formats', ...(MAPPED['resource'] ?? [])]);
@@ -756,7 +854,8 @@ class StructurizrWriter {
       ...texts(resource['tags']),
     ];
     const out = this.#out;
-    out.open(this.#identifier(id), '=', keyword, quote(this.#names.get(id) ?? view.name(id)));
+    const name = quote(this.#names.get(id) ?? view.name(id));
+    out.open(this.#identifier(id, environment), '=', keyword, name);
     this.#description(resource, used, false);
     const technologies = technologyNames(resource['technologies']);
     if (technologies.length > 0) out.line('technology', quote(technologies.join(', ')));
@@ -765,8 +864,11 @@ class StructurizrWriter {
     if (typeof instances === 'number' && keyword === 'deploymentNode') {
       out.line('instances', String(instances));
     }
-    for (const [child] of children) this.#node(child);
-    for (const [deployment, value] of deployments) this.#instance(deployment, value);
+    const inside = this.#inside.get(environment);
+    for (const [child] of children) if (inside?.has(child)) this.#node(child, environment);
+    for (const [deployment, value] of this.#deployedOn(id, environment)) {
+      this.#instance(deployment, value);
+    }
     out.close(true);
   }
 
@@ -1091,6 +1193,7 @@ class StructurizrWriter {
           {
             level: 1,
             places: this.#placesIn(environment),
+            environment,
             ...(scope === undefined ? {} : { scope }),
           },
         );
@@ -1143,7 +1246,8 @@ class StructurizrWriter {
   #staticView(id: string, entity: Json, header: string[], frame: Frame): boolean {
     const out = this.#out;
     const include = this.#included(id, entity, header[0]!, frame);
-    const expressions = this.#expressions(include);
+    const { environment } = frame;
+    const expressions = this.#expressions(include, environment);
     if (expressions.length === 0) {
       const message = 'Structurizr can show nothing that it includes, so the view is left out';
       this.#view.report('export-left-out', message, id, 'include');
@@ -1151,7 +1255,8 @@ class StructurizrWriter {
     }
     const exclude = this.#excluded(entity, frame);
     const context = frame.places === undefined && frame.level === 0 ? frame.scope : undefined;
-    const excluded = this.#expressions(exclude, this.#spared(id, exclude, context, frame));
+    const spared = this.#spared(id, exclude, context, frame);
+    const excluded = this.#expressions(exclude, environment, spared);
     out.open(...header, ...this.#viewHeader(id, entity));
     out.line('include', ...expressions);
     if (excluded.length > 0) out.line('exclude', ...excluded);
@@ -1164,7 +1269,9 @@ class StructurizrWriter {
         !this.#rivals(element, frame).some((other) => this.#selects(include, other, frame))
       );
     });
-    this.#viewBody(id, entity, new Set(['scope', 'environment', 'include', 'exclude']), steps);
+    const used = new Set(['scope', 'environment', 'include', 'exclude']);
+    const named = steps.map((step) => step.map((one) => this.#identifier(one, environment)));
+    this.#viewBody(id, entity, used, named);
     out.close();
     return true;
   }
@@ -1192,17 +1299,13 @@ class StructurizrWriter {
   /** What is in an environment: nodes, and what they deploy, each with the nodes that hold it. */
   #placesIn(environment: string): Map<string, Set<string>> {
     const places = new Map<string, Set<string>>();
-    const reach = (id: string): void => {
+    for (const id of this.#inside.get(environment) ?? []) {
       places.set(id, new Set([id, ...this.#ancestors(id)]));
-      for (const [child, parent] of this.#nodes) if (parent === id) reach(child);
-    };
-    for (const id of this.#topNodes(environment)) reach(id);
-    for (const [, deployment] of this.#view.all('deployments')) {
-      const element = this.#deployedElement(deployment);
-      if (element === undefined) continue;
-      for (const resource of texts(deployment['resources'])) {
-        const nodes = places.get(resource);
-        if (nodes === undefined) continue;
+    }
+    for (const [resource, nodes] of [...places]) {
+      for (const [, deployment] of this.#deployedOn(resource, environment)) {
+        const element = this.#deployedElement(deployment);
+        if (element === undefined) continue;
         places.set(element, new Set([...(places.get(element) ?? []), ...nodes]));
       }
     }
@@ -1257,7 +1360,7 @@ class StructurizrWriter {
       this.#view.report('export-left-out', message, id, 'include');
     }
     return {
-      ...this.#selection(include),
+      ...this.#selection(include, frame),
       // Structurizr shows an element or those inside it: around these, it draws the boundary.
       elements: elements.filter((element) => {
         if (frame.places !== undefined) return true;
@@ -1269,7 +1372,7 @@ class StructurizrWriter {
 
   /** What the view excludes, of the elements that it can show. */
   #excluded(entity: Json, frame: Frame): Selection {
-    const exclude = this.#selection(record(entity['exclude']) ?? {});
+    const exclude = this.#selection(record(entity['exclude']) ?? {}, frame);
     const itself = (name: string): boolean => this.#standIn(name, frame) === name;
     return {
       ...exclude,
@@ -1278,11 +1381,16 @@ class StructurizrWriter {
     };
   }
 
-  #selection(selection: Json): Selection {
+  #selection(selection: Json, { environment }: Frame): Selection {
+    // Of a relationship that several environments have, a view of one of them can name its own.
+    const named = (id: string): boolean => {
+      const copies = this.#copies.get(id);
+      return this.#related.has(id) && (copies === undefined || copies.has(environment ?? ''));
+    };
     return {
       all: selection['all'] === true,
       elements: texts(selection['elements']),
-      relationships: texts(selection['relationships']).filter((id) => this.#related.has(id)),
+      relationships: texts(selection['relationships']).filter(named),
       elementTags: texts(selection['elementTags']),
       relationshipTags: texts(selection['relationshipTags']),
       around: texts(selection['around']),
@@ -1306,13 +1414,14 @@ class StructurizrWriter {
   }
 
   /** The DSL expressions of a selection, which spare an element if they have to. */
-  #expressions(selection: Selection, spared?: string): string[] {
-    const but = spared === undefined ? '' : ` && element!=${this.#identifier(spared)}`;
-    const around = (id: string): string => `->${this.#identifier(id)}->`;
+  #expressions(selection: Selection, environment?: string, spared?: string): string[] {
+    const identifier = (id: string): string => this.#identifier(id, environment);
+    const but = spared === undefined ? '' : ` && element!=${identifier(spared)}`;
+    const around = (id: string): string => `->${identifier(id)}->`;
     return [
       ...(selection.all ? ['*'] : []),
-      ...selection.elements.filter((id) => id !== spared).map((id) => this.#identifier(id)),
-      ...selection.relationships.map((id) => this.#identifier(id)),
+      ...selection.elements.filter((id) => id !== spared).map(identifier),
+      ...selection.relationships.map(identifier),
       ...selection.elementTags.map((tag) => quote(`element.tag==${tag}${but}`)),
       ...selection.relationshipTags.map((tag) => quote(`relationship.tag==${tag}`)),
       ...selection.around.map((id) => (but === '' ? around(id) : quote(`${around(id)}${but}`))),
@@ -1422,7 +1531,7 @@ class StructurizrWriter {
     return steps.filter((step) => step.length > 0);
   }
 
-  /** The title, animation, layout and properties of a view. */
+  /** The title, animation, with its steps in the DSL, layout and properties of a view. */
   #viewBody(id: string, entity: Json, used: Set<string>, steps: string[][] = []): void {
     const out = this.#out;
     for (const member of ['kind', 'name', 'title', 'description', 'layout', 'animation']) {
@@ -1432,7 +1541,7 @@ class StructurizrWriter {
     if (title !== undefined) out.line('title', quote(title));
     if (steps.length > 0) {
       out.open('animation');
-      for (const step of steps) out.line(...step.map((element) => this.#identifier(element)));
+      for (const step of steps) out.line(...step);
       out.close();
     }
     const layout = record(entity['layout']) ?? {};
