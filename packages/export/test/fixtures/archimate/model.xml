@@ -674,7 +674,7 @@
             <fillColor r="255" g="255" b="255" a="0" />
           </style>
         </node>
-        <node identifier="id-by-hand..id-notifier" elementRef="id-notifier" xsi:type="Element" x="0" y="775" w="160" h="60">
+        <node identifier="id-by-hand..id-notifier" elementRef="id-notifier" xsi:type="Element" x="0" y="807" w="160" h="60">
         </node>
         <node identifier="id-by-hand..id-web" elementRef="id-web" xsi:type="Element" x="0" y="100" w="160" h="60">
           <style lineWidth="2">
@@ -706,13 +706,13 @@
       </view>
       <view identifier="id-cart-inside" xsi:type="Diagram">
         <name xml:lang="en">Inside the cart</name>
-        <node identifier="id-cart-inside..id-cart" elementRef="id-cart" xsi:type="Element" x="20" y="150" w="390" h="125">
-          <node identifier="id-cart-inside..id-cart-http" elementRef="id-cart-http" xsi:type="Element" x="40" y="195" w="160" h="60">
+        <node identifier="id-cart-inside..id-cart" elementRef="id-cart" xsi:type="Element" x="20" y="166" w="390" h="125">
+          <node identifier="id-cart-inside..id-cart-http" elementRef="id-cart-http" xsi:type="Element" x="40" y="211" w="160" h="60">
           </node>
-          <node identifier="id-cart-inside..id-cart-rules" elementRef="id-cart-rules" xsi:type="Element" x="230" y="195" w="160" h="60">
+          <node identifier="id-cart-inside..id-cart-rules" elementRef="id-cart-rules" xsi:type="Element" x="230" y="211" w="160" h="60">
           </node>
         </node>
-        <node identifier="id-cart-inside..id-notifier" elementRef="id-notifier" xsi:type="Element" x="135" y="345" w="160" h="60">
+        <node identifier="id-cart-inside..id-notifier" elementRef="id-notifier" xsi:type="Element" x="135" y="361" w="160" h="60">
         </node>
         <node identifier="id-cart-inside..id-web" elementRef="id-web" xsi:type="Element" x="135" y="20" w="160" h="60">
           <style lineWidth="2">
@@ -730,16 +730,18 @@
               <color r="176" g="81" b="10" />
             </font>
           </style>
-          <bendpoint x="225" y="310" />
+          <bendpoint x="225" y="326" />
         </connection>
         <connection identifier="id-cart-inside..id-cart-stores" relationshipRef="id-cart-stores" xsi:type="Relationship" source="id-cart-inside..id-cart" target="id-cart-inside..id-notifier">
-          <bendpoint x="205" y="310" />
+          <bendpoint x="205" y="326" />
         </connection>
         <connection identifier="id-cart-inside..id-web-calls-cart" relationshipRef="id-web-calls-cart" xsi:type="Relationship" source="id-cart-inside..id-cart-http" target="id-cart-inside..id-web">
-          <bendpoint x="225" y="115" />
+          <bendpoint x="251" y="131" />
+          <bendpoint x="251" y="115" />
         </connection>
         <connection identifier="id-cart-inside..id-web-depends-on-cart" relationshipRef="id-web-depends-on-cart" xsi:type="Relationship" source="id-cart-inside..id-web" target="id-cart-inside..id-cart">
-          <bendpoint x="205" y="115" />
+          <bendpoint x="179" y="115" />
+          <bendpoint x="179" y="131" />
         </connection>
       </view>
       <view identifier="id-checkout-of-cart" xsi:type="Diagram">
@@ -750,7 +752,7 @@
         </node>
         <node identifier="id-checkout-of-cart..id-checkout-flow" elementRef="id-checkout-flow" xsi:type="Element" x="20" y="166" w="160" h="60">
         </node>
-        <node identifier="id-checkout-of-cart..id-customer" elementRef="id-customer" xsi:type="Element" x="98" y="20" w="160" h="60">
+        <node identifier="id-checkout-of-cart..id-customer" elementRef="id-customer" xsi:type="Element" x="96" y="20" w="160" h="60">
           <style>
             <fillColor r="255" g="255" b="255" a="0" />
           </style>
@@ -774,16 +776,21 @@
               <color r="176" g="81" b="10" />
             </font>
           </style>
+          <bendpoint x="300" y="472" />
+          <bendpoint x="300" y="488" />
         </connection>
         <connection identifier="id-checkout-of-cart..id-customer-uses-web" relationshipRef="id-customer-uses-web" xsi:type="Relationship" source="id-checkout-of-cart..id-web" target="id-checkout-of-cart..id-customer">
           <label xml:lang="en">1: Shops</label>
-          <bendpoint x="300" y="123" />
+          <bendpoint x="300" y="131" />
+          <bendpoint x="300" y="115" />
         </connection>
         <connection identifier="id-checkout-of-cart..id-web-calls-cart" relationshipRef="id-web-calls-cart" xsi:type="Relationship" source="id-checkout-of-cart..id-cart-http" target="id-checkout-of-cart..id-web">
           <label xml:lang="en">2, 5: Calls</label>
+          <bendpoint x="300" y="277" />
+          <bendpoint x="300" y="261" />
         </connection>
         <connection identifier="id-checkout-of-cart..rel-assignment..customer..checkout-flow" relationshipRef="rel-assignment..customer..checkout-flow" xsi:type="Relationship" source="id-checkout-of-cart..id-customer" target="id-checkout-of-cart..id-checkout-flow">
-          <bendpoint x="178" y="123" />
+          <bendpoint x="176" y="123" />
         </connection>
         <connection identifier="id-checkout-of-cart..rel-triggering..customer..checkout-flow" relationshipRef="rel-triggering..customer..checkout-flow" xsi:type="Relationship" source="id-checkout-of-cart..id-customer" target="id-checkout-of-cart..id-checkout-flow">
           <bendpoint x="90" y="123" />
@@ -797,7 +804,7 @@
         </node>
         <node identifier="id-checkout-steps..id-checkout-flow" elementRef="id-checkout-flow" xsi:type="Element" x="20" y="166" w="160" h="60">
         </node>
-        <node identifier="id-checkout-steps..id-customer" elementRef="id-customer" xsi:type="Element" x="98" y="20" w="160" h="60">
+        <node identifier="id-checkout-steps..id-customer" elementRef="id-customer" xsi:type="Element" x="96" y="20" w="160" h="60">
           <style>
             <fillColor r="255" g="255" b="255" a="0" />
           </style>
@@ -821,16 +828,21 @@
               <color r="176" g="81" b="10" />
             </font>
           </style>
+          <bendpoint x="300" y="472" />
+          <bendpoint x="300" y="488" />
         </connection>
         <connection identifier="id-checkout-steps..id-customer-uses-web" relationshipRef="id-customer-uses-web" xsi:type="Relationship" source="id-checkout-steps..id-web" target="id-checkout-steps..id-customer">
           <label xml:lang="en">1: Shops</label>
-          <bendpoint x="300" y="123" />
+          <bendpoint x="300" y="131" />
+          <bendpoint x="300" y="115" />
         </connection>
         <connection identifier="id-checkout-steps..id-web-calls-cart" relationshipRef="id-web-calls-cart" xsi:type="Relationship" source="id-checkout-steps..id-cart-http" target="id-checkout-steps..id-web">
           <label xml:lang="en">2, 5: Calls</label>
+          <bendpoint x="300" y="277" />
+          <bendpoint x="300" y="261" />
         </connection>
         <connection identifier="id-checkout-steps..rel-assignment..customer..checkout-flow" relationshipRef="rel-assignment..customer..checkout-flow" xsi:type="Relationship" source="id-checkout-steps..id-customer" target="id-checkout-steps..id-checkout-flow">
-          <bendpoint x="178" y="123" />
+          <bendpoint x="176" y="123" />
         </connection>
         <connection identifier="id-checkout-steps..rel-triggering..customer..checkout-flow" relationshipRef="rel-triggering..customer..checkout-flow" xsi:type="Relationship" source="id-checkout-steps..id-customer" target="id-checkout-steps..id-checkout-flow">
           <bendpoint x="90" y="123" />
@@ -896,12 +908,12 @@
             <fillColor r="255" g="255" b="255" a="0" />
           </style>
         </node>
-        <node identifier="id-shop-context..id-notifier" elementRef="id-notifier" xsi:type="Element" x="135" y="345" w="160" h="60">
+        <node identifier="id-shop-context..id-notifier" elementRef="id-notifier" xsi:type="Element" x="135" y="361" w="160" h="60">
         </node>
-        <node identifier="id-shop-context..id-shop" elementRef="id-shop" xsi:type="Element" x="20" y="150" w="390" h="125">
-          <node identifier="id-shop-context..id-cart" elementRef="id-cart" xsi:type="Element" x="40" y="195" w="160" h="60">
+        <node identifier="id-shop-context..id-shop" elementRef="id-shop" xsi:type="Element" x="20" y="166" w="390" h="125">
+          <node identifier="id-shop-context..id-cart" elementRef="id-cart" xsi:type="Element" x="40" y="211" w="160" h="60">
           </node>
-          <node identifier="id-shop-context..id-web" elementRef="id-web" xsi:type="Element" x="230" y="195" w="160" h="60">
+          <node identifier="id-shop-context..id-web" elementRef="id-web" xsi:type="Element" x="230" y="211" w="160" h="60">
             <style lineWidth="2">
               <lineColor r="26" g="63" b="102" a="80" />
               <fillColor r="67" g="141" b="213" a="80" />
@@ -918,12 +930,14 @@
               <color r="176" g="81" b="10" />
             </font>
           </style>
-          <bendpoint x="225" y="310" />
+          <bendpoint x="225" y="326" />
         </connection>
         <connection identifier="id-shop-context..id-cart-stores" relationshipRef="id-cart-stores" xsi:type="Relationship" source="id-shop-context..id-cart" target="id-shop-context..id-notifier">
-          <bendpoint x="205" y="310" />
+          <bendpoint x="205" y="326" />
         </connection>
         <connection identifier="id-shop-context..id-customer-uses-web" relationshipRef="id-customer-uses-web" xsi:type="Relationship" source="id-shop-context..id-web" target="id-shop-context..id-customer">
+          <bendpoint x="215" y="131" />
+          <bendpoint x="215" y="115" />
         </connection>
       </view>
       <view identifier="id-shop-inside" xsi:type="Diagram">
@@ -933,16 +947,16 @@
             <fillColor r="255" g="255" b="255" a="0" />
           </style>
         </node>
-        <node identifier="id-shop-inside..id-notifier" elementRef="id-notifier" xsi:type="Element" x="850" y="130" w="160" h="60">
+        <node identifier="id-shop-inside..id-notifier" elementRef="id-notifier" xsi:type="Element" x="955" y="130" w="160" h="60">
         </node>
-        <node identifier="id-shop-inside..id-shop" elementRef="id-shop" xsi:type="Element" x="270" y="20" w="490" h="280">
-          <node identifier="id-shop-inside..id-cart" elementRef="id-cart" xsi:type="Element" x="540" y="65" w="200" h="215">
-            <node identifier="id-shop-inside..id-cart-http" elementRef="id-cart-http" xsi:type="Element" x="560" y="110" w="160" h="60">
+        <node identifier="id-shop-inside..id-shop" elementRef="id-shop" xsi:type="Element" x="305" y="20" w="560" h="280">
+          <node identifier="id-shop-inside..id-cart" elementRef="id-cart" xsi:type="Element" x="645" y="65" w="200" h="215">
+            <node identifier="id-shop-inside..id-cart-http" elementRef="id-cart-http" xsi:type="Element" x="665" y="110" w="160" h="60">
             </node>
-            <node identifier="id-shop-inside..id-cart-rules" elementRef="id-cart-rules" xsi:type="Element" x="560" y="200" w="160" h="60">
+            <node identifier="id-shop-inside..id-cart-rules" elementRef="id-cart-rules" xsi:type="Element" x="665" y="200" w="160" h="60">
             </node>
           </node>
-          <node identifier="id-shop-inside..id-web" elementRef="id-web" xsi:type="Element" x="290" y="143" w="160" h="60">
+          <node identifier="id-shop-inside..id-web" elementRef="id-web" xsi:type="Element" x="325" y="143" w="160" h="60">
             <style lineWidth="2">
               <lineColor r="26" g="63" b="102" a="80" />
               <fillColor r="67" g="141" b="213" a="80" />
@@ -961,10 +975,16 @@
           </style>
         </connection>
         <connection identifier="id-shop-inside..id-customer-uses-web" relationshipRef="id-customer-uses-web" xsi:type="Relationship" source="id-shop-inside..id-web" target="id-shop-inside..id-customer">
+          <bendpoint x="251" y="160" />
+          <bendpoint x="235" y="160" />
         </connection>
         <connection identifier="id-shop-inside..id-web-calls-cart" relationshipRef="id-web-calls-cart" xsi:type="Relationship" source="id-shop-inside..id-cart-http" target="id-shop-inside..id-web">
+          <bendpoint x="573" y="191" />
+          <bendpoint x="557" y="191" />
         </connection>
         <connection identifier="id-shop-inside..id-web-depends-on-cart" relationshipRef="id-web-depends-on-cart" xsi:type="Relationship" source="id-shop-inside..id-web" target="id-shop-inside..id-cart">
+          <bendpoint x="557" y="155" />
+          <bendpoint x="573" y="155" />
         </connection>
       </view>
       <view identifier="id-whole" xsi:type="Diagram">
@@ -986,14 +1006,14 @@
             <fillColor r="255" g="255" b="255" a="0" />
           </style>
         </node>
-        <node identifier="id-whole..id-notifier" elementRef="id-notifier" xsi:type="Element" x="230" y="345" w="160" h="60">
+        <node identifier="id-whole..id-notifier" elementRef="id-notifier" xsi:type="Element" x="230" y="361" w="160" h="60">
         </node>
-        <node identifier="id-whole..id-shop" elementRef="id-shop" xsi:type="Element" x="20" y="150" w="580" h="125">
-          <node identifier="id-whole..id-cart" elementRef="id-cart" xsi:type="Element" x="40" y="195" w="160" h="60">
+        <node identifier="id-whole..id-shop" elementRef="id-shop" xsi:type="Element" x="20" y="166" w="580" h="125">
+          <node identifier="id-whole..id-cart" elementRef="id-cart" xsi:type="Element" x="40" y="211" w="160" h="60">
           </node>
-          <node identifier="id-whole..id-shop-admin" elementRef="id-shop-admin" xsi:type="Element" x="230" y="195" w="160" h="60">
+          <node identifier="id-whole..id-shop-admin" elementRef="id-shop-admin" xsi:type="Element" x="230" y="211" w="160" h="60">
           </node>
-          <node identifier="id-whole..id-web" elementRef="id-web" xsi:type="Element" x="420" y="195" w="160" h="60">
+          <node identifier="id-whole..id-web" elementRef="id-web" xsi:type="Element" x="420" y="211" w="160" h="60">
             <style lineWidth="2">
               <lineColor r="26" g="63" b="102" a="80" />
               <fillColor r="67" g="141" b="213" a="80" />
@@ -1010,12 +1030,14 @@
               <color r="176" g="81" b="10" />
             </font>
           </style>
-          <bendpoint x="320" y="310" />
+          <bendpoint x="320" y="326" />
         </connection>
         <connection identifier="id-whole..id-cart-stores" relationshipRef="id-cart-stores" xsi:type="Relationship" source="id-whole..id-cart" target="id-whole..id-notifier">
-          <bendpoint x="300" y="310" />
+          <bendpoint x="300" y="326" />
         </connection>
         <connection identifier="id-whole..id-customer-uses-web" relationshipRef="id-customer-uses-web" xsi:type="Relationship" source="id-whole..id-web" target="id-whole..id-customer">
+          <bendpoint x="310" y="131" />
+          <bendpoint x="310" y="115" />
         </connection>
       </view>
     </diagrams>

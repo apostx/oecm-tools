@@ -675,7 +675,7 @@ It covers payments and ordering.
     <diagrams>
       <view identifier="id-order-placing" xsi:type="Diagram">
         <name xml:lang="en">Placing an order</name>
-        <node identifier="id-order-placing..id-customer" elementRef="id-customer" xsi:type="Element" x="66" y="20" w="160" h="60">
+        <node identifier="id-order-placing..id-customer" elementRef="id-customer" xsi:type="Element" x="57" y="20" w="160" h="60">
         </node>
         <node identifier="id-order-placing..id-orders--ordering-flow" elementRef="id-orders--ordering-flow" xsi:type="Element" x="20" y="199" w="160" h="60">
         </node>
@@ -692,18 +692,21 @@ It covers payments and ordering.
         </node>
         <connection identifier="id-order-placing..id-orders--customer-places-orders" relationshipRef="id-orders--customer-places-orders" xsi:type="Relationship" source="id-order-placing..id-orders--orders-http" target="id-order-placing..id-customer">
           <label xml:lang="en">1, 2, 5, 6: Places and tracks orders</label>
-          <bendpoint x="320" y="123" />
+          <bendpoint x="320" y="131" />
+          <bendpoint x="320" y="115" />
         </connection>
         <connection identifier="id-order-placing..id-orders--orders-api-charges-payments" relationshipRef="id-orders--orders-api-charges-payments" xsi:type="Relationship" source="id-order-placing..id-payment-provider" target="id-order-placing..id-orders--orders-api">
           <label xml:lang="en">4: Charges payments</label>
-          <bendpoint x="420" y="334" />
+          <bendpoint x="420" y="342" />
+          <bendpoint x="420" y="326" />
         </connection>
         <connection identifier="id-order-placing..id-orders--orders-api-stores-orders" relationshipRef="id-orders--orders-api-stores-orders" xsi:type="Relationship" source="id-order-placing..id-orders--orders-db" target="id-order-placing..id-orders--orders-api">
           <label xml:lang="en">3: Reads and writes orders</label>
-          <bendpoint x="220" y="334" />
+          <bendpoint x="220" y="342" />
+          <bendpoint x="220" y="326" />
         </connection>
         <connection identifier="id-order-placing..rel-assignment..customer..orders--ordering-flow" relationshipRef="rel-assignment..customer..orders--ordering-flow" xsi:type="Relationship" source="id-order-placing..id-customer" target="id-order-placing..id-orders--ordering-flow">
-          <bendpoint x="146" y="123" />
+          <bendpoint x="137" y="123" />
         </connection>
         <connection identifier="id-order-placing..rel-triggering..customer..orders--ordering-flow" relationshipRef="rel-triggering..customer..orders--ordering-flow" xsi:type="Relationship" source="id-order-placing..id-customer" target="id-order-placing..id-orders--ordering-flow">
           <bendpoint x="90" y="123" />
@@ -714,24 +717,30 @@ It covers payments and ordering.
         <documentation xml:lang="en">The parts of the shop and who uses them.</documentation>
         <node identifier="id-shop-inside..id-customer" elementRef="id-customer" xsi:type="Element" x="20" y="85" w="160" h="60">
         </node>
-        <node identifier="id-shop-inside..id-payment-provider" elementRef="id-payment-provider" xsi:type="Element" x="790" y="85" w="160" h="60">
+        <node identifier="id-shop-inside..id-payment-provider" elementRef="id-payment-provider" xsi:type="Element" x="1231" y="85" w="160" h="60">
         </node>
-        <node identifier="id-shop-inside..id-shop" elementRef="id-shop" xsi:type="Element" x="250" y="20" w="470" h="190">
-          <node identifier="id-shop-inside..id-orders--orders-api" elementRef="id-orders--orders-api" xsi:type="Element" x="270" y="65" w="200" h="125">
-            <node identifier="id-shop-inside..id-orders--orders-http" elementRef="id-orders--orders-http" xsi:type="Element" x="290" y="110" w="160" h="60">
+        <node identifier="id-shop-inside..id-shop" elementRef="id-shop" xsi:type="Element" x="418" y="20" w="631" h="190">
+          <node identifier="id-shop-inside..id-orders--orders-api" elementRef="id-orders--orders-api" xsi:type="Element" x="438" y="65" w="200" h="125">
+            <node identifier="id-shop-inside..id-orders--orders-http" elementRef="id-orders--orders-http" xsi:type="Element" x="458" y="110" w="160" h="60">
             </node>
           </node>
-          <node identifier="id-shop-inside..id-orders--orders-db" elementRef="id-orders--orders-db" xsi:type="Element" x="540" y="98" w="160" h="60">
+          <node identifier="id-shop-inside..id-orders--orders-db" elementRef="id-orders--orders-db" xsi:type="Element" x="869" y="98" w="160" h="60">
             <style>
               <fillColor r="67" g="141" b="213" />
             </style>
           </node>
         </node>
         <connection identifier="id-shop-inside..id-orders--customer-places-orders" relationshipRef="id-orders--customer-places-orders" xsi:type="Relationship" source="id-shop-inside..id-orders--orders-http" target="id-shop-inside..id-customer">
+          <bendpoint x="307" y="115" />
+          <bendpoint x="291" y="115" />
         </connection>
         <connection identifier="id-shop-inside..id-orders--orders-api-charges-payments" relationshipRef="id-orders--orders-api-charges-payments" xsi:type="Relationship" source="id-shop-inside..id-payment-provider" target="id-shop-inside..id-orders--orders-api">
+          <bendpoint x="1148" y="115" />
+          <bendpoint x="1132" y="115" />
         </connection>
         <connection identifier="id-shop-inside..id-orders--orders-api-stores-orders" relationshipRef="id-orders--orders-api-stores-orders" xsi:type="Relationship" source="id-shop-inside..id-orders--orders-db" target="id-shop-inside..id-orders--orders-api">
+          <bendpoint x="762" y="128" />
+          <bendpoint x="746" y="128" />
         </connection>
       </view>
     </diagrams>

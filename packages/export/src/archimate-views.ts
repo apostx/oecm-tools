@@ -27,6 +27,8 @@ export interface Link {
   identifier: string;
   /** The interaction or relationship of the model; none for one derived from members. */
   entity?: string;
+  /** What programs write on its line. */
+  name?: string;
   type: string;
   source: string;
   target: string;
@@ -535,10 +537,10 @@ export class DiagramWriter {
     const arranged = arrange(
       roots,
       // What serves an element is drawn after it, as a call goes from the caller to it.
-      links.map(({ identifier, type, source, target }) => ({
+      links.map(({ identifier, type, source, target, name }) => ({
         id: identifier,
         ...(type === 'Serving' ? { from: target, to: source } : { from: source, to: target }),
-        label: content.labels.get(identifier),
+        label: content.labels.get(identifier) ?? name,
       })),
       {
         direction: DIRECTIONS[text(layout['direction']) ?? ''],

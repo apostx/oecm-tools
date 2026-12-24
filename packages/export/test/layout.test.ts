@@ -71,6 +71,56 @@ describe('layout of nested boxes', () => {
     expect(width('3: Reserves the amount')).toBeGreaterThan(width());
   });
 
+  it('has the text of each line in the middle of it, apart from the others', () => {
+    // Several lines between two boxes, one that goes back, and one past the box between its ends.
+    const lines = [
+      ...['Sign in', 'Start a transfer', 'Read the balances'].map((label, n) => ({
+        ...line('a', 'b', label),
+        id: `${n}`,
+      })),
+      line('b', 'c', 'Check the token'),
+      line('c', 'b', 'Tell the result'),
+      line('a', 'c', 'Book the payment'),
+    ];
+    for (const direction of ['TB', 'BT', 'LR', 'RL'] as const) {
+      const { boxes, bends } = arrange([box('a'), box('b'), box('c')], lines, { direction });
+      const texts = lines.map(({ id, label }) => {
+        const points = bends.get(id)!;
+        // The text is between the two points in the middle.
+        expect(points.length % 2, id).toBe(0);
+        const [before, after] = points.slice(points.length / 2 - 1, points.length / 2 + 1);
+        const [width, height] = [label!.length * 7, 16];
+        return {
+          x: (before!.x + after!.x) / 2 - width / 2,
+          y: (before!.y + after!.y) / 2 - height / 2,
+          width,
+          height,
+        };
+      });
+      for (const { x, y } of texts) expect(Math.min(x, y)).toBeGreaterThanOrEqual(0);
+      const all = [...texts, ...boxes.values()];
+      texts.forEach((text, index) => {
+        for (const other of all.slice(index + 1)) {
+          const apart =
+            text.x + text.width <= other.x + 1 ||
+            other.x + other.width <= text.x + 1 ||
+            text.y + text.height <= other.y + 1 ||
+            other.y + other.height <= text.y + 1;
+          expect(apart, `${direction}: "${lines[index]!.label}"`).toBe(true);
+        }
+      });
+    }
+  });
+
+  it('goes through the text of a line in the direction of the line', () => {
+    const lines = [line('a', 'b', 'There'), line('b', 'a', 'And back')];
+    const { boxes, bends } = arrange([box('a'), box('b')], lines);
+    expect(boxes.get('a')!.y).toBeLessThan(boxes.get('b')!.y);
+    const [there, back] = lines.map(({ id }) => bends.get(id)!);
+    expect(there!.map(({ y }) => y)).toEqual(there!.map(({ y }) => y).sort((a, b) => a - b));
+    expect(back!.map(({ y }) => y)).toEqual(back!.map(({ y }) => y).sort((a, b) => b - a));
+  });
+
   it('ignores a line to a box that is not there, or between a box and one inside it', () => {
     const { bends } = arrange([box('a', box('b'))], [line('a', 'missing'), line('a', 'b')]);
     expect(bends.size).toBe(0);

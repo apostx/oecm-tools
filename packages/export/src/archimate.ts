@@ -400,12 +400,13 @@ class ArchimateWriter {
   /** The relationships as views read them: between entities. */
   #links(): Link[] {
     const entities = new Map([...this.#ids].map(([id, identifier]) => [identifier, id]));
-    return this.#relationships.map(({ identifier, type, source, target }) => ({
+    return this.#relationships.map(({ identifier, names, type, source, target }) => ({
       identifier,
       type,
       source: entities.get(source)!,
       target: entities.get(target)!,
       ...(this.#entities.has(identifier) ? { entity: this.#entities.get(identifier)! } : {}),
+      ...(names[0] === undefined ? {} : { name: names[0][1] }),
     }));
   }
 
