@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { COPY, gitObject, PARTS, type Origin } from './copy.ts';
 
-const REPOSITORY = 'https://github.com/apostx/open-enterprise-context-model';
+const REPOSITORY = 'https://github.com/oecm-org/open-enterprise-context-model';
 
 const [source = REPOSITORY, ref = source === REPOSITORY ? 'main' : 'HEAD'] = process.argv.slice(2);
 const work = mkdtempSync(join(tmpdir(), 'oecm-specification-'));

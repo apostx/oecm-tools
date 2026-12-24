@@ -1,6 +1,6 @@
 {
   "about": "README.md, docs, examples, schemas and spec are an unmodified copy of the specification. Change them in its repository, then run \"npm run spec:sync\" here.",
-  "repository": "https://github.com/apostx/open-enterprise-context-model",
+  "repository": "https://github.com/oecm-org/open-enterprise-context-model",
   "commit": "7379ca903812dbd8ce394c6136026ac3fd9b40b6",
   "parts": {
     "README.md": "004538f952122ce5ec75be92679ee2e922865e73",
