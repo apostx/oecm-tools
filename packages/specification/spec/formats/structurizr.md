@@ -7,7 +7,7 @@ Each [flow](../modules/flows.md) becomes a dynamic view.
 
 - **Version:** the Structurizr DSL, as `structurizr-dsl` 6.2 parses it.
 - **Parser:** the export tests compare the output with expected files. With the official parser at
-  hand (see [Contributing](https://github.com/apostx/oecm-tools/blob/main/CONTRIBUTING.md#checks)), they also parse every workspace with
+  hand (see [Contributing](https://github.com/oecm-org/oecm-tools/blob/main/CONTRIBUTING.md#checks)), they also parse every workspace with
   `structurizr-dsl` 6.2.4 and read it back: every actor, system, component, resource, interaction,
   relationship and deployment that the exporter does not report as left out is in the workspace,
   with its name, description and ends.

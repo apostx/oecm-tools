@@ -18,7 +18,7 @@ yet.
   When `OECM_CFN_LINT` names cfn-lint, the export tests check every template with it, with no
   error, warning or note. When `OECM_DYNAMODB_URL` names DynamoDB Local, they create every table
   under a name of its own, write every item, and read back the keys, indexes and items that the
-  exporter does not report as left out ([Checks](https://github.com/apostx/oecm-tools/blob/main/CONTRIBUTING.md#checks)).
+  exporter does not report as left out ([Checks](https://github.com/oecm-org/oecm-tools/blob/main/CONTRIBUTING.md#checks)).
 - **Output:** for each store of DynamoDB and each data snapshot of one, a template
   `<namespace>/<local identifier>.cloudformation.yaml`, and its items in
   `<local identifier>.items.json`, or in `<local identifier>.items.<n>.json` when there are more

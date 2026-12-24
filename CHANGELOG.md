@@ -4,10 +4,12 @@ All notable changes to the reference tooling of OECM. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow
 [Semantic Versioning](https://semver.org/). Up to version 1.0.0, and for the exports that version 1.1
 of the specification brings, see the
-[changelog of the specification](https://github.com/apostx/open-enterprise-context-model/blob/main/CHANGELOG.md),
+[changelog of the specification](https://github.com/oecm-org/open-enterprise-context-model/blob/main/CHANGELOG.md),
 whose repository held the tooling until then.
 
 ## [Unreleased]
+
+The repository is at [oecm-org/oecm-tools](https://github.com/oecm-org/oecm-tools).
 
 ### Added
 

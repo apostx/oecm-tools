@@ -14,7 +14,7 @@ A small model split over several documents, to show [composition](../../spec/com
 | `orders/data.yaml`        | The team's data store and tables, included collection by collection                                  |
 | `orders/contracts.yaml`   | The team's API and event contracts, included the same way                                            |
 
-With the `oecm` command of the [reference tooling](https://github.com/apostx/oecm-tools), in this directory:
+With the `oecm` command of the [reference tooling](https://github.com/oecm-org/oecm-tools), in this directory:
 
 ```sh
 oecm validate oecm.yaml
@@ -23,5 +23,5 @@ oecm resolve oecm.yaml
 ```
 
 The tests of the tooling check that this layout and the single document
-[`platform.single.yaml`](https://github.com/apostx/oecm-tools/blob/main/packages/core/test/fixtures/platform.single.yaml)
+[`platform.single.yaml`](https://github.com/oecm-org/oecm-tools/blob/main/packages/core/test/fixtures/platform.single.yaml)
 have the same normalized form.

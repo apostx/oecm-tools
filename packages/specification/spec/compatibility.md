@@ -61,7 +61,7 @@ files written for the earlier one stay the same.
 
 ## The reference tools
 
-The packages of the [reference tools](https://github.com/apostx/oecm-tools) follow [Semantic Versioning](https://semver.org/): their major
+The packages of the [reference tools](https://github.com/oecm-org/oecm-tools) follow [Semantic Versioning](https://semver.org/): their major
 version is the major version of the specification they implement; a minor version adds features,
 such as an export or a command; a patch version fixes mistakes. The commands and options of
 `oecm` keep working within a major version.

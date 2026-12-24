@@ -13,7 +13,7 @@ more element types than the model holds, such as motivation, strategy and applic
   shows. When `OECM_ARCHIMATE_SCHEMAS` names a
   directory with the exchange format's XML schemas and Archi's table of allowed relationships, they
   also validate the file against the schemas with xmllint and check that ArchiMate allows every
-  relationship between the types of its ends ([Checks](https://github.com/apostx/oecm-tools/blob/main/CONTRIBUTING.md#checks)).
+  relationship between the types of its ends ([Checks](https://github.com/oecm-org/oecm-tools/blob/main/CONTRIBUTING.md#checks)).
 - **Output:** one file, `model.xml`.
 
 ## Identifiers

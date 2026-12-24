@@ -2,8 +2,8 @@
 
 A plan for a model of 1.0 that is complete and in use. The rules behind it are in
 [Compatibility](../spec/compatibility.md); a workspace of
-[oecm-builder-mcp](https://github.com/apostx/oecm-builder-mcp) has steps of its own, in its
-[migration plan](https://github.com/apostx/oecm-builder-mcp/blob/main/MIGRATION.md).
+[oecm-builder-mcp](https://github.com/oecm-org/oecm-builder-mcp) has steps of its own, in its
+[migration plan](https://github.com/oecm-org/oecm-builder-mcp/blob/main/MIGRATION.md).
 
 ## In short
 
