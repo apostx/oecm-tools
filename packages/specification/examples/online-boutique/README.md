@@ -14,7 +14,7 @@ The facts come from the demo at commit `bf5eb82` (release v0.10.7): the services
 languages from its README, the calls from their code, and the deployments from
 `release/kubernetes-manifests.yaml`. The optional shopping assistant service is left out.
 
-With the `oecm` command of the [reference tooling](https://github.com/apostx/oecm-tools), in this directory:
+With the `oecm` command of the [reference tooling](https://github.com/oecm-org/oecm-tools), in this directory:
 
 ```sh
 oecm validate oecm.yaml
@@ -22,7 +22,7 @@ oecm validate --partial --root . src/cartservice/oecm.yaml
 oecm export oecm.yaml --format protobuf -o out
 ```
 
-The [tests of the tooling](https://github.com/apostx/oecm-tools/blob/main/packages/export/test/online-boutique.test.ts)
+The [tests of the tooling](https://github.com/oecm-org/oecm-tools/blob/main/packages/export/test/online-boutique.test.ts)
 check that:
 
 - the whole model is valid, and each piece is valid on its own but for what the others define;
@@ -34,5 +34,5 @@ check that:
 - every export writes the model without errors.
 
 Online Boutique is © Google LLC, under the Apache License 2.0;
-the [`demo.proto`](https://github.com/apostx/oecm-tools/blob/main/packages/export/test/fixtures/online-boutique/demo.proto)
+the [`demo.proto`](https://github.com/oecm-org/oecm-tools/blob/main/packages/export/test/fixtures/online-boutique/demo.proto)
 of the tests is a copy of its file.

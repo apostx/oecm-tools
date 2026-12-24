@@ -46,12 +46,12 @@ A format is officially supported, for a version of it, when:
 
 A format whose matrix has constructs that the model does not cover yet, or does not hold because
 they are presentation or not model data, is **partial**: its page and the
-[list of formats](formats/README.md) say which. The [coverage report](https://github.com/apostx/oecm-tools/blob/main/docs/coverage-report.md)
+[list of formats](formats/README.md) say which. The [coverage report](https://github.com/oecm-org/oecm-tools/blob/main/docs/coverage-report.md)
 sums up every format.
 
 ## Diagnostics
 
-The [reference tooling](https://github.com/apostx/oecm-tools) reports problems with the following codes. Other tools MAY use them.
+The [reference tooling](https://github.com/oecm-org/oecm-tools) reports problems with the following codes. Other tools MAY use them.
 
 | Code                         | Severity | Meaning                                                                                                                                             |
 | ---------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |

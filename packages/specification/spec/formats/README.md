@@ -2,8 +2,8 @@
 
 Export targets of the model. A format is officially supported, for a version of it, only when the
 requirements of [Conformance](../conformance.md#format-support) are met. The
-[coverage report](https://github.com/apostx/oecm-tools/blob/main/docs/coverage-report.md) of the
-[reference tooling](https://github.com/apostx/oecm-tools) sums up the coverage of every format and how it is verified. The export
+[coverage report](https://github.com/oecm-org/oecm-tools/blob/main/docs/coverage-report.md) of the
+[reference tooling](https://github.com/oecm-org/oecm-tools) sums up the coverage of every format and how it is verified. The export
 tests that the pages name are the tests of that tooling.
 
 | Format                            | Identifier      | Knowledge exported                                           | Status                                                                     |

@@ -23,7 +23,7 @@ other projects build on it, such as a builder of models and viewers. In one repo
 - **This repository is the specification**: `spec/`, `schemas/`, `examples/`, the requirements and
   the decision records. It has no packages, scripts or dependencies.
 - **The schemas stay here.** They are normative, and as much a part of the standard as its text.
-- **The reference tooling moves to [oecm-tools](https://github.com/apostx/oecm-tools)**, with its
+- **The reference tooling moves to [oecm-tools](https://github.com/oecm-org/oecm-tools)**, with its
   history: parsing, validation, the exporters, the `oecm` command, their tests, and the coverage
   report, which says what those tests found.
 - **The tooling holds an unmodified copy** of `spec/`, `schemas/` and `examples/`, and records the

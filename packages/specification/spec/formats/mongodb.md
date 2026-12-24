@@ -16,7 +16,7 @@ of values, partial and expiring indexes are not covered yet.
   the shell, the export tests run every script in a new database, read back that it holds every
   collection, validator, index and document that the exporter does not report as left out, and
   that it rejects documents that the validators do not allow
-  ([Checks](https://github.com/apostx/oecm-tools/blob/main/CONTRIBUTING.md#checks)).
+  ([Checks](https://github.com/oecm-org/oecm-tools/blob/main/CONTRIBUTING.md#checks)).
 - **Output:** one script for each document store of MongoDB and one for each data snapshot of
   one, `<namespace>/<local identifier>.mongodb.js`, or `<local identifier>.mongodb.js` in the root
   namespace.

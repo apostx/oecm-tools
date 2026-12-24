@@ -15,7 +15,7 @@ not covered yet.
 - **Validator:** the database itself. When `OECM_POSTGRES_URL` and `OECM_MYSQL_URL` name a server,
   the export tests run every script in a new database and read back from the database's catalog
   that it holds every table, column, key, check, index, row, foreign key, enum and comment that the
-  exporter does not report as left out ([Checks](https://github.com/apostx/oecm-tools/blob/main/CONTRIBUTING.md#checks)).
+  exporter does not report as left out ([Checks](https://github.com/oecm-org/oecm-tools/blob/main/CONTRIBUTING.md#checks)).
 - **Output:** one script for each relational data store and one for each data snapshot of one,
   `<namespace>/<local identifier>.sql`, or `<local identifier>.sql` in the root namespace.
 

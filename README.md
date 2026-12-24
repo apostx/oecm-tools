@@ -1,7 +1,7 @@
 # OECM tools
 
 The reference tooling of the
-[Open Enterprise Context Model](https://github.com/apostx/open-enterprise-context-model) (OECM): the
+[Open Enterprise Context Model](https://github.com/oecm-org/open-enterprise-context-model) (OECM): the
 `oecm` command, which validates, resolves, bundles, migrates and exports models, and the library
 behind it.
 

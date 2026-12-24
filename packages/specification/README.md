@@ -81,11 +81,11 @@ The normative parts are [`spec/`](spec/README.md) and [`schemas/`](schemas/1.1/)
 
 ## Implementations
 
-| Project                                                        | What it does                                                                                               |
-| -------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| [oecm-tools](https://github.com/apostx/oecm-tools)             | The reference tooling: the `oecm` command, which validates, resolves, bundles, migrates and exports models |
-| [oecm-builder-mcp](https://github.com/apostx/oecm-builder-mcp) | An MCP server with which AI agents build and maintain models                                               |
-| [DomainMap](https://apostx.github.io/domain-map-demo/)         | An offline explorer of the architecture, flows, contracts and data of a model                              |
+| Project                                                          | What it does                                                                                               |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [oecm-tools](https://github.com/oecm-org/oecm-tools)             | The reference tooling: the `oecm` command, which validates, resolves, bundles, migrates and exports models |
+| [oecm-builder-mcp](https://github.com/oecm-org/oecm-builder-mcp) | An MCP server with which AI agents build and maintain models                                               |
+| [DomainMap](https://oecm-org.github.io/domain-map-demo/)         | An offline explorer of the architecture, flows, contracts and data of a model                              |
 
 The specification can be implemented in any language from its text and schemas. The reference
 tooling checks both: its tests run against a copy of this repository at a recorded commit
