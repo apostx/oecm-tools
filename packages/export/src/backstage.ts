@@ -21,9 +21,10 @@ const KINDS: Record<string, string> = {
   group: 'Group',
   person: 'User',
   interface: 'API',
+  document: 'API',
   'ai-resource': 'AiResource',
 };
-const KIND_ORDER = [...Object.values(KINDS), 'Location'];
+const KIND_ORDER = [...new Set(Object.values(KINDS)), 'Location'];
 
 /** The members of AI resources that Backstage holds, written as they are, in this order. */
 const AI_TEXTS = ['version', 'category', 'rationale', 'allowedTools', 'license', 'compatibility'];
@@ -126,6 +127,9 @@ function definitions(result: ModelResult): Map<string, Definition[]> {
   return found;
 }
 
+/** The patterns of interactions whose source sends messages, rather than calling the target. */
+const MESSAGE_PATTERNS = new Set(['one-way', 'publish-subscribe', 'point-to-point', 'streaming']);
+
 /** The API types of Backstage for the formats of documents. */
 const DOCUMENT_TYPES: Record<string, string> = {
   openapi: 'openapi',
@@ -139,8 +143,12 @@ class BackstageWriter {
   readonly #view: View;
   readonly #namespaces = new Map<string, string>();
   readonly #definitions: Map<string, Definition[]>;
-  /** The interfaces written as APIs. */
+  /** The interfaces and documents written as APIs. */
   readonly #apis = new Set<string>();
+  /** Of the documents written as APIs: what provides each, what the document describes first. */
+  readonly #providers = new Map<string, string[]>();
+  /** The documents written as APIs that a component consumes. */
+  readonly #contracts = new Map<string, Set<string>>();
 
   constructor(view: View, definitions: Map<string, Definition[]>) {
     this.#view = view;
@@ -185,12 +193,12 @@ class BackstageWriter {
           type: definition.type,
           lifecycle: lifecycle(value),
           owner: this.#owner(id, value),
-          system: this.#ref(provider === undefined ? undefined : this.#systemOf(provider)),
+          system: this.#ref(provider === undefined ? undefined : this.#systemWith(provider)),
           definition: definition.definition,
         }),
       );
     }
-    entities.push(...apis);
+    entities.push(...apis, ...this.#contractApis());
     for (const [id, component] of view.all('components')) {
       entities.push(
         this.#entity('Component', id, component, {
@@ -199,10 +207,7 @@ class BackstageWriter {
           owner: this.#owner(id, component),
           system: this.#ref(this.#systemOf(id)),
           subcomponentOf: this.#ref(component['parent']),
-          providesApis: view
-            .all('interfaces')
-            .filter(([api, value]) => this.#apis.has(api) && value['provider'] === id)
-            .map(([api]) => this.#ref(api)!),
+          providesApis: this.#provided(id),
           consumesApis: this.#consumed(id),
           dependsOn: this.#dependencies(id),
         }),
@@ -282,6 +287,82 @@ class BackstageWriter {
     return { apiVersion: API_VERSION, kind, metadata, spec: compact(spec) };
   }
 
+  /**
+   * The APIs of the contracts that the model keeps as documents: those with their content in a
+   * format of APIs. A document of an interface describes the API of the interface instead.
+   */
+  #contractApis(): Json[] {
+    const view = this.#view;
+    const described = new Set(view.all('interfaces').flatMap(([, value]) => documentsOf(value)));
+    const written = view.all('documents').filter(([id, document]) => {
+      if (DOCUMENT_TYPES[text(document['format']) ?? ''] === undefined) return false;
+      if (described.has(id)) return false;
+      if ((text(document['content']) ?? '') !== '') return true;
+      const message =
+        'a Backstage API needs a definition: give the document its "content"; it is left out';
+      view.report('export-left-out', message, id);
+      return false;
+    });
+    for (const [id] of written) {
+      this.#apis.add(id);
+      this.#connect(id);
+    }
+    return written.map(([id, document]) => {
+      const provider = this.#providers.get(id)?.[0];
+      return this.#entity('API', id, document, {
+        type: DOCUMENT_TYPES[String(document['format'])],
+        lifecycle: lifecycle(document),
+        owner: this.#owner(id, { provider, ...document }),
+        system: this.#ref(provider === undefined ? undefined : this.#systemWith(provider)),
+        definition: text(document['content']),
+      });
+    });
+  }
+
+  /**
+   * Who provides and who consumes the contract of a document. The systems and components that it
+   * describes provide it, and so do those that send its messages; without any, those that are
+   * called with it. Who calls with it, or receives its messages, consumes it.
+   */
+  #connect(document: string): void {
+    const view = this.#view;
+    const providers = new Set(
+      [...view.all('components'), ...view.all('systems')]
+        .filter(([, element]) => documentsOf(element).includes(document))
+        .map(([id]) => id),
+    );
+    const called = new Set<string>();
+    const consumers = new Set<string>();
+    for (const [, interaction] of view.all('interactions')) {
+      if (!documentsOf(interaction).includes(document)) continue;
+      const source = String(interaction['source']);
+      const target = String(interaction['target']);
+      const messages =
+        interaction['style'] === 'asynchronous' ||
+        MESSAGE_PATTERNS.has(text(interaction['pattern']) ?? '');
+      (messages ? providers : consumers).add(source);
+      (messages ? consumers : called).add(target);
+    }
+    for (const id of providers.size > 0 ? [] : called) providers.add(id);
+    this.#providers.set(document, [...providers]);
+    for (const id of consumers) {
+      if (providers.has(id)) continue;
+      this.#contracts.set(id, (this.#contracts.get(id) ?? new Set()).add(document));
+    }
+  }
+
+  /** The APIs a component provides: its interfaces, and the contracts that it offers. */
+  #provided(id: string): string[] {
+    const interfaces = this.#view
+      .all('interfaces')
+      .filter(([api, value]) => this.#apis.has(api) && value['provider'] === id)
+      .map(([api]) => api);
+    const contracts = [...this.#providers]
+      .filter(([, providers]) => providers.includes(id))
+      .map(([document]) => document);
+    return [...interfaces, ...contracts].map((api) => this.#ref(api)!);
+  }
+
   /** An MCP server: an API of type mcp-server whose remotes are the endpoints that reach it. */
   #mcpServer(id: string, value: Json): Json | undefined {
     const remotes: Json[] = [];
@@ -313,7 +394,7 @@ class BackstageWriter {
       type: 'mcp-server',
       lifecycle: lifecycle(value),
       owner: this.#owner(id, value),
-      system: this.#ref(provider === undefined ? undefined : this.#systemOf(provider)),
+      system: this.#ref(provider === undefined ? undefined : this.#systemWith(provider)),
       remotes,
     });
   }
@@ -386,7 +467,14 @@ class BackstageWriter {
 
   #tags(id: string, entity: Json): string[] | undefined {
     const tags: string[] = [];
-    for (const tag of texts(entity['tags'])) {
+    // The versions are left out: a tag finds everything that is built with a technology.
+    const technologies = Array.isArray(entity['technologies']) ? entity['technologies'] : [];
+    const names = technologies.map((item) => text(item) ?? text(record(item)?.['name']) ?? '');
+    const all: Array<[what: string, tag: string, member: string]> = [
+      ...texts(entity['tags']).map((tag) => ['tag', tag, 'tags'] as [string, string, string]),
+      ...names.map((name) => ['technology', name, 'technologies'] as [string, string, string]),
+    ];
+    for (const [what, tag, member] of all) {
       const converted = tag
         .toLowerCase()
         .replace(/[^a-z0-9:+#]+/g, '-')
@@ -394,9 +482,9 @@ class BackstageWriter {
       if (!TAG.test(converted) || converted.length > 63) {
         this.#view.report(
           'export-left-out',
-          `the tag "${tag}" cannot be a Backstage tag; it is left out`,
+          `the ${what} "${tag}" cannot be a Backstage tag; it is left out`,
           id,
-          'tags',
+          member,
         );
       } else if (!tags.includes(converted)) {
         tags.push(converted);
@@ -432,6 +520,7 @@ class BackstageWriter {
     if (typeof id !== 'string') return undefined;
     const kind = KINDS[this.#view.type(id) ?? ''];
     if (!kind) return undefined;
+    if (this.#view.type(id) === 'document' && !this.#apis.has(id)) return undefined;
     const { namespace, localId } = splitId(id);
     const target =
       namespace === undefined ? 'default' : (this.#namespaces.get(namespace) ?? namespace);
@@ -472,6 +561,11 @@ class BackstageWriter {
       );
     }
     return value;
+  }
+
+  /** The system of the provider of an API: itself, or the one of a component. */
+  #systemWith(provider: string): string | undefined {
+    return this.#view.type(provider) === 'system' ? provider : this.#systemOf(provider);
   }
 
   /** The system of a component, or of the component it is an inner module of. */
@@ -527,10 +621,10 @@ class BackstageWriter {
     return undefined;
   }
 
-  /** The APIs a component consumes: those its interactions target or use. */
+  /** The APIs a component consumes: those its interactions target or use, and its contracts. */
   #consumed(id: string): string[] {
     const view = this.#view;
-    const consumed = new Set<string>();
+    const consumed = new Set<string>(this.#contracts.get(id));
     for (const [, interaction] of view.all('interactions')) {
       if (interaction['source'] !== id) continue;
       const target = String(interaction['target']);
@@ -576,6 +670,11 @@ class BackstageWriter {
       .filter((ref): ref is string => ref !== undefined);
     return [...new Set(refs)].sort(compare);
   }
+}
+
+/** The documents that the documentation of an entity names. */
+function documentsOf(entity: Json): string[] {
+  return list(entity['documentation']).map((locator) => String(locator['document']));
 }
 
 /** Whether an interface is an MCP server, which Backstage describes by its remotes. */

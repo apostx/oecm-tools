@@ -258,6 +258,126 @@ components:
     ]);
   });
 
+  it('writes the contracts that the model keeps as documents, with who provides and consumes them', async () => {
+    const model = await modelOf(`groups: { team: { kind: team }, events: { kind: team } }
+systems:
+  shop: { owner: team }
+  bank: { owner: team, documentation: [{ document: bank-api }] }
+actors: { customer: {} }
+components:
+  web: { kind: website, system: shop, technologies: [React, { name: Node.js, version: '22' }], tags: [react] }
+  gateway: { kind: service, system: shop, technologies: ['日本'] }
+  orders: { kind: service, system: shop, documentation: [{ document: orders-api }, { document: notes }] }
+  topic: { kind: topic, system: shop }
+  mails: { kind: function, system: shop }
+interfaces: { search: { provider: orders, documentation: [{ document: search-api }] } }
+interactions:
+  shops: { source: customer, target: web, documentation: [{ document: gateway-api }] }
+  web-orders: { source: web, target: gateway, documentation: [{ document: orders-api, operationId: order }, { document: gateway-api }] }
+  gateway-orders: { source: gateway, target: orders, documentation: [{ document: orders-api }] }
+  orders-pay: { source: orders, target: bank, documentation: [{ document: bank-api }] }
+  orders-publish: { source: orders, target: topic, pattern: publish-subscribe, documentation: [{ document: order-events }] }
+  mails-receive: { source: topic, target: mails, style: asynchronous, documentation: [{ document: order-events }] }
+documents:
+  orders-api: { name: Orders API, summary: Takes orders., format: openapi, content: 'openapi: 3.1.0' }
+  gateway-api: { format: graphql, content: 'type Query { a: Int }', lifecycle: deprecated }
+  bank-api: { format: grpc, content: 'syntax = "proto3";' }
+  order-events: { owner: events, format: asyncapi, content: 'asyncapi: 3.0.0' }
+  search-api: { format: openapi, content: 'openapi: 3.0.0' }
+  notes: { format: markdown, content: '# Notes' }
+  elsewhere: { format: openapi, url: 'https://docs.example.com/openapi.yaml', owner: team }
+`);
+    const result = backstage.export(model);
+    expect(messages(result)).toEqual([
+      'export-left-out: a Backstage API needs a definition: give the document its "content"; it is left out',
+      'export-left-out: the technology "日本" cannot be a Backstage tag; it is left out',
+    ]);
+    const exported = entities(result.files[0]!.content);
+    for (const entity of exported) {
+      await expect(policy.enforce(structuredClone(entity))).resolves.toBeDefined();
+      await expect(validators[entity.kind]!.check(entity)).resolves.toBe(true);
+    }
+    const of = (kind: string): Entity[] => exported.filter((entity) => entity.kind === kind);
+    expect(of('API').map(({ metadata, spec }) => [metadata.name, spec])).toEqual([
+      [
+        'bank-api',
+        {
+          type: 'grpc',
+          lifecycle: 'production',
+          owner: 'group:default/team',
+          system: 'system:default/bank',
+          definition: 'syntax = "proto3";',
+        },
+      ],
+      [
+        'gateway-api',
+        {
+          type: 'graphql',
+          lifecycle: 'deprecated',
+          owner: 'group:default/team',
+          system: 'system:default/shop',
+          definition: 'type Query { a: Int }',
+        },
+      ],
+      [
+        'order-events',
+        {
+          type: 'asyncapi',
+          lifecycle: 'production',
+          owner: 'group:default/events',
+          system: 'system:default/shop',
+          definition: 'asyncapi: 3.0.0',
+        },
+      ],
+      [
+        'orders-api',
+        {
+          type: 'openapi',
+          lifecycle: 'production',
+          owner: 'group:default/team',
+          system: 'system:default/shop',
+          definition: 'openapi: 3.1.0',
+        },
+      ],
+      [
+        'search',
+        {
+          type: 'openapi',
+          lifecycle: 'production',
+          owner: 'group:default/team',
+          system: 'system:default/shop',
+          definition: 'openapi: 3.0.0',
+        },
+      ],
+    ]);
+    expect(of('API').find(({ metadata }) => metadata.name === 'orders-api')?.metadata).toEqual({
+      name: 'orders-api',
+      title: 'Orders API',
+      description: 'Takes orders.',
+    });
+    const apis = (member: string): Record<string, unknown> =>
+      Object.fromEntries(
+        of('Component')
+          .filter(({ spec }) => spec?.[member] !== undefined)
+          .map(({ metadata, spec }) => [metadata.name, spec![member]]),
+      );
+    // The web shop calls the gateway with both contracts, and the gateway passes orders on.
+    expect(apis('providesApis')).toEqual({
+      gateway: ['api:default/gateway-api'],
+      orders: ['api:default/search', 'api:default/order-events', 'api:default/orders-api'],
+      topic: ['api:default/order-events'],
+      web: ['api:default/gateway-api'],
+    });
+    expect(apis('consumesApis')).toEqual({
+      gateway: ['api:default/orders-api'],
+      mails: ['api:default/order-events'],
+      orders: ['api:default/bank-api'],
+      web: ['api:default/orders-api'],
+    });
+    const web = of('Component').find(({ metadata }) => metadata.name === 'web');
+    expect(web?.metadata.tags).toEqual(['react', 'node-js']);
+  });
+
   it('gives the owner of the model block to entities without one', async () => {
     const model = await modelOf(`formats: { backstage: { owner: 'group:default/guests' } }
 groups: { team: { kind: team } }

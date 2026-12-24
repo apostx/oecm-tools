@@ -77,6 +77,9 @@ metadata:
   description: Takes and tracks orders.
   annotations:
     backstage.io/source-location: url:https://git.example.com/shop/orders/tree/main/services/api/
+  tags:
+    - typescript
+    - node-js
 spec:
   type: service
   lifecycle: production
@@ -96,6 +99,8 @@ metadata:
   name: orders-db
   namespace: orders
   title: Orders database
+  tags:
+    - postgresql
 spec:
   type: database
   lifecycle: production
@@ -109,6 +114,8 @@ kind: Resource
 metadata:
   name: prod-cluster
   title: Production cluster
+  tags:
+    - kubernetes
 spec:
   type: kubernetes-cluster
   owner: group:default/platform
@@ -118,6 +125,8 @@ kind: Resource
 metadata:
   name: prod-database
   title: Production database server
+  tags:
+    - postgresql-16
 spec:
   type: database-server
   owner: group:default/platform
@@ -136,6 +145,8 @@ kind: Resource
 metadata:
   name: staging-cluster
   title: Staging cluster
+  tags:
+    - kubernetes
 spec:
   type: kubernetes-cluster
   owner: group:default/platform

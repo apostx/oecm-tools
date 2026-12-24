@@ -1,12 +1,12 @@
 {
   "about": "README.md, docs, examples, schemas and spec are an unmodified copy of the specification. Change them in its repository, then run \"npm run spec:sync\" here.",
   "repository": "https://github.com/oecm-org/open-enterprise-context-model",
-  "commit": "7379ca903812dbd8ce394c6136026ac3fd9b40b6",
+  "commit": "1509b99f64ba68a735e00d1dd0bf55123701ffcf",
   "parts": {
     "README.md": "004538f952122ce5ec75be92679ee2e922865e73",
     "docs": "2b8798b5d16dbc8ce59afe1cafa564e0fbfcd9dd",
     "examples": "68cb6e1764c112aa4001d7cb5490d534ed29fb52",
     "schemas": "3caa07da7b2c18263eae51076a493bcadaaa6cce",
-    "spec": "d9922712329d38ee751213b6909a8d7ce60c233d"
+    "spec": "a2698bb20eb3c3348ed5279101fdf0dcc8b138c8"
   }
 }

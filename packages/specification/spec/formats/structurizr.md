@@ -65,15 +65,30 @@ Each [flow](../modules/flows.md) becomes a dynamic view.
 | Structurizr                                 | Model                                                                                                                                       |
 | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `deploymentEnvironment`                     | Environments. Structurizr merges environments of the same name, so a repeated name gets the qualified identifier in parentheses.            |
-| `deploymentNode`                            | The resources of an environment (`environment`), and the resources inside them (`parent`).                                                  |
+| `deploymentNode`                            | The [resources of an environment](#resources-of-an-environment), those with a `parent` inside it.                                           |
 | `infrastructureNode`                        | Resources with `formats.structurizr.infrastructureNode`, when they are inside another resource and hold no resources or deployments.        |
 | `instances` of a deployment node            | `instances` of the resource. Infrastructure nodes have none: the member stays a property.                                                   |
-| `containerInstance`                         | A deployment of a component with a `system`, in each of its resources.                                                                      |
-| `softwareSystemInstance`                    | A deployment of a system, or of a component outside any system, in each of its resources.                                                   |
+| `containerInstance`                         | A deployment of a component with a `system`, in each of its resources, in the environment that it names, else that of the resource.         |
+| `softwareSystemInstance`                    | A deployment of a system, or of a component outside any system, likewise.                                                                   |
 | `healthCheck`                               | `healthChecks`: `name`, `url`, `interval` and `timeout`. A `timeout` without an `interval` gets Structurizr's default interval, 60 seconds. |
 | `description` of an instance                | `name`, else `summary`, else `description`.                                                                                                 |
 | `tags`, `url`, `properties`, `perspectives` | As for elements. `version`, `instances` and `endpoints` of deployments are properties.                                                      |
 | `deploymentGroup`                           | Not covered yet: groups of instances that relate only among themselves come in a later version.                                             |
+
+#### Resources of an environment
+
+An environment has:
+
+- the resources that name it, and what is inside them;
+- the resources on which something is deployed in it: a deployment often names its environment, and
+  its resources do not;
+- the resources that these are in, such as the account and the network of a cluster, and what is in
+  these without belonging to an environment, such as a VPN.
+
+A resource that several environments have is in each of them, with what belongs to it there. Its
+identifier is then followed by `--` and that of the environment: `cloud-account--production`; so is
+that of a relationship between such resources. A resource that has no environment in this way is left
+out.
 
 ### Views
 

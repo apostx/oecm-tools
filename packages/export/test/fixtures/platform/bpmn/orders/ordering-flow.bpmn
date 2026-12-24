@@ -21,6 +21,7 @@
     <bpmn:userTask id="flow-orders--ordering-flow__step-submit" name="The customer sends the order to the orders API.">
       <bpmn:extensionElements>
         <oecm:property name="interaction" value="orders/customer-places-orders" />
+        <oecm:property name="target" value="Orders HTTP API" />
       </bpmn:extensionElements>
       <bpmn:categoryValueRef>flow-orders--ordering-flow__phase-ordering</bpmn:categoryValueRef>
       <bpmn:performer id="flow-orders--ordering-flow__step-submit-performer">
@@ -39,6 +40,7 @@
     <bpmn:receiveTask id="flow-orders--ordering-flow__at-3-b2-1" name="The orders API tells the customer what is wrong.">
       <bpmn:extensionElements>
         <oecm:property name="interaction" value="orders/customer-places-orders" />
+        <oecm:property name="target" value="Orders HTTP API" />
         <oecm:property name="leg" value="response" />
       </bpmn:extensionElements>
       <bpmn:categoryValueRef>flow-orders--ordering-flow__phase-ordering</bpmn:categoryValueRef>
@@ -53,6 +55,7 @@
     <bpmn:serviceTask id="flow-orders--ordering-flow__at-4" name="The orders API stores the order.">
       <bpmn:extensionElements>
         <oecm:property name="interaction" value="orders/orders-api-stores-orders" />
+        <oecm:property name="target" value="Orders database" />
       </bpmn:extensionElements>
       <bpmn:categoryValueRef>flow-orders--ordering-flow__phase-ordering</bpmn:categoryValueRef>
       <bpmn:performer id="flow-orders--ordering-flow__at-4-performer">
@@ -62,6 +65,7 @@
     <bpmn:serviceTask id="flow-orders--ordering-flow__step-charge" name="The orders API asks the payment provider to charge the card.">
       <bpmn:extensionElements>
         <oecm:property name="interaction" value="orders/orders-api-charges-payments" />
+        <oecm:property name="target" value="Payment provider" />
         <oecm:property name="retry" value="{&quot;backoff&quot;:&quot;exponential from 1 second&quot;,&quot;maxAttempts&quot;:3}" />
       </bpmn:extensionElements>
       <bpmn:categoryValueRef>flow-orders--ordering-flow__phase-payment</bpmn:categoryValueRef>
@@ -76,6 +80,7 @@
     <bpmn:receiveTask id="flow-orders--ordering-flow__step-charge-f-1" name="The orders API tells the customer that the payment failed.">
       <bpmn:extensionElements>
         <oecm:property name="interaction" value="orders/customer-places-orders" />
+        <oecm:property name="target" value="Orders HTTP API" />
         <oecm:property name="leg" value="response" />
       </bpmn:extensionElements>
       <bpmn:categoryValueRef>flow-orders--ordering-flow__phase-payment</bpmn:categoryValueRef>
@@ -93,6 +98,7 @@
     <bpmn:receiveTask id="flow-orders--ordering-flow__at-6-b1-1" name="The orders API confirms the order to the customer.">
       <bpmn:extensionElements>
         <oecm:property name="interaction" value="orders/customer-places-orders" />
+        <oecm:property name="target" value="Orders HTTP API" />
         <oecm:property name="leg" value="response" />
       </bpmn:extensionElements>
       <bpmn:categoryValueRef>flow-orders--ordering-flow__phase-payment</bpmn:categoryValueRef>
@@ -140,122 +146,149 @@
   <bpmndi:BPMNDiagram id="flow-orders--ordering-flow__diagram">
     <bpmndi:BPMNPlane id="flow-orders--ordering-flow__plane" bpmnElement="flow-orders--ordering-flow">
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__group-ordering_di" bpmnElement="flow-orders--ordering-flow__group-ordering">
-        <dc:Bounds x="166" y="70" width="856" height="235" />
+        <dc:Bounds x="220" y="50" width="1105" height="290" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__group-payment_di" bpmnElement="flow-orders--ordering-flow__group-payment">
-        <dc:Bounds x="1032" y="70" width="787" height="250" />
+        <dc:Bounds x="1316" y="50" width="1064" height="310" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__start_di" bpmnElement="flow-orders--ordering-flow__start">
-        <dc:Bounds x="100" y="122" width="36" height="36" />
+        <dc:Bounds x="127" y="127" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="100" y="167" width="90" height="53" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__step-submit_di" bpmnElement="flow-orders--ordering-flow__step-submit">
-        <dc:Bounds x="186" y="100" width="120" height="80" />
+        <dc:Bounds x="240" y="100" width="150" height="90" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__at-2_di" bpmnElement="flow-orders--ordering-flow__at-2">
-        <dc:Bounds x="356" y="100" width="120" height="80" />
+        <dc:Bounds x="440" y="105" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__at-3-split_di" bpmnElement="flow-orders--ordering-flow__at-3-split" isMarkerVisible="true">
-        <dc:Bounds x="526" y="115" width="50" height="50" />
+        <dc:Bounds x="640" y="120" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__at-3-b2-1_di" bpmnElement="flow-orders--ordering-flow__at-3-b2-1">
-        <dc:Bounds x="626" y="205" width="120" height="80" />
+        <dc:Bounds x="815" y="230" width="150" height="90" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__at-3-b2-2_di" bpmnElement="flow-orders--ordering-flow__at-3-b2-2">
-        <dc:Bounds x="796" y="227" width="36" height="36" />
+        <dc:Bounds x="1042" y="257" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1015" y="297" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__at-4_di" bpmnElement="flow-orders--ordering-flow__at-4">
-        <dc:Bounds x="882" y="100" width="120" height="80" />
+        <dc:Bounds x="1155" y="105" width="150" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__step-charge_di" bpmnElement="flow-orders--ordering-flow__step-charge">
-        <dc:Bounds x="1052" y="100" width="120" height="80" />
+        <dc:Bounds x="1355" y="100" width="150" height="90" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__step-charge-failure_di" bpmnElement="flow-orders--ordering-flow__step-charge-failure">
-        <dc:Bounds x="1094" y="162" width="36" height="36" />
+        <dc:Bounds x="1412" y="172" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1336" y="212" width="90" height="40" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__step-charge-f-1_di" bpmnElement="flow-orders--ordering-flow__step-charge-f-1">
-        <dc:Bounds x="1137" y="220" width="120" height="80" />
+        <dc:Bounds x="1455" y="250" width="150" height="90" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__step-charge-f-2_di" bpmnElement="flow-orders--ordering-flow__step-charge-f-2">
-        <dc:Bounds x="1307" y="242" width="36" height="36" />
+        <dc:Bounds x="1682" y="277" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1655" y="317" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__at-6-split_di" bpmnElement="flow-orders--ordering-flow__at-6-split">
-        <dc:Bounds x="1393" y="115" width="50" height="50" />
+        <dc:Bounds x="1795" y="120" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__at-6-b1-1_di" bpmnElement="flow-orders--ordering-flow__at-6-b1-1">
-        <dc:Bounds x="1493" y="100" width="120" height="80" />
+        <dc:Bounds x="1970" y="100" width="150" height="90" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__at-6-b2-1_di" bpmnElement="flow-orders--ordering-flow__at-6-b2-1">
-        <dc:Bounds x="1493" y="220" width="120" height="80" />
+        <dc:Bounds x="1970" y="250" width="150" height="90" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__at-6-join_di" bpmnElement="flow-orders--ordering-flow__at-6-join">
-        <dc:Bounds x="1663" y="115" width="50" height="50" />
+        <dc:Bounds x="2170" y="120" width="50" height="50" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="flow-orders--ordering-flow__at-7_di" bpmnElement="flow-orders--ordering-flow__at-7">
-        <dc:Bounds x="1763" y="122" width="36" height="36" />
+        <dc:Bounds x="2297" y="127" width="36" height="36" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="2270" y="167" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-1_di" bpmnElement="flow-orders--ordering-flow__flow-1">
-        <di:waypoint x="306" y="140" />
-        <di:waypoint x="356" y="140" />
+        <di:waypoint x="390" y="145" />
+        <di:waypoint x="440" y="145" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-2_di" bpmnElement="flow-orders--ordering-flow__flow-2">
-        <di:waypoint x="746" y="245" />
-        <di:waypoint x="796" y="245" />
+        <di:waypoint x="965" y="275" />
+        <di:waypoint x="1042" y="275" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-3_di" bpmnElement="flow-orders--ordering-flow__flow-3">
-        <di:waypoint x="551" y="165" />
-        <di:waypoint x="551" y="245" />
-        <di:waypoint x="626" y="245" />
+        <di:waypoint x="665" y="170" />
+        <di:waypoint x="665" y="275" />
+        <di:waypoint x="815" y="275" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="669" y="244" width="90" height="27" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-4_di" bpmnElement="flow-orders--ordering-flow__flow-4">
-        <di:waypoint x="476" y="140" />
-        <di:waypoint x="526" y="140" />
+        <di:waypoint x="590" y="145" />
+        <di:waypoint x="640" y="145" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-5_di" bpmnElement="flow-orders--ordering-flow__flow-5">
-        <di:waypoint x="576" y="140" />
-        <di:waypoint x="882" y="140" />
+        <di:waypoint x="690" y="145" />
+        <di:waypoint x="1155" y="145" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="715" y="114" width="90" height="27" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-6_di" bpmnElement="flow-orders--ordering-flow__flow-6">
-        <di:waypoint x="1257" y="260" />
-        <di:waypoint x="1307" y="260" />
+        <di:waypoint x="1605" y="295" />
+        <di:waypoint x="1682" y="295" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-7_di" bpmnElement="flow-orders--ordering-flow__flow-7">
-        <di:waypoint x="1112" y="198" />
-        <di:waypoint x="1112" y="260" />
-        <di:waypoint x="1137" y="260" />
+        <di:waypoint x="1430" y="208" />
+        <di:waypoint x="1430" y="295" />
+        <di:waypoint x="1455" y="295" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-8_di" bpmnElement="flow-orders--ordering-flow__flow-8">
-        <di:waypoint x="1002" y="140" />
-        <di:waypoint x="1052" y="140" />
+        <di:waypoint x="1305" y="145" />
+        <di:waypoint x="1355" y="145" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-9_di" bpmnElement="flow-orders--ordering-flow__flow-9">
-        <di:waypoint x="1443" y="140" />
-        <di:waypoint x="1493" y="140" />
+        <di:waypoint x="1845" y="145" />
+        <di:waypoint x="1970" y="145" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1870" y="127" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-10_di" bpmnElement="flow-orders--ordering-flow__flow-10">
-        <di:waypoint x="1418" y="165" />
-        <di:waypoint x="1418" y="260" />
-        <di:waypoint x="1493" y="260" />
+        <di:waypoint x="1820" y="170" />
+        <di:waypoint x="1820" y="295" />
+        <di:waypoint x="1970" y="295" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="1824" y="277" width="90" height="14" />
+        </bpmndi:BPMNLabel>
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-11_di" bpmnElement="flow-orders--ordering-flow__flow-11">
-        <di:waypoint x="1613" y="140" />
-        <di:waypoint x="1663" y="140" />
+        <di:waypoint x="2120" y="145" />
+        <di:waypoint x="2170" y="145" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-12_di" bpmnElement="flow-orders--ordering-flow__flow-12">
-        <di:waypoint x="1613" y="260" />
-        <di:waypoint x="1688" y="260" />
-        <di:waypoint x="1688" y="165" />
+        <di:waypoint x="2120" y="295" />
+        <di:waypoint x="2195" y="295" />
+        <di:waypoint x="2195" y="170" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-13_di" bpmnElement="flow-orders--ordering-flow__flow-13">
-        <di:waypoint x="1172" y="140" />
-        <di:waypoint x="1393" y="140" />
+        <di:waypoint x="1505" y="145" />
+        <di:waypoint x="1795" y="145" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-14_di" bpmnElement="flow-orders--ordering-flow__flow-14">
-        <di:waypoint x="1713" y="140" />
-        <di:waypoint x="1763" y="140" />
+        <di:waypoint x="2220" y="145" />
+        <di:waypoint x="2297" y="145" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="flow-orders--ordering-flow__flow-15_di" bpmnElement="flow-orders--ordering-flow__flow-15">
-        <di:waypoint x="136" y="140" />
-        <di:waypoint x="186" y="140" />
+        <di:waypoint x="163" y="145" />
+        <di:waypoint x="240" y="145" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

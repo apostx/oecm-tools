@@ -14,15 +14,24 @@ const XSI = 'http://www.w3.org/2001/XMLSchema-instance';
 /** The vocabulary of the members that BPMN has no place for, as for SKOS. */
 export const OECM_VOCABULARY = 'https://apostx.github.io/open-enterprise-context-model/vocab/1/';
 
-/** The size of the shapes of the diagram, and the space between them. */
+/** The size of the shapes of the diagram, a task without its text, and the space between them. */
 const SIZES: Record<string, readonly [number, number]> = {
-  task: [120, 80],
+  task: [150, 80],
   event: [36, 36],
   gateway: [50, 50],
 };
 const GAP = 50;
-const ROW_GAP = 40;
+const ROW_GAP = 60;
 const MARGIN = 100;
+/** The texts of the diagram, as bpmn.io writes them: in tasks, and as labels beside the others. */
+const TASK_TEXT = { size: 12, width: SIZES['task']![0] - 10 };
+const LABEL_TEXT = { size: 11, width: 90 };
+/** The height of the icon of a task, above its text and, as the text is in the middle, below. */
+const TASK_ICON = 23;
+/** The space between a label and what it is about. */
+const LABEL_GAP = 4;
+/** From a gateway to its branches, when they have names: the space beside its own name. */
+const BRANCH_GAP = 25 + LABEL_TEXT.width + 10;
 
 /** The members of a step that BPMN writes otherwise than as properties, by kind. */
 const STEP_MEMBERS: Record<string, readonly string[]> = {
@@ -91,6 +100,17 @@ interface Node {
   at: Array<string | number>;
   x: number;
   y: number;
+  w: number;
+  h: number;
+  /** Where its name is, when that is not inside. */
+  label?: Rectangle;
+}
+
+interface Rectangle {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 interface SequenceFlow {
@@ -127,6 +147,8 @@ type Box =
       split: Node;
       branches: Box[];
       join?: Node;
+      /** The space between the gateway and its branches. */
+      gap: number;
       /** The heights of the main lines of the branches, once placed. */
       lines?: number[];
       w: number;
@@ -248,8 +270,9 @@ class ProcessWriter {
         );
         const members = this.nodes.filter((node) => node.phase === String(phase['id']));
         if (members.length > 0) {
-          const [x0, y0, x1, y1] = bounds(members);
-          shapes.push(shapeXml(groupId, x0 - 20, y0 - 30, x1 - x0 + 40, y1 - y0 + 50));
+          const [x0, y0, x1, y1] = bounds(members.flatMap((node) => [node, node.label ?? node]));
+          // Above, there is room for its name, and for viewers to say who performs the tasks.
+          shapes.push(shapeXml(groupId, x0 - 20, y0 - 50, x1 - x0 + 40, y1 - y0 + 70));
         }
       }
       categories.push('</bpmn:category>');
@@ -262,21 +285,23 @@ class ProcessWriter {
       ...indent(shapes, 2),
     ];
     for (const node of this.nodes) {
-      const [w, h] = SIZES[node.shape]!;
+      const { x, y, w, h, label } = node;
       const marker = node.tag === 'exclusiveGateway' ? ' isMarkerVisible="true"' : '';
-      diagram.push(...indent([shapeXml(node.id, node.x, node.y, w, h, marker)], 2));
+      diagram.push(...indent([shapeXml(node.id, x, y, w, h, marker, label)], 2));
     }
     const byId = new Map(this.nodes.map((node) => [node.id, node]));
     for (const flowElement of this.flows) {
       const via = flowElement.via;
-      const points = route(
-        byId.get(flowElement.source)!,
-        byId.get(flowElement.target)!,
-        via === undefined ? undefined : via.box.lines![via.index],
-      );
+      const source = byId.get(flowElement.source)!;
+      const target = byId.get(flowElement.target)!;
+      const line = via === undefined ? undefined : via.box.lines![via.index];
+      const points = route(source, target, line);
       diagram.push(
         `    <bpmndi:BPMNEdge id="${flowElement.id}_di" bpmnElement="${flowElement.id}">`,
         ...points.map(([x, y]) => `      <di:waypoint x="${x}" y="${y}" />`),
+        ...(flowElement.name === undefined
+          ? []
+          : indent(labelXml(branchLabel(source, flowElement.name, line ?? points.at(-1)![1])), 3)),
         '    </bpmndi:BPMNEdge>',
       );
     }
@@ -336,6 +361,8 @@ class ProcessWriter {
         const label = description ?? text(entity['name']) ?? text(entity['summary']) ?? interaction;
         properties.unshift(
           { name: 'interaction', value: interaction },
+          // Who the performer does it with: the file has no other place that names it.
+          { name: 'target', value: view.name(String(entity['target'])) },
           ...(response ? [{ name: 'leg', value: 'response' }] : []),
         );
         return this.#activity(step, base, tag, label, source, properties);
@@ -496,7 +523,11 @@ class ProcessWriter {
       }
       boxes.push(part.box);
     }
-    const box = splitBox(split, boxes);
+    const box = splitBox(
+      split,
+      boxes,
+      branches.map(({ exit }) => exit.name),
+    );
     // An empty branch goes along its band, unless it is the first, on the main line.
     for (const exit of empty) {
       const index = branches.findIndex((branch) => branch.at === exit.at);
@@ -509,7 +540,7 @@ class ProcessWriter {
     });
     this.#connect(exits, join.id);
     (box as Box & { kind: 'split' }).join = join;
-    box.w += GAP + SIZES['gateway']![0];
+    box.w += GAP + join.w;
     return { entry: split.id, exits: [{ from: join.id }], box };
   }
 
@@ -570,7 +601,8 @@ class ProcessWriter {
     ]);
     const exits = [{ from: waited.id }, ...path.exits];
     const branches = [leaf(waited), row([leaf(timed), path.box])];
-    if (exits.length <= 1) return { entry: gateway.id, exits, box: splitBox(gateway, branches) };
+    if (exits.length <= 1)
+      return { entry: gateway.id, exits, box: splitBox(gateway, branches, []) };
     const join = this.#node(`${base}-join`, 'exclusiveGateway', 'gateway', undefined, {
       attributes: [['gatewayDirection', 'Converging']],
     });
@@ -578,7 +610,7 @@ class ProcessWriter {
     return {
       entry: gateway.id,
       exits: [{ from: join.id }],
-      box: splitBox(gateway, branches, join),
+      box: splitBox(gateway, branches, [], join),
     };
   }
 
@@ -591,6 +623,8 @@ class ProcessWriter {
     name: string | undefined,
     options: { attributes?: Array<[string, string]>; body?: string[]; properties?: Property[] },
   ): Node {
+    const [w, height] = SIZES[shape]!;
+    const inside = textHeight(name ?? '', TASK_TEXT) + 2 * TASK_ICON;
     const node: Node = {
       id: `${this.#processId}__${local}`,
       tag,
@@ -603,6 +637,8 @@ class ProcessWriter {
       at: this.#at,
       x: 0,
       y: 0,
+      w,
+      h: shape === 'task' ? Math.max(height, inside) : height,
     };
     this.nodes.push(node);
     return node;
@@ -773,9 +809,44 @@ class BpmnWriter {
 
 // Layout: steps from left to right, branches from top to bottom, failure paths below their step.
 
+/** A node with its name: that of an event is below it, and that of a gateway above. */
 function leaf(node: Node): Box & { kind: 'node' } {
-  const [w, h] = SIZES[node.shape]!;
-  return { kind: 'node', node, w, h, a: h / 2 };
+  const { w, h } = node;
+  const name = labelHeight(node);
+  if (name === 0) return { kind: 'node', node, w, h, a: h / 2 };
+  const above = node.shape === 'gateway' ? name : 0;
+  return { kind: 'node', node, w: LABEL_TEXT.width, h: h + name, a: above + h / 2 };
+}
+
+/** How much the name of a node takes beside it: none for a task, which has it inside. */
+function labelHeight(node: Node): number {
+  if (node.shape === 'task' || node.name === undefined) return 0;
+  return textHeight(node.name, LABEL_TEXT) + LABEL_GAP;
+}
+
+/**
+ * The height of a text that is broken into lines of a width. The widths of letters are those of a
+ * sans-serif font on average, a little more to be sure.
+ */
+function textHeight(value: string, { size, width }: { size: number; width: number }): number {
+  const letters = Math.floor(width / (size * 0.55));
+  let lines = 0;
+  for (const paragraph of value.split('\n')) {
+    let used = 0;
+    lines++;
+    for (const word of paragraph.split(/\s+/)) {
+      const needed = used === 0 ? word.length : used + 1 + word.length;
+      if (needed <= letters) {
+        used = needed;
+        continue;
+      }
+      if (used > 0) lines++;
+      // A word that is longer than a line goes on in the next one.
+      lines += Math.ceil(word.length / letters) - 1;
+      used = word.length % letters;
+    }
+  }
+  return Math.ceil(lines * size * 1.2);
 }
 
 function row(items: Box[]): Box {
@@ -786,36 +857,69 @@ function row(items: Box[]): Box {
   return { kind: 'row', items: shown, w, h: a + below, a };
 }
 
-function splitBox(split: Node, branches: Box[], join?: Node): Box {
-  const [gw, gh] = SIZES['gateway']!;
-  // An empty branch is a line straight from the split to the join, or onwards.
-  const bands = branches.map((branch) => (branch.w > 0 ? branch : { ...branch, h: gh, a: gh / 2 }));
+function splitBox(
+  split: Node,
+  branches: Box[],
+  names: Array<string | undefined>,
+  join?: Node,
+): Box {
+  const { w: gw, h: gh } = split;
+  const bands = branches.map((branch, index) => {
+    // An empty branch is a line straight from the split to the join, or onwards.
+    const band = branch.w > 0 ? branch : { ...branch, h: gh, a: gh / 2 };
+    // The name of a branch is above its line.
+    const name = names[index];
+    const above = name === undefined ? 0 : textHeight(name, LABEL_TEXT) + 2 * LABEL_GAP;
+    return above > band.a ? shifted(band, above - band.a) : band;
+  });
+  const gap = names.some((name) => name !== undefined) ? BRANCH_GAP : GAP;
   const inner = Math.max(0, ...bands.map((band) => band.w));
-  const w = gw + GAP + inner + (join === undefined ? 0 : GAP + gw);
-  const a = Math.max(gh / 2, bands[0]?.a ?? 0);
+  const w = gw + gap + inner + (join === undefined ? 0 : GAP + gw);
+  const a = Math.max(gh / 2 + labelHeight(split), bands[0]?.a ?? 0);
   // The first branch is on the main line, below the top when the gateway is the taller.
   const h =
     a -
     (bands[0]?.a ?? 0) +
     bands.reduce((sum, band) => sum + band.h, 0) +
     ROW_GAP * (bands.length - 1);
-  return { kind: 'split', split, branches: bands, join, w, h, a };
+  return { kind: 'split', split, branches: bands, join, gap, w, h, a };
 }
 
+/** A box with more space above its main line. */
+function shifted(box: Box, space: number): Box {
+  // An empty box has no items, and only its height counts.
+  return {
+    kind: 'row',
+    items: box.w > 0 ? [box] : [],
+    w: box.w,
+    h: box.h + space,
+    a: box.a + space,
+  };
+}
+
+/** A task with a failure path: its event at the border, with its name to the left of the path. */
 function attached(main: Box & { kind: 'node' }, boundary: Node, below: Box): Box {
   const offset = main.w / 2 + GAP / 2;
   const w = Math.max(main.w, below.w === 0 ? 0 : offset + below.w);
-  const h = main.h + (below.w === 0 ? SIZES['event']![1] : ROW_GAP + below.h);
+  const h =
+    main.h +
+    Math.max(
+      boundary.h / 2 + labelHeight(boundary),
+      below.w === 0 ? boundary.h : ROW_GAP + below.h,
+    );
   return { kind: 'attached', main, boundary, below, w, h, a: main.a };
 }
 
 /** Sets the places of the nodes of a box whose top left corner is at x, y. */
 function place(box: Box, x: number, y: number): void {
   switch (box.kind) {
-    case 'node':
-      box.node.x = x;
-      box.node.y = y;
+    case 'node': {
+      const { node } = box;
+      node.x = x + (box.w - node.w) / 2;
+      node.y = y + box.a - node.h / 2;
+      placeLabel(node, node.shape === 'gateway' ? 'above' : 'below');
       break;
+    }
     case 'row': {
       let left = x;
       for (const item of box.items) {
@@ -825,31 +929,60 @@ function place(box: Box, x: number, y: number): void {
       break;
     }
     case 'split': {
-      const [gw, gh] = SIZES['gateway']!;
-      box.split.x = x;
-      box.split.y = y + box.a - gh / 2;
+      const { split, join } = box;
+      split.x = x;
+      split.y = y + box.a - split.h / 2;
+      placeLabel(split, 'above');
       let top = y + box.a - (box.branches[0]?.a ?? 0);
       box.lines = [];
       for (const branch of box.branches) {
-        if (branch.w > 0) place(branch, x + gw + GAP, top);
+        if (branch.w > 0) place(branch, x + split.w + box.gap, top);
         box.lines.push(top + branch.a);
         top += branch.h + ROW_GAP;
       }
-      if (box.join !== undefined) {
-        box.join.x = x + box.w - gw;
-        box.join.y = y + box.a - gh / 2;
+      if (join !== undefined) {
+        join.x = x + box.w - join.w;
+        join.y = y + box.a - join.h / 2;
       }
       break;
     }
     case 'attached': {
       place(box.main, x, y);
-      const [ew, eh] = SIZES['event']!;
-      box.boundary.x = x + box.main.w / 2 - ew / 2;
-      box.boundary.y = y + box.main.h - eh / 2;
-      if (box.below.w > 0) place(box.below, x + box.main.w / 2 + GAP / 2, y + box.main.h + ROW_GAP);
+      const { boundary, main } = box;
+      boundary.x = x + main.w / 2 - boundary.w / 2;
+      boundary.y = y + main.h - boundary.h / 2;
+      placeLabel(boundary, 'left');
+      if (box.below.w > 0) place(box.below, x + main.w / 2 + GAP / 2, y + main.h + ROW_GAP);
       break;
     }
   }
+}
+
+/** Places the name of a node beside it: to the left, below it and beside the path that leaves. */
+function placeLabel(node: Node, side: 'above' | 'below' | 'left'): void {
+  const height = labelHeight(node) - LABEL_GAP;
+  if (height <= 0) return;
+  const middle = node.x + node.w / 2;
+  const { width } = LABEL_TEXT;
+  node.label = {
+    x: side === 'left' ? middle - width - LABEL_GAP : middle - width / 2,
+    y: side === 'above' ? node.y - LABEL_GAP - height : node.y + node.h + LABEL_GAP,
+    w: width,
+    h: height,
+  };
+}
+
+/** Where the name of a branch is: above its line, after its gateway. */
+function branchLabel(gateway: Node, name: string, line: number): Rectangle {
+  const height = textHeight(name, LABEL_TEXT);
+  const main = line === gateway.y + gateway.h / 2;
+  return {
+    // On the main line it is beside the name of the gateway, else beside the line down.
+    x: main ? gateway.x + gateway.w + 25 : gateway.x + gateway.w / 2 + LABEL_GAP,
+    y: line - LABEL_GAP - height,
+    w: LABEL_TEXT.width,
+    h: height,
+  };
 }
 
 /**
@@ -858,8 +991,8 @@ function place(box: Box, x: number, y: number): void {
  * right of the source to the left of the target.
  */
 function route(source: Node, target: Node, via?: number): Array<[number, number]> {
-  const [sw, sh] = SIZES[source.shape]!;
-  const [tw, th] = SIZES[target.shape]!;
+  const { w: sw, h: sh } = source;
+  const { w: tw, h: th } = target;
   const s = { cx: source.x + sw / 2, cy: source.y + sh / 2, right: source.x + sw };
   const t = { cx: target.x + tw / 2, cy: target.y + th / 2, left: target.x };
   const out = (y: number): [number, number] => [s.cx, y > s.cy ? source.y + sh : source.y];
@@ -898,19 +1031,36 @@ function route(source: Node, target: Node, via?: number): Array<[number, number]
   ];
 }
 
-/** The smallest rectangle around nodes: left, top, right, bottom. */
-function bounds(nodes: Node[]): [number, number, number, number] {
-  const xs = nodes.flatMap((node) => [node.x, node.x + SIZES[node.shape]![0]]);
-  const ys = nodes.flatMap((node) => [node.y, node.y + SIZES[node.shape]![1]]);
+/** The smallest rectangle around others: left, top, right, bottom. */
+function bounds(shapes: Rectangle[]): [number, number, number, number] {
+  const xs = shapes.flatMap(({ x, w }) => [x, x + w]);
+  const ys = shapes.flatMap(({ y, h }) => [y, y + h]);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
 }
 
-function shapeXml(id: string, x: number, y: number, w: number, h: number, extra = ''): string {
+function shapeXml(
+  id: string,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  extra = '',
+  label?: Rectangle,
+): string {
   return [
     `<bpmndi:BPMNShape id="${id}_di" bpmnElement="${id}"${extra}>`,
-    `  <dc:Bounds x="${x}" y="${y}" width="${w}" height="${h}" />`,
+    `  ${boundsXml({ x, y, w, h })}`,
+    ...(label === undefined ? [] : indent(labelXml(label))),
     '</bpmndi:BPMNShape>',
   ].join('\n');
+}
+
+function labelXml(label: Rectangle): string[] {
+  return ['<bpmndi:BPMNLabel>', `  ${boundsXml(label)}`, '</bpmndi:BPMNLabel>'];
+}
+
+function boundsXml({ x, y, w, h }: Rectangle): string {
+  return `<dc:Bounds x="${x}" y="${y}" width="${w}" height="${h}" />`;
 }
 
 function indent(lines: readonly string[], depth = 1): string[] {
