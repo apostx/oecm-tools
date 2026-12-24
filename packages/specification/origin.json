@@ -1,12 +1,12 @@
 {
   "about": "README.md, docs, examples, schemas and spec are an unmodified copy of the specification. Change them in its repository, then run \"npm run spec:sync\" here.",
   "repository": "https://github.com/apostx/open-enterprise-context-model",
-  "commit": "e1a8fb780d27eeec9cf392c77f3a77da5d5f3bb9",
+  "commit": "947218dd734aa97abac88d7c0376b598cad490de",
   "parts": {
     "README.md": "7f16106a3251b0b9cd630cb34f5d17d78e853e82",
     "docs": "5a59a9a5a9ef8e51f9d304c47f61a8e7122bb890",
     "examples": "d6c102751b8bc0a78539156aca79cd2ff4c5b983",
     "schemas": "3caa07da7b2c18263eae51076a493bcadaaa6cce",
-    "spec": "645fd70656a52d59b6fb8c503527209a0b1394d0"
+    "spec": "233dc144df2650165d64209555f54726626e8934"
   }
 }

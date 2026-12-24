@@ -92,6 +92,56 @@ styles:
   calls: { target: relationship, tag: Asynchronous, color: '#707070', position: 40, opacity: 50, fontSize: 18 }
 `;
 
+/** Views that name elements which Structurizr does not take in views of their kind. */
+const levels = `actors: { user: {} }
+systems: { shop: { tags: [core] }, bank: {}, mail: {} }
+components:
+  web: { system: shop }
+  form: { parent: web }
+  list: { parent: web }
+  api: { system: shop }
+  ledger: { system: bank }
+interactions:
+  uses: { name: Uses, source: user, target: web }
+  calls: { name: Calls, source: web, target: api }
+  pays: { name: Pays, source: api, target: ledger }
+  sends: { name: Sends, source: shop, target: mail }
+environments: { live: {}, test: {}, empty: {} }
+resources:
+  cluster: { environment: live }
+  node: { parent: cluster, environment: live }
+  balancer: { parent: cluster, formats: { structurizr: { infrastructureNode: true } } }
+  test-node: { environment: test }
+deployments:
+  web-live: { component: web, resources: [node] }
+  api-test: { component: api, resources: [test-node] }
+views:
+  across: { kind: landscape, include: { elements: [user, shop, web, api, ledger] } }
+  inside: { kind: landscape, include: { elements: [form, api, bank], around: [list] } }
+  everything: { kind: landscape, include: { all: true, elements: [web, node] } }
+  no-elements: { kind: landscape, include: { elements: [node] } }
+  no-base: { kind: filtered, base: no-elements, filter: { mode: include, tags: [x] } }
+  shop-context:
+    kind: context
+    scope: shop
+    include: { elements: [user, ledger], around: [api] }
+    exclude: { elements: [shop, web], elementTags: [core], around: [mail] }
+  shop-containers:
+    kind: container
+    scope: shop
+    include: { elements: [form, api] }
+    exclude: { elements: [form] }
+    animation: [[web], [form, user], [shop], [api]]
+  live-view:
+    kind: deployment
+    environment: live
+    include: { elements: [web-live, form, balancer, api, test-node, live] }
+    exclude: { elements: [api] }
+    animation: [[cluster], [web], [api]]
+  bank-live: { kind: deployment, environment: live, scope: bank, animation: [[node], [balancer]] }
+  empty-view: { kind: deployment, environment: empty }
+`;
+
 function dsl(result: ExportResult): string {
   expect(result.files.map((file) => file.path)).toEqual(['workspace.dsl']);
   return result.files[0]!.content;
@@ -306,6 +356,93 @@ systems:
     }
 }
 `);
+  });
+
+  it('writes a resource inside another one once, also when both name the environment', async () => {
+    const content = dsl(structurizr.export(await modelOf(levels)));
+    expect(
+      content.slice(content.indexOf('        live ='), content.indexOf('        test =')),
+    ).toBe(
+      `        live = deploymentEnvironment "live" {
+            cluster = deploymentNode "cluster" {
+                balancer = infrastructureNode "balancer"
+                node = deploymentNode "node" {
+                    properties {
+                        "environment" "live"
+                    }
+                    containerInstance web
+                }
+            }
+        }
+
+`,
+    );
+  });
+
+  it('shows in each view only the elements that Structurizr takes in it', async () => {
+    const result = structurizr.export(await modelOf(levels));
+    expect(
+      result.diagnostics.map(({ code, message, path }) => `${path} ${code}: ${message}`),
+    ).toEqual([
+      '/views/bank-live/animation export-left-out: Structurizr animates only what the view shows, which leaves out "node"',
+      '/views/empty-view/environment export-left-out: the environment has no deployment nodes in Structurizr, so the view is left out',
+      '/views/everything/include export-changed: a systemLandscape view of Structurizr does not show "web", but the elements that hold them',
+      '/views/everything/include export-left-out: a systemLandscape view of Structurizr cannot show "node", which it leaves out',
+      '/views/live-view/include export-changed: a deployment view of Structurizr does not show "form", but the elements that hold them',
+      '/views/live-view/include export-left-out: a deployment view of Structurizr cannot show "api", "test-node", "live", which it leaves out',
+      '/views/live-view/animation export-left-out: Structurizr animates only what the view shows, which leaves out "api"',
+      '/views/no-elements/include export-left-out: a systemLandscape view of Structurizr cannot show "node", which it leaves out',
+      '/views/no-elements/include export-left-out: Structurizr can show nothing that it includes, so the view is left out',
+      '/views/shop-containers/include export-changed: a container view of Structurizr does not show "form", but the elements that hold them',
+      '/views/shop-containers/animation export-left-out: Structurizr animates only what the view shows, which leaves out "user", "shop"',
+      '/views/shop-context/include export-changed: a systemContext view of Structurizr does not show "ledger", "api", but the elements that hold them',
+      '/views/shop-context/exclude export-left-out: Structurizr always shows the scope of a context view, so it stays',
+      '/views/no-base/base export-left-out: its base view is not written, so the view is left out',
+    ]);
+    const content = dsl(result);
+    expect(content.slice(content.indexOf('    views {'), content.indexOf('        styles {'))).toBe(
+      `    views {
+        container shop "across" {
+            include user web api ledger
+            autoLayout
+        }
+        deployment bank live "bank-live" {
+            include *
+            animation {
+                balancer
+            }
+            autoLayout
+        }
+        systemLandscape "everything" {
+            include * shop
+            autoLayout
+        }
+        component web "inside" {
+            include form api bank ->list->
+            autoLayout
+        }
+        deployment * live "live-view" {
+            include web balancer
+            animation {
+                balancer web
+            }
+            autoLayout
+        }
+        container shop "shop-containers" {
+            include web api
+            animation {
+                web
+                api
+            }
+            autoLayout
+        }
+        systemContext shop "shop-context" {
+            include user bank ->shop->
+            exclude "element.tag==core && element!=shop" "->mail-> && element!=shop"
+            autoLayout
+        }
+`,
+    );
   });
 
   it('leaves data views to DBML, and generates the views when there are no others', async () => {
@@ -558,6 +695,39 @@ describe.skipIf(classpath === undefined)('Structurizr export, read by the offici
     expect(all['configuration']['styles']['relationships']).toEqual([
       { tag: 'Asynchronous', color: '#707070', position: 40, opacity: 50, fontSize: 18 },
       { tag: 'Synchronous', thickness: 2, style: 'Dotted', routing: 'Orthogonal' },
+    ]);
+  });
+
+  it('writes views that the parser reads, whatever elements they name', async () => {
+    const workspace = parse(dsl(structurizr.export(await modelOf(levels))));
+    const names = new Map<string, string>();
+    const visit = (element: Json): void => {
+      names.set(element['id'], element['name']);
+      for (const member of Object.keys(CHILDREN)) {
+        for (const child of element[member] ?? []) visit(child);
+      }
+    };
+    for (const member of ['people', 'softwareSystems']) {
+      for (const element of workspace['model'][member]) visit(element);
+    }
+    const shown = (kind: string, key: string): string[] =>
+      (workspace['views'][kind] as Json[])
+        .find((view) => view['key'] === key)!
+        ['elements'].map((element: Json) => names.get(element['id']))
+        .sort();
+    expect(shown('containerViews', 'across')).toEqual(['api', 'ledger', 'user', 'web']);
+    expect(shown('componentViews', 'inside')).toEqual(['api', 'bank', 'form', 'list']);
+    expect(shown('systemLandscapeViews', 'everything')).toEqual(['bank', 'mail', 'shop', 'user']);
+    expect(shown('containerViews', 'shop-containers')).toEqual(['api', 'web']);
+    expect(shown('systemContextViews', 'shop-context')).toEqual(['bank', 'shop', 'user']);
+    expect(
+      workspace['views']['deploymentViews'].map((view: Json) => [
+        view['key'],
+        view['elements'].length,
+      ]),
+    ).toEqual([
+      ['bank-live', 2],
+      ['live-view', 4],
     ]);
   });
 });
