@@ -81,11 +81,13 @@ The normative parts are [`spec/`](spec/README.md) and [`schemas/`](schemas/1.1/)
 
 ## Implementations
 
-| Project                                                          | What it does                                                                                               |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| [oecm-tools](https://github.com/oecm-org/oecm-tools)             | The reference tooling: the `oecm` command, which validates, resolves, bundles, migrates and exports models |
-| [oecm-builder-mcp](https://github.com/oecm-org/oecm-builder-mcp) | An MCP server with which AI agents build and maintain models                                               |
-| [DomainMap](https://oecm-org.github.io/domain-map-demo/)         | An offline explorer of the architecture, flows, contracts and data of a model                              |
+| Project                                                          | What it does                                                                                                                              |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| [oecm-tools](https://github.com/oecm-org/oecm-tools)             | The reference tooling: the `oecm` command, which validates, resolves, bundles, migrates and exports models                                |
+| [oecm-builder-mcp](https://github.com/oecm-org/oecm-builder-mcp) | An MCP server with which AI agents build and maintain models                                                                              |
+| [DomainMap](https://github.com/oecm-org/domain-map)              | An offline explorer of the architecture, flows, contracts and data of a model, with a [demo](https://oecm-org.github.io/domain-map-demo/) |
+| [OECM Prism](https://github.com/oecm-org/oecm-prism)             | Runs DomainMap and the viewers of the export formats in Docker, on one model that it follows                                              |
+| [oecm-examples](https://github.com/oecm-org/oecm-examples)       | Example models, from a town library to a marketplace, to try a tool with                                                                  |
 
 The specification can be implemented in any language from its text and schemas. The reference
 tooling checks both: its tests run against a copy of this repository at a recorded commit
