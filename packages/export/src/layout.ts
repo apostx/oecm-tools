@@ -15,7 +15,7 @@ export interface Line {
   id: string;
   from: string;
   to: string;
-  /** Text on the line, which gets room. */
+  /** Text on the line, which gets room in the middle of it. */
   label?: string;
 }
 
@@ -40,7 +40,11 @@ export interface LayoutOptions {
 
 export interface Layout {
   boxes: Map<string, Rectangle>;
-  /** The points where a line bends, from `from` to `to`; none for a straight line. */
+  /**
+   * The points where a line bends, from `from` to `to`; none for a straight line without text.
+   * Programs write the text of a line between the two points in the middle, so a line with text has
+   * as many points before its room as after it.
+   */
   bends: Map<string, Point[]>;
 }
 
@@ -52,7 +56,7 @@ const PADDING = { top: 45, side: 20 };
 /** The space between boxes that are not connected. */
 const GAP = 30;
 /** The height of a line of text, and the width of its characters. */
-const TEXT = { height: 16, character: 6 };
+const TEXT = { height: 16, character: 7 };
 /**
  * How much wider than high the rows of unconnected boxes are together. Inside a box of a diagram
  * with lines, they are side by side across the direction of the lines, so that a line to one
@@ -158,6 +162,11 @@ export function arrange(
   return { boxes, bends };
 }
 
+const textSize = (label: string): { width: number; height: number } => ({
+  width: label.length * TEXT.character,
+  height: TEXT.height,
+});
+
 const shift = (point: Point, by: Point): Point => ({
   x: Math.round(point.x + by.x),
   y: Math.round(point.y + by.y),
@@ -204,10 +213,7 @@ function layered(
   graph.setDefaultEdgeLabel(() => ({}));
   for (const id of ids) graph.setNode(id, { ...sizes.get(id)! });
   for (const line of lines) {
-    const room =
-      line.label === undefined
-        ? {}
-        : { width: line.label.length * TEXT.character, height: TEXT.height, labelpos: 'c' };
+    const room = line.label === undefined ? {} : { ...textSize(line.label), labelpos: 'c' };
     graph.setEdge(line.from, line.to, room, line.id);
   }
   layout(graph);
@@ -216,16 +222,26 @@ function layered(
     return { id, x: x - width / 2, y: y - height / 2, width, height };
   });
   const routes = lines.map((line) => {
-    const edge = graph.edge(line.from, line.to, line.id) as { points?: Point[] };
-    return { id: line.id, points: inner(edge.points ?? []) };
+    const { points = [] } = graph.edge(line.from, line.to, line.id) as { points?: Point[] };
+    const room = points[(points.length - 1) / 2];
+    if (line.label === undefined || room === undefined)
+      return { id: line.id, points: inner(points), extent: inner(points) };
+    const { width, height } = textSize(line.label);
+    const upright = options.direction !== 'LR' && options.direction !== 'RL';
+    const bends = around(points, upright);
+    const corners = [-1, 1].map((side) => ({
+      x: room.x + (side * width) / 2,
+      y: room.y + (side * height) / 2,
+    }));
+    return { id: line.id, points: bends, extent: [...bends, ...corners] };
   });
   const xs = [
     ...places.map((place) => place.x),
-    ...routes.flatMap((r) => r.points.map((p) => p.x)),
+    ...routes.flatMap((r) => r.extent.map((p) => p.x)),
   ];
   const ys = [
     ...places.map((place) => place.y),
-    ...routes.flatMap((r) => r.points.map((p) => p.y)),
+    ...routes.flatMap((r) => r.extent.map((p) => p.y)),
   ];
   const corner = { x: -Math.min(...xs), y: -Math.min(...ys) };
   for (const { id, points } of routes) {
@@ -257,6 +273,40 @@ function inner(points: readonly Point[]): Point[] {
     if (distance > 4) kept.push(point);
   }
   return kept;
+}
+
+/**
+ * The points of a route with text, whose room is at the middle one: the line goes straight through the
+ * room, and has as many points before it as after it.
+ */
+function around(points: readonly Point[], upright: boolean): Point[] {
+  const middle = (points.length - 1) / 2;
+  const [first, room, last] = [points[0]!, points[middle]!, points.at(-1)!];
+  const ahead = (Math.sign(upright ? last.y - first.y : last.x - first.x) * TEXT.height) / 2;
+  const by = upright ? { x: 0, y: ahead } : { x: ahead, y: 0 };
+  const enter = { x: room.x - by.x, y: room.y - by.y };
+  const leave = { x: room.x + by.x, y: room.y + by.y };
+  const before = inner([...points.slice(0, middle), enter]);
+  const after = inner([leave, ...points.slice(middle + 1)]);
+  const most = Math.max(before.length, after.length);
+  return [
+    ...extended([first, ...before, enter], most + 2).slice(1),
+    ...extended([leave, ...after, last], most + 2).slice(0, -1),
+  ];
+}
+
+/** A route with further points on it, which do not bend it, until it has as many as asked for. */
+function extended(points: readonly Point[], count: number): Point[] {
+  const route = [...points];
+  while (route.length < count) {
+    const lengths = route
+      .slice(1)
+      .map((to, n) => Math.hypot(to.x - route[n]!.x, to.y - route[n]!.y));
+    const at = lengths.indexOf(Math.max(...lengths));
+    const [from, to] = [route[at]!, route[at + 1]!];
+    route.splice(at + 1, 0, { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+  }
+  return route;
 }
 
 /** Parts in rows, the ones of several boxes first, as each is a picture of its own. */

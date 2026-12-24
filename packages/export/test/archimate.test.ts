@@ -269,9 +269,11 @@ function expectReadBack(result: ModelResult, content: string): void {
   expect(edges(file, (r) => !String(r['identifier']).startsWith('rel-'))).toEqual(own.sort());
 }
 
-interface Rectangle {
+interface Point {
   x: number;
   y: number;
+}
+interface Rectangle extends Point {
   w: number;
   h: number;
 }
@@ -303,6 +305,25 @@ function diagrams(file: Read): Map<string, { nodes: string[]; connections: strin
  * Checks that each diagram can be drawn: a node for each element once, inside the one that holds
  * it and beside its neighbours, and connections between the nodes of the ends of a relationship.
  */
+/** Programs write the name of a connection between the two points in the middle of it. */
+function textPlace(bends: Point[]): Point {
+  expect(bends.length).toBeGreaterThan(0);
+  expect(bends.length % 2).toBe(0);
+  const [a, b] = [bends[bends.length / 2 - 1]!, bends[bends.length / 2]!];
+  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+}
+
+function expectApart(written: ReadonlyArray<Point & { text: string }>): void {
+  written.forEach((one, index) => {
+    for (const other of written.slice(index + 1)) {
+      const apart =
+        Math.abs(one.x - other.x) >= 3.5 * (one.text.length + other.text.length) ||
+        Math.abs(one.y - other.y) >= 14;
+      expect(apart, `"${one.text}" does not cover "${other.text}"`).toBe(true);
+    }
+  });
+}
+
 function expectDrawn(content: string): void {
   const file = read(content);
   const identifiers = new Set<string>([...file.elements.keys(), ...file.relationships.keys()]);
@@ -339,12 +360,22 @@ function expectDrawn(content: string): void {
     };
     walk(view['node'] ?? [], { x: 0, y: 0, w: Infinity, h: Infinity });
     expect(elements.size, view['identifier']).toBeGreaterThan(0);
+    const written: Array<Point & { text: string }> = [];
     for (const connection of view['connection'] ?? []) {
       unique(connection['identifier']);
       const relationship = file.relationships.get(connection['relationshipRef'])!;
       expect(elements.get(connection['source'])).toBe(relationship['source']);
       expect(elements.get(connection['target'])).toBe(relationship['target']);
+      const text = relationship['name'] === undefined ? '' : textOf(relationship['name'][0]);
+      const bends = (connection['bendpoint'] ?? []).map((bend: Json) => ({
+        x: Number(bend['x']),
+        y: Number(bend['y']),
+      }));
+      // The points of a manual layout are those of the model.
+      if (text !== '' && view['identifier'] !== 'id-by-hand')
+        written.push({ text, ...textPlace(bends) });
     }
+    expectApart(written);
   }
 }
 
@@ -632,7 +663,7 @@ describe('ArchiMate export', () => {
         [
           "id-notifier",
           0,
-          775,
+          807,
           160,
           60,
         ],
