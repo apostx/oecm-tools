@@ -91,7 +91,7 @@ The views of the model:
 
 | Structurizr                                                        | Model                                                                                                                                                                                                                   |
 | ------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `systemLandscape`                                                  | A `landscape` view.                                                                                                                                                                                                     |
+| `systemLandscape`                                                  | A `landscape` view, unless it names elements inside systems: see below.                                                                                                                                                 |
 | `systemContext`, `container`                                       | A `context` or `container` view; its scope is a software system.                                                                                                                                                        |
 | `component`                                                        | A `component` view; its scope is a container: a component with a `system`.                                                                                                                                              |
 | `deployment`                                                       | A `deployment` view: its `scope`, else `*`, and its `environment`.                                                                                                                                                      |
@@ -104,6 +104,22 @@ The views of the model:
 | `properties`                                                       | The members that the DSL has no place for, such as `owner`.                                                                                                                                                             |
 | element positions, vertices                                        | Presentation: `positions` and `vertices`, which Structurizr keeps in the JSON workspace and the DSL does not write.                                                                                                     |
 | `custom` and `image` views, with `plantuml`, `mermaid` and `kroki` | Not covered yet: custom elements and images come in a later version.                                                                                                                                                    |
+
+Structurizr refuses a view that names an element with no place in views of its kind. The exporter
+writes what such a view can show:
+
+- A `landscape` view whose `include` names containers or components, in `elements` or `around` and
+  without `all`, becomes a `container` or `component` view, which can show them with people and
+  systems. Its scope is the element that holds most of the deepest ones.
+- In every other view, an element that is too deep for it becomes the nearest one around it that the
+  view can show, as in [Flows](#flows): a component its container, and a container its system in a
+  context view, or in a landscape with `all`. In a deployment view, this is the nearest one deployed
+  in the environment, and a deployment stands for what it deploys.
+- When a container or component view names an element and others inside it, it shows those inside,
+  within the boundary of the element.
+- A step of an `animation` holds only elements that the view shows and no earlier step has. A
+  resource stands for what is in it.
+- The scope of a context view stays, whatever `exclude` selects.
 
 `styles` hold the [styles](../modules/views.md#styles) of the model, and the exporter's own shapes
 for the tags `Person`, `database`, `queue` and `website` when no element style names them:
@@ -172,9 +188,13 @@ The exporter reports:
   environment, a deployment without resources or of an inner component, a relationship between an
   element and an element inside it, a relationship with the same ends and description as one written
   before, and a flow without interactions between elements, which gets no dynamic view; a view whose
-  scope Structurizr cannot take, a filtered view whose base is not written or has automatic layout,
-  and the interactions of a dynamic view with its scope; and a style `background: none`, which
+  scope Structurizr cannot take, or whose environment has no deployment nodes; a filtered view whose
+  base is not written or has automatic layout; the interactions of a dynamic view with its scope;
+  what a view names but cannot show, such as a resource outside a deployment view, and the whole
+  view when nothing is left of what it includes; the elements of an animation that the view does not
+  show; the scope of a context view that `exclude` selects; and a style `background: none`, which
   Structurizr has no value for;
+- `export-changed` when a view shows the elements that hold the ones it names;
 - `export-ignored-member` also for `positions` and `vertices` of views, and for members of filtered
   views other than their key, description, base and filter.
 

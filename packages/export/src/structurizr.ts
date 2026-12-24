@@ -91,6 +91,11 @@ function quote(value: string): string {
   return `"${escaped.endsWith('\\') ? `${escaped} ` : escaped}"`;
 }
 
+/** Identifiers in a message. */
+function quoted(ids: Iterable<string>): string {
+  return [...ids].map((id) => `"${id}"`).join(', ');
+}
+
 /** A static element of the C4 model. */
 interface Element {
   id: string;
@@ -99,20 +104,61 @@ interface Element {
   parent?: string;
 }
 
+/** How deep an element is in C4. A view shows elements down to a level: its own. */
+const LEVELS = { person: 0, softwareSystem: 0, container: 1, component: 2 } as const;
+
+/** The tag that Structurizr gives every element and node of a kind, besides "Element". */
+const DEFAULT_TAGS = {
+  person: 'Person',
+  softwareSystem: 'Software System',
+  container: 'Container',
+  component: 'Component',
+  deploymentNode: 'Deployment Node',
+  infrastructureNode: 'Infrastructure Node',
+} as const;
+
+/** What a static view is of, which decides what it can show. */
+interface Frame {
+  /** The deepest level that it shows. */
+  level: number;
+  scope?: string;
+  /**
+   * Of a deployment view: what its environment holds, which are nodes and what is deployed in
+   * them, each with the nodes that hold it.
+   */
+  places?: ReadonlyMap<string, ReadonlySet<string>>;
+}
+
+/** What a view includes or excludes, in terms of what Structurizr can show in it. */
+interface Selection {
+  all: boolean;
+  elements: string[];
+  relationships: string[];
+  elementTags: string[];
+  relationshipTags: string[];
+  around: string[];
+}
+
 class StructurizrWriter {
   readonly #view: View;
   readonly #out = new Lines();
   readonly #identifiers = new Map<string, string>();
   readonly #names = new Map<string, string>();
   readonly #elements = new Map<string, Element>();
-  /** Resources in a deployment environment, which become nodes, with the resource they are in. */
+  /** Resources in a deployment environment, which become nodes, with the node they are in. */
   readonly #nodes = new Map<string, string | undefined>();
+  /** The nodes that are infrastructure nodes. */
+  readonly #infrastructure = new Set<string>();
   /** Whether groups nest, which makes "/" in their names separate them. */
   #nested = false;
   /** The interactions and relationships between whose ends the DSL has a relationship. */
   readonly #connected = new Set<string>();
   /** The interactions and relationships written, which views can name. */
   readonly #related = new Set<string>();
+  /** The elements and nodes that each one has relationships with, the derived ones included. */
+  readonly #neighbours = new Map<string, Set<string>>();
+  /** The tags written for each element and node. */
+  readonly #tags = new Map<string, string[]>();
 
   constructor(view: View) {
     this.#view = view;
@@ -202,7 +248,9 @@ class StructurizrWriter {
       }
     }
     for (const [id, resource] of view.all('resources')) {
-      if (this.#inEnvironment(id)) this.#nodes.set(id, text(resource['parent']));
+      if (!this.#inEnvironment(id)) continue;
+      const parent = text(resource['parent']);
+      this.#nodes.set(id, parent !== undefined && this.#inEnvironment(parent) ? parent : undefined);
     }
   }
 
@@ -443,6 +491,7 @@ class StructurizrWriter {
       }
     }
     if (written.length > 0) out.line('tags', ...written.map(quote));
+    this.#tags.set(id, written);
     const links = list(entity['links']);
     used.add('links');
     if (links[0] !== undefined) out.line('url', quote(String(links[0]['url'])));
@@ -558,7 +607,26 @@ class StructurizrWriter {
       seen.add(key);
       this.#connected.add(id);
       this.#related.add(id);
+      this.#connect(source, target);
       this.#relationship(id, source, target, entity);
+    }
+  }
+
+  /** Makes neighbours of the ends of a relationship, and of the elements that hold them. */
+  #connect(source: string, target: string): void {
+    const sources = [source, ...this.#ancestors(source)];
+    const targets = [target, ...this.#ancestors(target)];
+    for (const one of sources) {
+      if (targets.includes(one)) continue;
+      for (const other of targets) {
+        if (sources.includes(other)) continue;
+        for (const [a, b] of [
+          [one, other],
+          [other, one],
+        ] as const) {
+          this.#neighbours.set(a, (this.#neighbours.get(a) ?? new Set()).add(b));
+        }
+      }
     }
   }
 
@@ -611,24 +679,37 @@ class StructurizrWriter {
 
   // Deployment
 
+  /** The nodes of an environment that are not inside another one. */
+  #topNodes(environment: string): string[] {
+    return [...this.#nodes]
+      .filter(([id, parent]) => {
+        return parent === undefined && this.#view.get(id)?.['environment'] === environment;
+      })
+      .map(([id]) => id);
+  }
+
+  /** The element that a deployment places: a container or a software system, else none. */
+  #deployedElement(deployment: Json): string | undefined {
+    const id = text(deployment['component']) ?? text(deployment['system']);
+    const keyword = id === undefined ? undefined : this.#elements.get(id)?.keyword;
+    return keyword === 'container' || keyword === 'softwareSystem' ? id : undefined;
+  }
+
   #environments(): void {
     const view = this.#view;
-    const resources = view.all('resources');
     for (const [id, deployment] of view.all('deployments')) {
       if (texts(deployment['resources']).length === 0) {
         const message = 'Structurizr places instances in deployment nodes: set "resources"';
         view.report('export-left-out', message, id, 'resources');
       }
-      const component = text(deployment['component']);
-      const keyword = component === undefined ? undefined : this.#elements.get(component)?.keyword;
-      if (component !== undefined && keyword !== 'container' && keyword !== 'softwareSystem') {
+      if (this.#deployedElement(deployment) === undefined) {
         const message =
           'Structurizr deploys containers and software systems only, not inner components';
         view.report('export-left-out', message, id, 'component');
       }
     }
     for (const [id] of view.all('environments')) {
-      const top = resources.filter(([, resource]) => resource['environment'] === id);
+      const top = this.#topNodes(id);
       const out = this.#out;
       const name = quote(this.#names.get(id) ?? view.name(id));
       if (top.length === 0) {
@@ -636,7 +717,7 @@ class StructurizrWriter {
         continue;
       }
       out.open(this.#identifier(id), '=', 'deploymentEnvironment', name);
-      for (const [resource] of top) this.#node(resource);
+      for (const resource of top) this.#node(resource);
       out.close();
       out.gap();
     }
@@ -658,6 +739,7 @@ class StructurizrWriter {
         deployments.length === 0
       ) {
         keyword = 'infrastructureNode';
+        this.#infrastructure.add(id);
       } else {
         const message =
           'Structurizr has no place for "infrastructureNode" of a resource that is not inside another one, or that holds resources or deployments; it is left out';
@@ -689,22 +771,12 @@ class StructurizrWriter {
   }
 
   #instance(id: string, deployment: Json): void {
-    const component = text(deployment['component']);
-    const system = text(deployment['system']);
-    let keyword: string;
-    let element: string;
-    const written = component === undefined ? undefined : this.#elements.get(component)?.keyword;
-    if (component !== undefined && written === 'softwareSystem') {
-      keyword = 'softwareSystemInstance';
-      element = component;
-    } else if (component !== undefined) {
-      if (written !== 'container') return; // reported
-      keyword = 'containerInstance';
-      element = component;
-    } else {
-      keyword = 'softwareSystemInstance';
-      element = String(system);
-    }
+    const element = this.#deployedElement(deployment);
+    if (element === undefined) return; // reported
+    const keyword =
+      this.#elements.get(element)?.keyword === 'container'
+        ? 'containerInstance'
+        : 'softwareSystemInstance';
     const used = new Set(['formats', ...(MAPPED['deployment'] ?? [])]);
     const checks = list(deployment['healthChecks']);
     // Health checks with members that the DSL has no place for also stay a property.
@@ -935,7 +1007,7 @@ class StructurizrWriter {
       autoLayout('component', identifier, quote(`${identifier}-components`));
     }
     for (const [id] of view.all('environments')) {
-      if (!view.all('resources').some(([, resource]) => resource['environment'] === id)) continue;
+      if (this.#topNodes(id).length === 0) continue;
       const identifier = this.#identifier(id);
       autoLayout('deployment', '*', identifier, quote(`${identifier}-deployment`));
     }
@@ -965,17 +1037,30 @@ class StructurizrWriter {
       return false;
     };
     switch (kind) {
-      case 'landscape':
-        return this.#staticView(id, entity, ['systemLandscape']);
+      case 'landscape': {
+        const inside = this.#landscapeScope(entity);
+        if (inside === undefined) {
+          return this.#staticView(id, entity, ['systemLandscape'], { level: 0 });
+        }
+        const level = LEVELS[this.#elements.get(inside)!.keyword] + 1;
+        return this.#staticView(
+          id,
+          entity,
+          [level === 1 ? 'container' : 'component', this.#identifier(inside)],
+          { level, scope: inside },
+        );
+      }
       case 'context':
       case 'container':
         if (keyword !== 'softwareSystem') {
           return leaveOut('the scope is not a software system in Structurizr', 'scope');
         }
-        return this.#staticView(id, entity, [
-          kind === 'context' ? 'systemContext' : 'container',
-          this.#identifier(String(scope)),
-        ]);
+        return this.#staticView(
+          id,
+          entity,
+          [kind === 'context' ? 'systemContext' : 'container', this.#identifier(String(scope))],
+          { level: kind === 'context' ? 0 : 1, scope: String(scope) },
+        );
       case 'component':
         if (keyword !== 'container') {
           return leaveOut(
@@ -983,17 +1068,32 @@ class StructurizrWriter {
             'scope',
           );
         }
-        return this.#staticView(id, entity, ['component', this.#identifier(String(scope))]);
+        return this.#staticView(id, entity, ['component', this.#identifier(String(scope))], {
+          level: 2,
+          scope: String(scope),
+        });
       case 'deployment': {
         if (scope !== undefined && keyword !== 'softwareSystem') {
           return leaveOut('the scope is not a software system in Structurizr', 'scope');
         }
         const environment = String(entity['environment']);
-        return this.#staticView(id, entity, [
-          'deployment',
-          scope === undefined ? '*' : this.#identifier(scope),
-          this.#identifier(environment),
-        ]);
+        if (this.#topNodes(environment).length === 0) {
+          return leaveOut('the environment has no deployment nodes in Structurizr', 'environment');
+        }
+        return this.#staticView(
+          id,
+          entity,
+          [
+            'deployment',
+            scope === undefined ? '*' : this.#identifier(scope),
+            this.#identifier(environment),
+          ],
+          {
+            level: 1,
+            places: this.#placesIn(environment),
+            ...(scope === undefined ? {} : { scope }),
+          },
+        );
       }
       case 'dynamic': {
         const flow = text(entity['flow']);
@@ -1040,51 +1140,296 @@ class StructurizrWriter {
   }
 
   /** A view that shows elements: what it includes and excludes, then the rest of its body. */
-  #staticView(id: string, entity: Json, header: string[]): true {
+  #staticView(id: string, entity: Json, header: string[], frame: Frame): boolean {
     const out = this.#out;
+    const include = this.#included(id, entity, header[0]!, frame);
+    const expressions = this.#expressions(include);
+    if (expressions.length === 0) {
+      const message = 'Structurizr can show nothing that it includes, so the view is left out';
+      this.#view.report('export-left-out', message, id, 'include');
+      return false;
+    }
+    const exclude = this.#excluded(entity, frame);
+    const context = frame.places === undefined && frame.level === 0 ? frame.scope : undefined;
+    const excluded = this.#expressions(exclude, this.#spared(id, exclude, context, frame));
     out.open(...header, ...this.#viewHeader(id, entity));
-    const include = record(entity['include']);
-    out.line('include', ...(include === undefined ? ['*'] : this.#expressions(include)));
-    const exclude = record(entity['exclude']);
-    if (exclude !== undefined) out.line('exclude', ...this.#expressions(exclude));
-    this.#viewBody(id, entity, new Set(['scope', 'environment', 'include', 'exclude']));
+    out.line('include', ...expressions);
+    if (excluded.length > 0) out.line('exclude', ...excluded);
+    const steps = this.#animation(id, entity, frame, (element) => {
+      if (element === context) return true;
+      if (this.#selects(exclude, element, frame)) return false;
+      // Of an element and those inside it, a view shows the ones that it comes to first.
+      return (
+        this.#selects(include, element, frame) &&
+        !this.#rivals(element, frame).some((other) => this.#selects(include, other, frame))
+      );
+    });
+    this.#viewBody(id, entity, new Set(['scope', 'environment', 'include', 'exclude']), steps);
     out.close();
     return true;
   }
 
-  /** The DSL expressions of a selection; elements and relationships that are not written drop out. */
-  #expressions(selection: Json): string[] {
-    const written = (id: string): boolean => this.#elements.has(id) || this.#nodes.has(id);
+  /**
+   * The scope of the container or component view that shows a landscape naming inner elements,
+   * which a landscape of Structurizr, of people and software systems, cannot hold: the element
+   * that holds most of the deepest ones. None when a landscape can show them all.
+   */
+  #landscapeScope(entity: Json): string | undefined {
+    const include = record(entity['include']);
+    if (include === undefined || include['all'] === true) return undefined;
+    const named = [...new Set([...texts(include['elements']), ...texts(include['around'])])]
+      .map((id) => this.#elements.get(id))
+      .filter((element) => element !== undefined);
+    const deepest = Math.max(0, ...named.map((element) => LEVELS[element.keyword]));
+    if (deepest === 0) return undefined;
+    const held = new Map<string, number>();
+    for (const { keyword, parent } of named) {
+      if (LEVELS[keyword] === deepest) held.set(parent!, (held.get(parent!) ?? 0) + 1);
+    }
+    return [...held].reduce((most, other) => (other[1] > most[1] ? other : most))[0];
+  }
+
+  /** What is in an environment: nodes, and what they deploy, each with the nodes that hold it. */
+  #placesIn(environment: string): Map<string, Set<string>> {
+    const places = new Map<string, Set<string>>();
+    const reach = (id: string): void => {
+      places.set(id, new Set([id, ...this.#ancestors(id)]));
+      for (const [child, parent] of this.#nodes) if (parent === id) reach(child);
+    };
+    for (const id of this.#topNodes(environment)) reach(id);
+    for (const [, deployment] of this.#view.all('deployments')) {
+      const element = this.#deployedElement(deployment);
+      if (element === undefined) continue;
+      for (const resource of texts(deployment['resources'])) {
+        const nodes = places.get(resource);
+        if (nodes === undefined) continue;
+        places.set(element, new Set([...(places.get(element) ?? []), ...nodes]));
+      }
+    }
+    return places;
+  }
+
+  /**
+   * What a view shows for an element: itself, or the nearest one that holds it and that the view
+   * can show. A deployment stands for what it deploys, whose instances Structurizr shows.
+   */
+  #standIn(id: string, frame: Frame): string | undefined {
+    const { places, level } = frame;
+    if (places !== undefined) {
+      const deployed =
+        this.#view.type(id) === 'deployment'
+          ? this.#deployedElement(this.#view.get(id) ?? {})
+          : undefined;
+      const start = deployed ?? id;
+      return [start, ...this.#ancestors(start)].find((one) => places.has(one));
+    }
+    return [id, ...this.#ancestors(id)].find((one) => {
+      const element = this.#elements.get(one);
+      return element !== undefined && LEVELS[element.keyword] <= level;
+    });
+  }
+
+  /** What the view includes, with elements that it cannot show as the ones that hold them. */
+  #included(id: string, entity: Json, keyword: string, frame: Frame): Selection {
+    const include = record(entity['include']) ?? { all: true };
+    const missing = new Set<string>();
+    const changed = new Set<string>();
+    const shown = (names: string[]): string[] => {
+      const found = new Set<string>();
+      for (const name of names) {
+        const other = this.#standIn(name, frame);
+        if (other === undefined) missing.add(name);
+        else found.add(other);
+        if (other !== undefined && other !== name && this.#view.type(name) !== 'deployment') {
+          changed.add(name);
+        }
+      }
+      return [...found];
+    };
+    const elements = shown(texts(include['elements']));
+    const around = shown(texts(include['around']));
+    if (changed.size > 0) {
+      const message = `a ${keyword} view of Structurizr does not show ${quoted(changed)}, but the elements that hold them`;
+      this.#view.report('export-changed', message, id, 'include');
+    }
+    if (missing.size > 0) {
+      const message = `a ${keyword} view of Structurizr cannot show ${quoted(missing)}, which it leaves out`;
+      this.#view.report('export-left-out', message, id, 'include');
+    }
+    return {
+      ...this.#selection(include),
+      // Structurizr shows an element or those inside it: around these, it draws the boundary.
+      elements: elements.filter((element) => {
+        if (frame.places !== undefined) return true;
+        return !elements.some((other) => this.#ancestors(other).includes(element));
+      }),
+      around,
+    };
+  }
+
+  /** What the view excludes, of the elements that it can show. */
+  #excluded(entity: Json, frame: Frame): Selection {
+    const exclude = this.#selection(record(entity['exclude']) ?? {});
+    const itself = (name: string): boolean => this.#standIn(name, frame) === name;
+    return {
+      ...exclude,
+      elements: exclude.elements.filter(itself),
+      around: exclude.around.filter(itself),
+    };
+  }
+
+  #selection(selection: Json): Selection {
+    return {
+      all: selection['all'] === true,
+      elements: texts(selection['elements']),
+      relationships: texts(selection['relationships']).filter((id) => this.#related.has(id)),
+      elementTags: texts(selection['elementTags']),
+      relationshipTags: texts(selection['relationshipTags']),
+      around: texts(selection['around']),
+    };
+  }
+
+  /**
+   * The scope of a context view, when what the view excludes holds it: Structurizr does not take
+   * such a view, so the expressions have to spare the scope.
+   */
+  #spared(
+    id: string,
+    exclude: Selection,
+    scope: string | undefined,
+    frame: Frame,
+  ): string | undefined {
+    if (scope === undefined || !this.#selects(exclude, scope, frame)) return undefined;
+    const message = 'Structurizr always shows the scope of a context view, so it stays';
+    this.#view.report('export-left-out', message, id, 'exclude');
+    return scope;
+  }
+
+  /** The DSL expressions of a selection, which spare an element if they have to. */
+  #expressions(selection: Selection, spared?: string): string[] {
+    const but = spared === undefined ? '' : ` && element!=${this.#identifier(spared)}`;
+    const around = (id: string): string => `->${this.#identifier(id)}->`;
     return [
-      ...(selection['all'] === true ? ['*'] : []),
-      ...texts(selection['elements'])
-        .filter(written)
-        .map((id) => this.#identifier(id)),
-      ...texts(selection['relationships'])
-        .filter((id) => this.#related.has(id))
-        .map((id) => this.#identifier(id)),
-      ...texts(selection['elementTags']).map((tag) => quote(`element.tag==${tag}`)),
-      ...texts(selection['relationshipTags']).map((tag) => quote(`relationship.tag==${tag}`)),
-      ...texts(selection['around'])
-        .filter(written)
-        .map((id) => `->${this.#identifier(id)}->`),
+      ...(selection.all ? ['*'] : []),
+      ...selection.elements.filter((id) => id !== spared).map((id) => this.#identifier(id)),
+      ...selection.relationships.map((id) => this.#identifier(id)),
+      ...selection.elementTags.map((tag) => quote(`element.tag==${tag}${but}`)),
+      ...selection.relationshipTags.map((tag) => quote(`relationship.tag==${tag}`)),
+      ...selection.around.map((id) => (but === '' ? around(id) : quote(`${around(id)}${but}`))),
     ];
   }
 
+  /** Whether a selection holds an element, or an infrastructure node, in a view. */
+  #selects(selection: Selection, id: string, frame: Frame): boolean {
+    const { places, scope } = frame;
+    const element = this.#elements.get(id);
+    // A node brings what is in it, though in a view with a scope only the containers of the scope.
+    const brought =
+      scope === undefined || element?.keyword !== 'container' || element.parent === scope;
+    const ones = [id, ...(brought ? (places?.get(id) ?? []) : [])];
+    return (
+      (selection.all && (places === undefined ? this.#showsByDefault(id, frame) : brought)) ||
+      selection.elements.some((other) => ones.includes(other)) ||
+      selection.elementTags.some((tag) => ones.some((one) => this.#tagsOf(one).includes(tag))) ||
+      selection.around.some((other) => {
+        const near = this.#neighbours.get(other);
+        return ones.some((one) => one === other || near?.has(one) === true);
+      })
+    );
+  }
+
+  /** The tags of an element or node, with the ones that Structurizr gives it. */
+  #tagsOf(id: string): string[] {
+    const keyword =
+      this.#elements.get(id)?.keyword ??
+      (this.#infrastructure.has(id) ? 'infrastructureNode' : 'deploymentNode');
+    return [...(this.#tags.get(id) ?? []), 'Element', DEFAULT_TAGS[keyword]];
+  }
+
+  /** The elements that a view cannot show together with an element: around it, or inside it. */
+  #rivals(id: string, { places, level, scope }: Frame): string[] {
+    if (level === 0) return [];
+    return [...this.#elements.values()]
+      .filter((other) => LEVELS[other.keyword] <= level && !this.#holds(other.id, scope))
+      .map((other) => other.id)
+      .filter((other) => {
+        if (places !== undefined && !places.has(other)) return false;
+        return this.#ancestors(id).includes(other) || this.#ancestors(other).includes(id);
+      });
+  }
+
+  /** Whether an element is another one, or holds it. */
+  #holds(id: string, other: string | undefined): boolean {
+    return other !== undefined && (id === other || this.#ancestors(other).includes(id));
+  }
+
+  /** Whether a view of the static model with `include *` shows an element. */
+  #showsByDefault(id: string, { level, scope }: Frame): boolean {
+    if (scope === undefined) return true;
+    const near = (other: string): boolean => this.#neighbours.get(other)?.has(id) === true;
+    if (level === 0) return id === scope || near(scope);
+    if (this.#parentOf(id) === scope) return true;
+    // Around what is inside the scope: elements of the same system, and other people and systems.
+    const nearby = this.#systemOf(id) === this.#systemOf(scope) || this.#parentOf(id) === undefined;
+    return (
+      nearby && [...this.#elements.values()].some((one) => one.parent === scope && near(one.id))
+    );
+  }
+
+  /**
+   * The steps of the animation, each with the elements that it adds. A step of Structurizr names
+   * elements that the view shows; a node shows with what is in it.
+   */
+  #animation(
+    id: string,
+    entity: Json,
+    frame: Frame,
+    shows: (element: string) => boolean,
+  ): string[][] {
+    const { places, level, scope } = frame;
+    // Only a context view shows its scope: in the others, what is in the scope shows instead.
+    const outside = (one: string): boolean => level > 0 && this.#holds(one, scope);
+    const seen = new Set<string>();
+    const missing = new Set<string>();
+    const animation = Array.isArray(entity['animation']) ? entity['animation'] : [];
+    const steps = animation.map((step) => {
+      const added: string[] = [];
+      for (const name of texts(step)) {
+        const element = this.#standIn(name, frame);
+        const group =
+          element === undefined || !this.#nodes.has(element)
+            ? [element]
+            : [...places!]
+                .filter(([one, holders]) => {
+                  return (
+                    holders.has(element) &&
+                    (this.#elements.has(one) || this.#infrastructure.has(one))
+                  );
+                })
+                .map(([one]) => one);
+        for (const one of group) {
+          if (one === undefined || outside(one) || !shows(one)) missing.add(name);
+          else if (!seen.has(one)) added.push(one);
+          if (one !== undefined) seen.add(one);
+        }
+      }
+      return added;
+    });
+    if (missing.size > 0) {
+      const message = `Structurizr animates only what the view shows, which leaves out ${quoted(missing)}`;
+      this.#view.report('export-left-out', message, id, 'animation');
+    }
+    return steps.filter((step) => step.length > 0);
+  }
+
   /** The title, animation, layout and properties of a view. */
-  #viewBody(id: string, entity: Json, used: Set<string>): void {
+  #viewBody(id: string, entity: Json, used: Set<string>, steps: string[][] = []): void {
     const out = this.#out;
     for (const member of ['kind', 'name', 'title', 'description', 'layout', 'animation']) {
       used.add(member);
     }
     const title = text(entity['title']) ?? text(entity['name']);
     if (title !== undefined) out.line('title', quote(title));
-    const animation = Array.isArray(entity['animation']) ? entity['animation'] : [];
-    const steps = animation
-      .map((step) =>
-        texts(step).filter((element) => this.#elements.has(element) || this.#nodes.has(element)),
-      )
-      .filter((step) => step.length > 0);
     if (steps.length > 0) {
       out.open('animation');
       for (const step of steps) out.line(...step.map((element) => this.#identifier(element)));

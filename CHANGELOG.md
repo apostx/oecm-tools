@@ -17,6 +17,16 @@ whose repository held the tooling until then.
   names of the lines; the relationship between a resource and what runs on it; and the properties
   that ArchiPulse groups and colours elements by. Archi and ArchiPulse show them as they are.
 
+### Fixed
+
+- The Structurizr export writes files that Structurizr takes for every model. A landscape that names
+  components becomes the container or component view that can show them. Views of other kinds show
+  the element that holds one that they cannot show, and leave out, with a report, what has no place
+  in them at all, such as resources outside a deployment view. Before, Structurizr refused the whole
+  file for one such view.
+- The Structurizr export writes a resource inside another one once when it also names its
+  environment. Before, it came twice under the same identifier, and Structurizr refused the file.
+
 ## [1.1.0] - 2026-12-22
 
 The tooling of version 1.1 of the specification. It reads models of 1.0 and 1.1 and exports a model
